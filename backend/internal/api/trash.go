@@ -18,6 +18,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 )
 
 // labelSeparator joins the course and section an activity was in.
@@ -84,6 +85,11 @@ type TrashSubmissions interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, assignmentIDs, userIDs []uuid.UUID) ([]assignment.SubmissionFile, error)
 }
 
+// TrashWorkshops is the part of the workshop module the recycle bin needs.
+type TrashWorkshops interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs, authorIDs []uuid.UUID) ([]workshop.StoredFile, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -102,6 +108,7 @@ type TrashModules struct {
 	Restorer    ActivityRestorer
 	Users       TrashUsers
 	Submissions TrashSubmissions
+	Workshops   TrashWorkshops
 	Questions   TrashQuestionBank
 }
 
@@ -125,12 +132,16 @@ func NewTrashActivities(activities TrashActivities) trash.Activities {
 
 // NewTrashFileSources returns the modules that report stored files.
 func NewTrashFileSources(m TrashModules) []trash.FileSource {
-	return []trash.FileSource{
+	sources := []trash.FileSource{
 		courseImageFiles{courses: m.Courses},
 		activityFiles{activities: m.Activities},
 		submissionFiles{submissions: m.Submissions},
 		avatarFiles{users: m.Users},
 	}
+	if m.Workshops != nil {
+		sources = append(sources, workshopFiles{workshops: m.Workshops})
+	}
+	return sources
 }
 
 func blockerIf(blocked bool, code string) string {
@@ -473,6 +484,20 @@ func (s submissionFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope
 	files := make([]trash.StoredFile, len(found))
 	for i, f := range found {
 		files[i] = trash.StoredFile{Key: f.Key, Size: f.Size, ActivityID: f.AssignmentID, UserID: f.UserID}
+	}
+	return files, nil
+}
+
+type workshopFiles struct{ workshops TrashWorkshops }
+
+func (s workshopFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.workshops.ScopeFiles(ctx, tx, scope.ActivityIDs, scope.UserIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.workshopFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.Key, Size: f.Size, ActivityID: f.ActivityID, UserID: f.AuthorID}
 	}
 	return files, nil
 }

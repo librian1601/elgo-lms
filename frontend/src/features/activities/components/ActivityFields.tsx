@@ -32,6 +32,7 @@ import { MultiFileDropzone } from './MultiFileDropzone.tsx'
 import { LessonFields } from './LessonFields.tsx'
 import { StickyNotesFields } from './StickyNotesFields.tsx'
 import { WikiFields } from './WikiFields.tsx'
+import { WorkshopFields } from './WorkshopFields.tsx'
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -229,6 +230,17 @@ export function ActivityFields({
 
       {draft.type === 'lesson' && (
         <LessonFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'workshop' && (
+        <WorkshopFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          editing={editing}
+          courseId={courseId}
+          courseMaxUploadBytes={courseMaxUploadBytes}
+        />
       )}
 
       <Checkbox

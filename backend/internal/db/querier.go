@@ -94,6 +94,7 @@ type Querier interface {
 	CountUserSummariesInSet(ctx context.Context, arg CountUserSummariesInSetParams) (int64, error)
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountWikiPages(ctx context.Context, activityID uuid.UUID) (int64, error)
+	CountWorkshopCriteria(ctx context.Context, activityID uuid.UUID) (int32, error)
 	// Whether a live course other than id already holds the code or the ID number.
 	CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
@@ -203,6 +204,19 @@ type Querier interface {
 	CreateWikiPage(ctx context.Context, arg CreateWikiPageParams) (WikiPage, error)
 	CreateWikiPageVersion(ctx context.Context, arg CreateWikiPageVersionParams) (WikiPageVersion, error)
 	CreateWikiSettings(ctx context.Context, arg CreateWikiSettingsParams) (WikiSetting, error)
+	// Assessments -----------------------------------------------------------------
+	CreateWorkshopAssessment(ctx context.Context, arg CreateWorkshopAssessmentParams) (WorkshopAssessment, error)
+	CreateWorkshopCriterion(ctx context.Context, arg CreateWorkshopCriterionParams) (WorkshopCriterium, error)
+	// Queries owned by modules/workshop: workshop_settings, workshop_criteria,
+	// workshop_submissions, workshop_assessments and workshop_assessment_scores.
+	// Activities, enrolments and users are asked for through the module's
+	// interfaces, never joined here.
+	//
+	// Lock order inside a transaction: workshop_settings (FOR SHARE or FOR UPDATE),
+	// then submission slot / submission, then assessment.
+	// Settings --------------------------------------------------------------------
+	CreateWorkshopSettings(ctx context.Context, arg CreateWorkshopSettingsParams) (WorkshopSetting, error)
+	CreateWorkshopSubmission(ctx context.Context, arg CreateWorkshopSubmissionParams) (WorkshopSubmission, error)
 	DeleteActivityPrerequisites(ctx context.Context, activityID uuid.UUID) error
 	DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error)
 	DeleteChoiceOption(ctx context.Context, arg DeleteChoiceOptionParams) error
@@ -243,6 +257,8 @@ type Querier interface {
 	// closed_only keeps a running preview.
 	DeleteUserPreviewAttempts(ctx context.Context, arg DeleteUserPreviewAttemptsParams) (int64, error)
 	DeleteWikiPage(ctx context.Context, arg DeleteWikiPageParams) (int64, error)
+	DeleteWorkshopCriterion(ctx context.Context, arg DeleteWorkshopCriterionParams) (int64, error)
+	DeleteWorkshopPendingAssessment(ctx context.Context, arg DeleteWorkshopPendingAssessmentParams) (int64, error)
 	// Returns the tag spelled like name in any case, creating it if needed. The
 	// no-op update locks an existing tag, so the id stays valid until commit.
 	EnsureCourseTag(ctx context.Context, arg EnsureCourseTagParams) (uuid.UUID, error)
@@ -365,6 +381,11 @@ type Querier interface {
 	GetWikiPage(ctx context.Context, arg GetWikiPageParams) (WikiPage, error)
 	GetWikiPageVersion(ctx context.Context, arg GetWikiPageVersionParams) (WikiPageVersion, error)
 	GetWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
+	GetWorkshopAssessment(ctx context.Context, arg GetWorkshopAssessmentParams) (WorkshopAssessment, error)
+	GetWorkshopCriterion(ctx context.Context, arg GetWorkshopCriterionParams) (WorkshopCriterium, error)
+	GetWorkshopSettings(ctx context.Context, activityID uuid.UUID) (WorkshopSetting, error)
+	GetWorkshopSubmission(ctx context.Context, arg GetWorkshopSubmissionParams) (WorkshopSubmission, error)
+	GetWorkshopSubmissionByAuthor(ctx context.Context, arg GetWorkshopSubmissionByAuthorParams) (WorkshopSubmission, error)
 	GlossaryConceptTaken(ctx context.Context, arg GlossaryConceptTakenParams) (bool, error)
 	GradeAttempt(ctx context.Context, arg GradeAttemptParams) (GradeAttemptRow, error)
 	GradeResponse(ctx context.Context, arg GradeResponseParams) (GradeResponseRow, error)
@@ -625,6 +646,7 @@ type Querier interface {
 	// For modules/trash: the submitted files that go when the assignments, or the
 	// accounts of their students, are purged (ON DELETE CASCADE).
 	ListScopeSubmissionFiles(ctx context.Context, arg ListScopeSubmissionFilesParams) ([]ListScopeSubmissionFilesRow, error)
+	ListScopeWorkshopFiles(ctx context.Context, arg ListScopeWorkshopFilesParams) ([]ListScopeWorkshopFilesRow, error)
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
 	// What the recycle bin shows of the section and course of deleted activities,
 	// whether or not those are deleted themselves.
@@ -661,6 +683,16 @@ type Querier interface {
 	ListUsersDeletedBefore(ctx context.Context, arg ListUsersDeletedBeforeParams) ([]uuid.UUID, error)
 	ListWikiPageVersions(ctx context.Context, pageID uuid.UUID) ([]ListWikiPageVersionsRow, error)
 	ListWikiPages(ctx context.Context, activityID uuid.UUID) ([]WikiPage, error)
+	ListWorkshopAllAssessmentScores(ctx context.Context, activityID uuid.UUID) ([]WorkshopAssessmentScore, error)
+	// Assessment Scores -----------------------------------------------------------
+	ListWorkshopAssessmentScores(ctx context.Context, assessmentID uuid.UUID) ([]WorkshopAssessmentScore, error)
+	ListWorkshopAssessments(ctx context.Context, activityID uuid.UUID) ([]WorkshopAssessment, error)
+	ListWorkshopAssessmentsByReviewer(ctx context.Context, arg ListWorkshopAssessmentsByReviewerParams) ([]WorkshopAssessment, error)
+	ListWorkshopAssessmentsBySubmission(ctx context.Context, arg ListWorkshopAssessmentsBySubmissionParams) ([]WorkshopAssessment, error)
+	// Criteria --------------------------------------------------------------------
+	ListWorkshopCriteria(ctx context.Context, activityID uuid.UUID) ([]WorkshopCriterium, error)
+	ListWorkshopStorageKeys(ctx context.Context) ([]*string, error)
+	ListWorkshopSubmissions(ctx context.Context, activityID uuid.UUID) ([]WorkshopSubmission, error)
 	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
 	LockActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
 	LockActivityCompletion(ctx context.Context, arg LockActivityCompletionParams) (ActivityCompletion, error)
@@ -774,6 +806,11 @@ type Querier interface {
 	LockWikiPage(ctx context.Context, arg LockWikiPageParams) (WikiPage, error)
 	// Serializes wiki settings changes, page creation, and page deletion.
 	LockWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
+	LockWorkshopAssessment(ctx context.Context, arg LockWorkshopAssessmentParams) (WorkshopAssessment, error)
+	LockWorkshopSettings(ctx context.Context, activityID uuid.UUID) (WorkshopSetting, error)
+	LockWorkshopSubmission(ctx context.Context, arg LockWorkshopSubmissionParams) (WorkshopSubmission, error)
+	// Submissions -----------------------------------------------------------------
+	LockWorkshopSubmissionSlot(ctx context.Context, lockName string) error
 	MarkBackgroundJobCompleted(ctx context.Context, arg MarkBackgroundJobCompletedParams) (BackgroundJob, error)
 	MarkBackgroundJobFailed(ctx context.Context, arg MarkBackgroundJobFailedParams) (BackgroundJob, error)
 	MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error)
@@ -843,6 +880,7 @@ type Querier interface {
 	// One statement, so the new order appears atomically.
 	ReorderSections(ctx context.Context, arg ReorderSectionsParams) (int64, error)
 	ReorderStickyNoteColumns(ctx context.Context, arg ReorderStickyNoteColumnsParams) (int64, error)
+	ReorderWorkshopCriteria(ctx context.Context, arg ReorderWorkshopCriteriaParams) (int64, error)
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
 	RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error)
 	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
@@ -908,6 +946,7 @@ type Querier interface {
 	ShareStickyNotesSettings(ctx context.Context, activityID uuid.UUID) (StickyNotesSetting, error)
 	// Lets edits on different pages run side by side while blocking wiki lock changes.
 	ShareWikiSettings(ctx context.Context, activityID uuid.UUID) (WikiSetting, error)
+	ShareWorkshopSettings(ctx context.Context, activityID uuid.UUID) (WorkshopSetting, error)
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteAttendanceSession(ctx context.Context, id uuid.UUID) (int64, error)
 	SoftDeleteCategory(ctx context.Context, id uuid.UUID) (int64, error)
@@ -925,6 +964,7 @@ type Querier interface {
 	SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
+	SubmitWorkshopAssessment(ctx context.Context, arg SubmitWorkshopAssessmentParams) (WorkshopAssessment, error)
 	// Whether any account, even a deactivated or deleted one, holds system_admin in
 	// the system context: the web installer refuses to touch such a database.
 	SystemAdminExists(ctx context.Context) (bool, error)
@@ -973,6 +1013,14 @@ type Querier interface {
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (UpdateUserRow, error)
 	UpdateWikiPageVersion(ctx context.Context, arg UpdateWikiPageVersionParams) (WikiPage, error)
 	UpdateWikiSettings(ctx context.Context, arg UpdateWikiSettingsParams) (WikiSetting, error)
+	UpdateWorkshopAssessmentGradingGrade(ctx context.Context, arg UpdateWorkshopAssessmentGradingGradeParams) error
+	UpdateWorkshopCriterion(ctx context.Context, arg UpdateWorkshopCriterionParams) (WorkshopCriterium, error)
+	UpdateWorkshopPhase(ctx context.Context, arg UpdateWorkshopPhaseParams) (WorkshopSetting, error)
+	UpdateWorkshopReviewerOverrideGrade(ctx context.Context, arg UpdateWorkshopReviewerOverrideGradeParams) (int64, error)
+	UpdateWorkshopSettings(ctx context.Context, arg UpdateWorkshopSettingsParams) (WorkshopSetting, error)
+	UpdateWorkshopSubmission(ctx context.Context, arg UpdateWorkshopSubmissionParams) (WorkshopSubmission, error)
+	UpdateWorkshopSubmissionComputedGrade(ctx context.Context, arg UpdateWorkshopSubmissionComputedGradeParams) error
+	UpdateWorkshopSubmissionOverride(ctx context.Context, arg UpdateWorkshopSubmissionOverrideParams) (WorkshopSubmission, error)
 	UpsertActivityCompletion(ctx context.Context, arg UpsertActivityCompletionParams) (ActivityCompletion, error)
 	UpsertActivityCompletionRule(ctx context.Context, arg UpsertActivityCompletionRuleParams) (ActivityCompletionRule, error)
 	UpsertAttendanceRecord(ctx context.Context, arg UpsertAttendanceRecordParams) (AttendanceRecord, error)
@@ -985,12 +1033,15 @@ type Querier interface {
 	UpsertLessonBranch(ctx context.Context, arg UpsertLessonBranchParams) (LessonBranch, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
+	UpsertWorkshopAssessmentScore(ctx context.Context, arg UpsertWorkshopAssessmentScoreParams) (WorkshopAssessmentScore, error)
 	// Checks and spends the token in one statement: of two requests with the same
 	// token, the second waits for the first and then matches no row.
 	UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error)
 	UserHasOAuthIdentity(ctx context.Context, arg UserHasOAuthIdentityParams) (bool, error)
 	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
 	WikiSlugTaken(ctx context.Context, arg WikiSlugTakenParams) (bool, error)
+	WorkshopCriterionHasScores(ctx context.Context, criterionID uuid.UUID) (bool, error)
+	WorkshopHasSubmittedAssessments(ctx context.Context, activityID uuid.UUID) (bool, error)
 }
 
 var _ Querier = (*Queries)(nil)

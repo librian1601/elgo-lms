@@ -56,6 +56,8 @@
   --color-activity-wiki-fg: #1D4F5C;
   --color-activity-lesson-bg: #EFEBF7;
   --color-activity-lesson-fg: #4F3B80;
+  --color-activity-workshop-bg: #F7EBE6;
+  --color-activity-workshop-fg: #8C3B23;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -137,6 +139,8 @@
   --color-activity-wiki-fg: #1D4F5C;
   --color-activity-lesson-bg: #EFEBF7;
   --color-activity-lesson-fg: #4F3B80;
+  --color-activity-workshop-bg: #F7EBE6;
+  --color-activity-workshop-fg: #8C3B23;
 
   --radius-sm: 0.25rem;
   --radius-md: 0.375rem;
@@ -212,6 +216,8 @@
   --color-activity-wiki-fg: #92CBD8;
   --color-activity-lesson-bg: #262036;
   --color-activity-lesson-fg: #C3B2EE;
+  --color-activity-workshop-bg: #2E1F1B;
+  --color-activity-workshop-fg: #F0AD99;
 
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.24);
   --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 14px -4px rgb(0 0 0 / 0.36);

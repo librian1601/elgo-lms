@@ -50,7 +50,7 @@ export const completionEnMessages: Readonly<Record<keyof typeof completionIdMess
   'completion.form.conditionsLegend': 'Automatic completion conditions',
   'completion.form.requireView': 'Learner must view this activity',
   'completion.form.requireSubmit':
-    'Learner must submit an assignment, quiz, choice, forum post, feedback, glossary entry, sticky note, or wiki page edit, or finish a lesson',
+    'Learner must submit an assignment, quiz, choice, forum post, feedback, glossary entry, sticky note, wiki page edit, workshop submission/review, or finish a lesson',
   'completion.form.requireGrade': 'Learner must receive a grade',
   'completion.form.minGradeLabel': 'Minimum passing grade (%) (optional)',
   'completion.form.minGradeHint': 'Leave blank if any grade satisfies completion (0–100).',

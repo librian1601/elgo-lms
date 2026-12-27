@@ -13,6 +13,8 @@ import type { Lesson, LessonGradingMethod } from '../lesson/types.ts'
 import { parseMaxNotesInput } from '../stickynotes/guards.ts'
 import type { StickyNotesBoard } from '../stickynotes/types.ts'
 import type { Wiki } from '../wiki/types.ts'
+import { parseWorkshopPeers, parseWorkshopPositiveScore } from '../workshop/guards.ts'
+import type { WorkshopDetail } from '../workshop/types.ts'
 import type {
   ActivityDetail,
   AssignmentDetail,
@@ -56,6 +58,7 @@ export type DraftType =
   | 'sticky_notes'
   | 'wiki'
   | 'lesson'
+  | 'workshop'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -119,6 +122,18 @@ export interface ActivityDraft {
   readonly lessonAllowReview: boolean
   readonly lessonOpenAt: string
   readonly lessonCloseAt: string
+  /** Workshop settings. Rubric criteria, allocations, and grades live on the workshop view. */
+  readonly workshopSubmissionMaxScore: string
+  readonly workshopAssessmentMaxScore: string
+  readonly workshopPeersPerSubmission: string
+  readonly workshopAllowLateSubmissions: boolean
+  readonly workshopAnonymousPeerReview: boolean
+  readonly workshopSubmissionStartAt: string
+  readonly workshopSubmissionEndAt: string
+  readonly workshopAssessmentStartAt: string
+  readonly workshopAssessmentEndAt: string
+  readonly workshopInstructionsHtml: string
+  readonly workshopAssessmentInstructionsHtml: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -171,6 +186,17 @@ export const EMPTY_DRAFT: ActivityDraft = {
   lessonAllowReview: true,
   lessonOpenAt: '',
   lessonCloseAt: '',
+  workshopSubmissionMaxScore: '80',
+  workshopAssessmentMaxScore: '20',
+  workshopPeersPerSubmission: '2',
+  workshopAllowLateSubmissions: false,
+  workshopAnonymousPeerReview: true,
+  workshopSubmissionStartAt: '',
+  workshopSubmissionEndAt: '',
+  workshopAssessmentStartAt: '',
+  workshopAssessmentEndAt: '',
+  workshopInstructionsHtml: '',
+  workshopAssessmentInstructionsHtml: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -337,6 +363,28 @@ export function draftFromLesson(lesson: Lesson): ActivityDraft {
   }
 }
 
+export function draftFromWorkshop(detail: WorkshopDetail): ActivityDraft {
+  const { activity, settings } = detail
+  return {
+    ...EMPTY_DRAFT,
+    type: 'workshop',
+    title: activity.title,
+    summary: activity.summary,
+    isVisible: activity.is_visible,
+    workshopSubmissionMaxScore: String(settings.submission_max_score),
+    workshopAssessmentMaxScore: String(settings.assessment_max_score),
+    workshopPeersPerSubmission: String(settings.peers_per_submission),
+    workshopAllowLateSubmissions: settings.allow_late_submissions,
+    workshopAnonymousPeerReview: settings.anonymous_peer_review,
+    workshopSubmissionStartAt: toLocalInput(settings.submission_start_at),
+    workshopSubmissionEndAt: toLocalInput(settings.submission_end_at),
+    workshopAssessmentStartAt: toLocalInput(settings.assessment_start_at),
+    workshopAssessmentEndAt: toLocalInput(settings.assessment_end_at),
+    workshopInstructionsHtml: settings.instructions_html,
+    workshopAssessmentInstructionsHtml: settings.assessment_instructions_html,
+  }
+}
+
 function validateWindow(openAt: string, closeAt: string, locale: SiteLocale): void {
   if (closesBeforeOpening(openAt, closeAt)) {
     throw invalidField(
@@ -392,6 +440,62 @@ function lessonSettings(draft: ActivityDraft, locale: SiteLocale) {
     allow_review: draft.lessonAllowReview,
     open_at: toIso(draft.lessonOpenAt),
     close_at: toIso(draft.lessonCloseAt),
+  }
+}
+
+function validateWorkshopBase(draft: ActivityDraft, locale: SiteLocale) {
+  const isEn = locale === 'en'
+  const subMax = parseWorkshopPositiveScore(draft.workshopSubmissionMaxScore)
+  if (!subMax.ok) {
+    throw invalidField(
+      'submission_max_score',
+      isEn
+        ? 'Enter a number above 0 up to 9999.99, with at most two decimals.'
+        : 'Isi angka di atas 0 sampai 9999,99, maksimal dua desimal.',
+    )
+  }
+  const assMax = parseWorkshopPositiveScore(draft.workshopAssessmentMaxScore)
+  if (!assMax.ok) {
+    throw invalidField(
+      'assessment_max_score',
+      isEn
+        ? 'Enter a number above 0 up to 9999.99, with at most two decimals.'
+        : 'Isi angka di atas 0 sampai 9999,99, maksimal dua desimal.',
+    )
+  }
+  const peers = parseWorkshopPeers(draft.workshopPeersPerSubmission)
+  if (!peers.ok) {
+    throw invalidField(
+      'peers_per_submission',
+      isEn
+        ? 'Enter a whole number between 1 and 20.'
+        : 'Isi bilangan bulat antara 1 sampai 20.',
+    )
+  }
+  if (closesBeforeOpening(draft.workshopSubmissionStartAt, draft.workshopSubmissionEndAt)) {
+    throw invalidField(
+      'submission_end_at',
+      isEn
+        ? 'Submission deadline must be later than the opening time.'
+        : 'Batas akhir pengumpulan harus lebih lambat daripada waktu mulai.',
+    )
+  }
+  if (closesBeforeOpening(draft.workshopAssessmentStartAt, draft.workshopAssessmentEndAt)) {
+    throw invalidField(
+      'assessment_end_at',
+      isEn
+        ? 'Assessment deadline must be later than the opening time.'
+        : 'Batas akhir penilaian harus lebih lambat daripada waktu mulai.',
+    )
+  }
+  return {
+    submission_max_score: subMax.value,
+    assessment_max_score: assMax.value,
+    peers_per_submission: peers.value,
+    allow_late_submissions: draft.workshopAllowLateSubmissions,
+    anonymous_peer_review: draft.workshopAnonymousPeerReview,
+    instructions_html: draft.workshopInstructionsHtml,
+    assessment_instructions_html: draft.workshopAssessmentInstructionsHtml,
   }
 }
 
@@ -593,6 +697,28 @@ export function toNewActivity(
     }
     case 'lesson':
       return { type: 'lesson', body: { ...base, ...lessonSettings(draft, active) } }
+    case 'workshop': {
+      const ws = validateWorkshopBase(draft, active)
+      return {
+        type: 'workshop',
+        body: {
+          ...base,
+          ...ws,
+          ...(draft.workshopSubmissionStartAt !== ''
+            ? { submission_start_at: toIso(draft.workshopSubmissionStartAt) }
+            : {}),
+          ...(draft.workshopSubmissionEndAt !== ''
+            ? { submission_end_at: toIso(draft.workshopSubmissionEndAt) }
+            : {}),
+          ...(draft.workshopAssessmentStartAt !== ''
+            ? { assessment_start_at: toIso(draft.workshopAssessmentStartAt) }
+            : {}),
+          ...(draft.workshopAssessmentEndAt !== ''
+            ? { assessment_end_at: toIso(draft.workshopAssessmentEndAt) }
+            : {}),
+        },
+      }
+    }
   }
 }
 
@@ -731,6 +857,38 @@ export function toActivityChange(
 
   if (draft.type === 'lesson') {
     return { type: 'lesson', id, body: { ...base, ...lessonSettings(draft, active) } }
+  }
+
+  if (draft.type === 'workshop') {
+    const ws = validateWorkshopBase(draft, active)
+    const submissionStartAt = changedTime(
+      draft.workshopSubmissionStartAt,
+      original.workshopSubmissionStartAt,
+    )
+    const submissionEndAt = changedTime(
+      draft.workshopSubmissionEndAt,
+      original.workshopSubmissionEndAt,
+    )
+    const assessmentStartAt = changedTime(
+      draft.workshopAssessmentStartAt,
+      original.workshopAssessmentStartAt,
+    )
+    const assessmentEndAt = changedTime(
+      draft.workshopAssessmentEndAt,
+      original.workshopAssessmentEndAt,
+    )
+    return {
+      type: 'workshop',
+      id,
+      body: {
+        ...base,
+        ...ws,
+        ...(submissionStartAt !== undefined ? { submission_start_at: submissionStartAt } : {}),
+        ...(submissionEndAt !== undefined ? { submission_end_at: submissionEndAt } : {}),
+        ...(assessmentStartAt !== undefined ? { assessment_start_at: assessmentStartAt } : {}),
+        ...(assessmentEndAt !== undefined ? { assessment_end_at: assessmentEndAt } : {}),
+      },
+    }
   }
 
   return {

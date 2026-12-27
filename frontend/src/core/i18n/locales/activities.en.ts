@@ -19,6 +19,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.sticky_notes': 'Sticky Notes',
   'activity.kind.wiki': 'Wiki',
   'activity.kind.lesson': 'Lesson',
+  'activity.kind.workshop': 'Workshop',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -93,6 +94,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optLessonLabel': 'Lesson',
   'activity.create.optLessonHint':
     'Step-by-step pages and questions that branch with each answer.',
+  'activity.create.optWorkshopLabel': 'Workshop',
+  'activity.create.optWorkshopHint':
+    'Peer-reviewed submissions using weighted rubrics and two separate gradebook items.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -109,6 +113,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitStickyNotes': 'Create sticky notes board',
   'activity.create.submitWiki': 'Create wiki',
   'activity.create.submitLesson': 'Create lesson',
+  'activity.create.submitWorkshop': 'Create workshop',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
@@ -120,6 +125,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.titleStickyNotes': 'Edit sticky notes board',
   'activity.edit.titleWiki': 'Edit wiki',
   'activity.edit.titleLesson': 'Edit lesson',
+  'activity.edit.titleWorkshop': 'Edit workshop',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -137,6 +143,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleStickyNotes': 'Delete sticky notes board',
   'activity.delete.titleWiki': 'Delete wiki',
   'activity.delete.titleLesson': 'Delete lesson',
+  'activity.delete.titleWorkshop': 'Delete workshop',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -156,6 +163,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.wikiNote': 'All pages and version history in this wiki will no longer be accessible.',
   'activity.delete.lessonNote':
     'All pages, participant attempts, and their grades in the gradebook will no longer be accessible.',
+  'activity.delete.workshopNote':
+    'All rubric criteria, submissions, peer assessments, and both gradebook items will no longer be accessible.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -433,6 +442,14 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'The Lesson module presents material one page at a time. Every button or answer can show feedback and then lead to the next page, back for another try, to any chosen page, or straight to the end. Scores are calculated automatically and flow into the gradebook.',
   'activity.module.lesson.tips':
     'Great for self-paced learning, remedial paths, and case simulations. Send wrong answers to an explanation page before participants try again.',
+
+  'activity.module.workshop.name': 'Workshop',
+  'activity.module.workshop.description':
+    'Multi-phase rubric-based peer review with two separate grades (submission & assessment).',
+  'activity.module.workshop.info':
+    'The Workshop module guides a course through five structured phases: Setup, Submission, Peer Assessment, Grading Evaluation, and Closed. Participants submit rich-text or file work, evaluate peers anonymously or openly using a weighted rubric, and receive two separate Gradebook items: a submission grade and an assessment quality grade.',
+  'activity.module.workshop.tips':
+    'Ideal for peer-reviewed essays, design critiques, studio projects, or writing labs. Define at least one rubric criterion before switching to Peer Assessment and use Auto-Allocate to balance reviewer workloads.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
@@ -1386,4 +1403,237 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.lesson.resultHeading': 'Lesson completed',
   'activity.lesson.scoreOfAttempt': 'Score of this attempt',
   'activity.lesson.reviewHeading': 'Review your answers',
+
+  // Workshop (Peer Assessment)
+  'activity.workshop.loading': 'Loading workshop…',
+  'activity.workshop.loadingAllocations': 'Loading submissions and peer allocations…',
+  'activity.workshop.loadingGrades': 'Loading workshop grade summary…',
+  'activity.workshop.loadingAssessment': 'Loading peer assessment form…',
+  'activity.workshop.forbidden': 'You do not have permission to manage this workshop.',
+  'activity.workshop.submissionForbidden':
+    'Only enrolled participants can submit work in this workshop.',
+  'activity.workshop.assessmentForbidden':
+    'You do not have permission to view or submit this peer assessment.',
+  'activity.workshop.backToWorkshop': 'Back to workshop',
+
+  // Workshop settings form
+  'activity.workshop.settingsLegend': 'Workshop settings',
+  'activity.workshop.submissionMaxScoreLabel': 'Submission max score',
+  'activity.workshop.submissionMaxScoreHint':
+    'Maximum score for the submission grade item in the gradebook (e.g. 80).',
+  'activity.workshop.assessmentMaxScoreLabel': 'Assessment max score',
+  'activity.workshop.assessmentMaxScoreHint':
+    'Maximum score for the peer-assessment quality grade item (e.g. 20).',
+  'activity.workshop.peersPerSubmissionLabel': 'Reviewers per submission',
+  'activity.workshop.peersPerSubmissionHint': 'Number of peers assigned to review each work (1–20).',
+  'activity.workshop.anonymousLabel': 'Anonymous peer review',
+  'activity.workshop.anonymousHint':
+    'Hide author and reviewer identities from fellow participants (instructors always see full names).',
+  'activity.workshop.allowLateLabel': 'Allow late submissions',
+  'activity.workshop.allowLateHint':
+    'Participants can still submit past the deadline while the Submission phase remains active.',
+  'activity.workshop.submissionStartLabel': 'Submission opens (optional)',
+  'activity.workshop.submissionEndLabel': 'Submission deadline (optional)',
+  'activity.workshop.assessmentStartLabel': 'Peer assessment opens (optional)',
+  'activity.workshop.assessmentEndLabel': 'Peer assessment deadline (optional)',
+  'activity.workshop.instructionsLabel': 'Submission instructions',
+  'activity.workshop.instructionsHint': 'Shown to participants when preparing or uploading their work.',
+  'activity.workshop.instructionsPlaceholder':
+    'Explain expected structure, deliverables, and submission requirements…',
+  'activity.workshop.assessmentInstructionsLabel': 'Peer assessment instructions',
+  'activity.workshop.assessmentInstructionsHint':
+    'Guidance for reviewers when scoring rubrics and writing constructive feedback.',
+  'activity.workshop.assessmentInstructionsPlaceholder':
+    'Describe scoring standards and how to provide actionable feedback to peers…',
+  'activity.workshop.rubricAfterCreate':
+    'You can configure rubric criteria and reviewer allocations on the workshop page right after creating it.',
+
+  // Phase stepper & metadata
+  'activity.workshop.stepperAria': 'Workshop phases',
+  'activity.workshop.phaseCurrentLabel': 'Active phase',
+  'activity.workshop.phaseActiveBadge': 'Active',
+  'activity.workshop.phase_setup': 'Setup',
+  'activity.workshop.phase_submission': 'Submission',
+  'activity.workshop.phase_assessment': 'Peer Assessment',
+  'activity.workshop.phase_grading': 'Grading Evaluation',
+  'activity.workshop.phase_closed': 'Closed',
+  'activity.workshop.phaseHint_setup': 'Prepare instructions and rubric criteria.',
+  'activity.workshop.phaseHint_submission': 'Participants submit and revise their work.',
+  'activity.workshop.phaseHint_assessment': 'Reviewers score assigned peer works.',
+  'activity.workshop.phaseHint_grading': 'Calculate, override, and publish dual grades.',
+  'activity.workshop.phaseHint_closed': 'Final grades and feedback are visible to learners.',
+  'activity.workshop.metaDualMax': 'Submission max {sub} · Assessment max {ass}',
+  'activity.workshop.metaPeers': '{count} peers/submission',
+  'activity.workshop.metaAnonymous': 'Anonymous review',
+
+  // Teacher tabs
+  'activity.workshop.tabsAria': 'Workshop management sections',
+  'activity.workshop.tabRubric': 'Rubric & Settings ({count})',
+  'activity.workshop.tabAllocations': 'Submissions & Allocations ({submissions} · {allocations})',
+  'activity.workshop.tabGrading': 'Grading & Grades ({done}/{total})',
+
+  // Rubric management
+  'activity.workshop.rubricHeading': 'Peer assessment rubric',
+  'activity.workshop.rubricDesc':
+    'Add at least one criterion before entering the Peer Assessment phase. Submission scores are computed as a weighted average across criteria.',
+  'activity.workshop.addCriterion': 'Add criterion',
+  'activity.workshop.rubricEmpty':
+    'No rubric criteria yet. Add at least one criterion before opening Peer Assessment.',
+  'activity.workshop.rubricLockedNotice':
+    'Some criteria already have submitted peer scores, so their max points and deletion are locked to preserve grading fairness.',
+  'activity.workshop.criterionLockedBadge': 'Locked',
+  'activity.workshop.criterionMaxPointsSummary': 'Max {points} pts',
+  'activity.workshop.criterionWeightSummary': 'Weight {weight}',
+  'activity.workshop.moveUpAria': 'Move criterion {title} up',
+  'activity.workshop.moveDownAria': 'Move criterion {title} down',
+  'activity.workshop.editCriterionAria': 'Edit criterion {title}',
+  'activity.workshop.deleteCriterionAria': 'Delete criterion {title}',
+  'activity.workshop.newCriterionTitle': 'Add rubric criterion',
+  'activity.workshop.editCriterionTitle': 'Edit rubric criterion',
+  'activity.workshop.criterionTitleLabel': 'Criterion title',
+  'activity.workshop.criterionDescLabel': 'Description / indicators (optional)',
+  'activity.workshop.criterionMaxPointsLabel': 'Maximum points',
+  'activity.workshop.criterionWeightLabel': 'Weight',
+  'activity.workshop.criterionScoreLockedHint':
+    'Maximum points cannot be changed because assessments already reference this criterion.',
+  'activity.workshop.deleteCriterionTitle': 'Delete rubric criterion',
+  'activity.workshop.deleteCriterionConfirm': 'Delete criterion “{title}” from the rubric?',
+  'activity.workshop.criterionFallback': 'Criterion',
+
+  // Submissions & allocations
+  'activity.workshop.submissionsHeading': 'Participant submissions ({count})',
+  'activity.workshop.submissionsDesc': 'Preview submitted work and download attached files.',
+  'activity.workshop.submissionsEmpty': 'No participants have submitted work yet.',
+  'activity.workshop.colAuthor': 'Author',
+  'activity.workshop.colSubmission': 'Submission',
+  'activity.workshop.colAssessmentProgress': 'Reviews',
+  'activity.workshop.reviewsProgress': '{done}/{total} done',
+  'activity.workshop.showPreview': 'Preview',
+  'activity.workshop.hidePreview': 'Hide',
+  'activity.workshop.noSubmissionText': 'No written content provided.',
+  'activity.workshop.allocationsHeading': 'Peer reviewer allocations ({count})',
+  'activity.workshop.allocationsDesc':
+    'Assign {peers} reviewers per submission with balanced random matching (never self-review), or add manual pairs below.',
+  'activity.workshop.autoAllocateBtn': 'Auto-Allocate',
+  'activity.workshop.autoAllocateSuccess':
+    'Allocation complete: {created} new assignments added ({total} total allocations).',
+  'activity.workshop.manualSubmissionLabel': 'Submission to review',
+  'activity.workshop.selectSubmissionPlaceholder': 'Select submission…',
+  'activity.workshop.manualReviewerLabel': 'Reviewer',
+  'activity.workshop.selectReviewerPlaceholder': 'Select reviewer…',
+  'activity.workshop.addAllocationBtn': 'Add allocation',
+  'activity.workshop.manualAllocateSuccess': 'Manual peer allocation added.',
+  'activity.workshop.allocationsEmpty':
+    'No allocations yet. Run Auto-Allocate or pair reviewers manually above.',
+  'activity.workshop.colReviewer': 'Reviewer',
+  'activity.workshop.colStatus': 'Status',
+  'activity.workshop.colScore': 'Score given',
+  'activity.workshop.assessmentStatusPending': 'Pending review',
+  'activity.workshop.assessmentStatusSubmitted': 'Submitted',
+  'activity.workshop.deleteAllocationAria': 'Remove allocation of {reviewer} for {submission}',
+  'activity.workshop.deleteAllocationTitle': 'Remove peer allocation',
+  'activity.workshop.deleteAllocationConfirm':
+    'Remove {reviewer} from reviewing “{submission}”?',
+
+  // Grading & dual gradebook
+  'activity.workshop.gradingHeading': 'Evaluate & publish dual grades',
+  'activity.workshop.gradingDesc':
+    'Submission grades (max {subMax}) and peer assessment grades (max {assMax}) sync as two separate items in the course Gradebook.',
+  'activity.workshop.calculateGradesBtn': 'Calculate & Publish Grades',
+  'activity.workshop.calculatePhaseHint':
+    'Switch to Grading Evaluation or Closed phase to calculate and publish grades.',
+  'activity.workshop.exportCsvBtn': 'Download CSV',
+  'activity.workshop.exportingCsv': 'Preparing CSV…',
+  'activity.workshop.gradesPublishedNotice':
+    'Submission and assessment grades have been calculated and synced to the course Gradebook.',
+  'activity.workshop.lastCalculated': 'Last calculated: {date}',
+  'activity.workshop.gradesEmpty': 'No active participants or submissions to evaluate yet.',
+  'activity.workshop.colParticipant': 'Participant',
+  'activity.workshop.colSubmissionGrade': 'Submission (/{max})',
+  'activity.workshop.colAssessmentGrade': 'Assessment (/{max})',
+  'activity.workshop.overriddenShort': 'Overridden',
+  'activity.workshop.overrideBtn': 'Override',
+  'activity.workshop.overrideHeading': 'Override grades — {student}',
+  'activity.workshop.overrideSubmissionLabel': 'Submission grade override (0–{max})',
+  'activity.workshop.overrideAssessmentLabel': 'Assessment grade override (0–{max})',
+  'activity.workshop.overrideBlankHint': 'Leave blank to revert to the computed grade.',
+  'activity.workshop.teacherFeedbackLabel': 'Instructor feedback (optional)',
+  'activity.workshop.overrideSavedNotice': 'Grade overrides saved.',
+
+  // Student view & forms
+  'activity.workshop.waitingForSubmissionPhase':
+    'This workshop is currently in the Setup phase. Submissions will open once the instructor moves to the Submission phase.',
+  'activity.workshop.mySubmissionHeading': 'Your submission',
+  'activity.workshop.submissionDeadline': 'Submission deadline: {date}',
+  'activity.workshop.submitWorkBtn': 'Submit work',
+  'activity.workshop.editSubmissionBtn': 'Edit submission',
+  'activity.workshop.submittedAt': 'Submitted on {date}',
+  'activity.workshop.noSubmissionYetOpen':
+    'You have not submitted work yet. Use the button above to write your submission or attach a file.',
+  'activity.workshop.noSubmissionYetClosed': 'You did not submit work for this workshop.',
+  'activity.workshop.createSubmissionTitle': 'Submit workshop work',
+  'activity.workshop.editSubmissionTitle': 'Edit workshop submission',
+  'activity.workshop.submissionFormDesc': 'For workshop “{activity}”.',
+  'activity.workshop.submissionTitleLabel': 'Submission title',
+  'activity.workshop.submissionBodyLabel': 'Submission content',
+  'activity.workshop.submissionBodyPlaceholder': 'Write your submission or summary here…',
+  'activity.workshop.attachmentLabel': 'File attachment (optional)',
+  'activity.workshop.attachmentHint': 'Single file, up to {limit}.',
+  'activity.workshop.removeAttachmentBtn': 'Remove attachment',
+
+  'activity.workshop.peerReviewsHeading': 'Assigned peer reviews ({count})',
+  'activity.workshop.peerReviewsAnonymousHint':
+    'Author identities are hidden to keep peer reviews objective.',
+  'activity.workshop.peerReviewsNamedHint': 'Evaluate each assigned submission using the rubric below.',
+  'activity.workshop.assessmentDeadline': 'Assessment deadline: {date}',
+  'activity.workshop.noAssignedReviews': 'No peer submissions have been assigned to you yet.',
+  'activity.workshop.anonymousAuthor': 'Anonymous author',
+  'activity.workshop.anonymousReviewerNumber': 'Anonymous reviewer #{number}',
+  'activity.workshop.scoreGiven': 'Score given: {score} / {max}',
+  'activity.workshop.assessNowBtn': 'Assess now',
+  'activity.workshop.editAssessmentBtn': 'Edit assessment',
+  'activity.workshop.viewAssessmentBtn': 'View assessment',
+  'activity.workshop.assessPageTitle': 'Peer assessment',
+  'activity.workshop.viewAssessmentTitle': 'Peer assessment details',
+  'activity.workshop.assessPageDesc': 'Workshop “{activity}”.',
+  'activity.workshop.rubricFormHeading': 'Rubric scoring',
+  'activity.workshop.pointsRangeLabel': 'Score (0–{max})',
+  'activity.workshop.criterionCommentLabel': 'Criterion comment (optional)',
+  'activity.workshop.overallFeedbackLabel': 'Overall feedback for author (optional)',
+  'activity.workshop.weightedPreviewLabel': 'Weighted score preview',
+  'activity.workshop.submitAssessmentBtn': 'Submit assessment',
+
+  'activity.workshop.resultsHeading': 'Grades & feedback summary',
+  'activity.workshop.yourSubmissionGrade': 'Your submission grade',
+  'activity.workshop.yourAssessmentGrade': 'Your peer assessment grade',
+  'activity.workshop.notGradedYet': 'Not published yet',
+  'activity.workshop.receivedFeedbackHeading': 'Peer feedback received ({count})',
+
+  // Validation & conflict messages
+  'activity.workshop.errCriteriaRequired':
+    'Add at least one rubric criterion before switching to the Peer Assessment phase.',
+  'activity.workshop.errCriterionLocked':
+    'This criterion already has submitted peer scores and cannot be deleted or have its max points changed.',
+  'activity.workshop.errCriterionTitleRequired': 'Criterion title is required.',
+  'activity.workshop.errCriterionMaxPoints':
+    'Maximum points must be above 0 up to 9999.99 (at most two decimals).',
+  'activity.workshop.errCriterionWeight':
+    'Weight must be above 0 up to 999.99 (at most two decimals).',
+  'activity.workshop.errCriterionScoreRequired': 'Enter a score for every rubric criterion.',
+  'activity.workshop.errGradeRange': 'Enter a score between 0 and {max} (at most two decimals).',
+  'activity.workshop.errSubmissionTitleRequired': 'Submission title is required.',
+  'activity.workshop.errAttachmentTooLarge': 'File exceeds the course upload limit ({limit}).',
+  'activity.workshop.errSubmissionNotOpen': 'Submissions are not open yet.',
+  'activity.workshop.errSubmissionClosed': 'Submissions are closed.',
+  'activity.workshop.errAssessmentNotOpen': 'Peer assessment is not open yet.',
+  'activity.workshop.errAssessmentClosed': 'Peer assessment is closed.',
+  'activity.workshop.errPhaseClosed': 'This workshop is closed and no longer accepts changes.',
+  'activity.workshop.errInsufficientSubmissions':
+    'At least 2 submissions are needed for automatic allocation without self-review.',
+  'activity.workshop.errSelfReview': 'A participant cannot be assigned to review their own submission.',
+  'activity.workshop.errAllocationExists': 'This reviewer is already assigned to that submission.',
+  'activity.workshop.errAssessmentSubmitted':
+    'This allocation cannot be removed because the assessment has already been submitted.',
+  'activity.workshop.errCalculatePhase':
+    'Calculating and publishing grades is only available during Grading Evaluation or Closed phase.',
 }

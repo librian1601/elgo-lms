@@ -28,6 +28,7 @@ import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
 import { useLessonQuery } from '../lesson/useLessonQueries.ts'
 import { useStickyNotesQuery } from '../stickynotes/useStickyNotesQueries.ts'
 import { useWikiQuery } from '../wiki/useWikiQueries.ts'
+import { useWorkshopQuery } from '../workshop/useWorkshopQueries.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
   useActivityMutations,
@@ -46,6 +47,7 @@ import {
   draftFromLesson,
   draftFromStickyNotes,
   draftFromWiki,
+  draftFromWorkshop,
   toActivityChange,
 } from '../utils/draft.ts'
 import type { ActivityDraft } from '../utils/draft.ts'
@@ -91,6 +93,9 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'lesson') {
     return 'activity.edit.titleLesson'
+  }
+  if (activity.kind === 'workshop') {
+    return 'activity.edit.titleWorkshop'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -239,6 +244,7 @@ function ActivityEditor({
   const isStickyNotes = activity.kind === 'sticky_notes'
   const isWiki = activity.kind === 'wiki'
   const isLesson = activity.kind === 'lesson'
+  const isWorkshop = activity.kind === 'workshop'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
@@ -248,6 +254,7 @@ function ActivityEditor({
   const stickyNotes = useStickyNotesQuery(activity.id, isStickyNotes)
   const wiki = useWikiQuery(activity.id, isWiki)
   const lesson = useLessonQuery(activity.id, isLesson)
+  const workshop = useWorkshopQuery(activity.id, isWorkshop)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -265,7 +272,9 @@ function ActivityEditor({
                 ? wiki
                 : isLesson
                   ? lesson
-                  : detail
+                  : isWorkshop
+                    ? workshop
+                    : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -291,6 +300,8 @@ function ActivityEditor({
       nextDraft = draftFromWiki(wiki.data)
     } else if (isLesson && lesson.data !== undefined) {
       nextDraft = draftFromLesson(lesson.data)
+    } else if (isWorkshop && workshop.data !== undefined) {
+      nextDraft = draftFromWorkshop(workshop.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

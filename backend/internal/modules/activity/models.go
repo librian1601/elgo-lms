@@ -44,6 +44,8 @@ const (
 	KindWiki = "wiki"
 	// KindLesson is created and configured through the lesson module.
 	KindLesson = "lesson"
+	// KindWorkshop is created and configured through the workshop module.
+	KindWorkshop = "workshop"
 )
 
 // Resource types.

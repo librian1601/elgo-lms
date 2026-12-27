@@ -191,6 +191,16 @@ const LessonPlayerPage = lazy(async () => {
   return { default: module.LessonPlayerPage }
 })
 
+const WorkshopSubmissionFormPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/WorkshopSubmissionFormPage.tsx')
+  return { default: module.WorkshopSubmissionFormPage }
+})
+
+const WorkshopAssessmentPage = lazy(async () => {
+  const module = await import('../../features/activities/pages/WorkshopAssessmentPage.tsx')
+  return { default: module.WorkshopAssessmentPage }
+})
+
 const SubmissionGradePage = lazy(async () => {
   const module = await import('../../features/activities/pages/SubmissionGradePage.tsx')
   return { default: module.SubmissionGradePage }
@@ -802,6 +812,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<FormFallback />}>
                 <LessonPlayerPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/workshop/submission"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <WorkshopSubmissionFormPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/courses/:courseId/activities/:activityId/workshop/assessments/:assessmentId"
+            element={
+              <Suspense fallback={<FormFallback />}>
+                <WorkshopAssessmentPage />
               </Suspense>
             }
           />

@@ -32,6 +32,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -59,6 +60,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
 		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
 		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil), lesson.NewHandler(nil),
+		workshop.NewHandler(nil, logger),
 		completion.NewHandler(nil), worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
@@ -136,8 +138,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// operations and 11 wiki operations.
 	// 252 before the 14 protected operations of M7-02 Wave 3A: 3 lesson operations,
 	// 5 on its pages, and 6 on its attempts.
-	if protected != 266 {
-		t.Errorf("protected routes = %d, want 266", protected)
+	// 266 before the 22 protected operations of M7-02 Wave 3B: Workshop CRUD, phase,
+	// criteria, submissions, allocations, peer assessments, grading, and CSV export.
+	if protected != 288 {
+		t.Errorf("protected routes = %d, want 288", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

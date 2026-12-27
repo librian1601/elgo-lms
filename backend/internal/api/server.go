@@ -31,6 +31,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
@@ -60,17 +61,18 @@ const (
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
 
-	uploadRoute            = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
-	folderUploadRoute      = "POST /api/v1/activities/{id}/folder/files"
-	folderZipRoute         = "GET /api/v1/activities/{id}/folder/download-zip"
-	submissionRoute        = "PUT /api/v1/assignments/{id}/submissions/me"
-	logoUploadRoute        = "POST /api/v1/theme/logo"
-	logoGetRoute           = "GET /api/v1/theme/logo/{filename}"
-	downloadRoute          = "GET " + storage.DownloadPath
-	courseImageUploadRoute = "POST /api/v1/courses/{courseId}/image"
-	courseImageGetRoute    = "GET /api/v1/course-images/{filename}"
-	courseMediaUploadRoute = "POST /api/v1/courses/{courseId}/media"
-	courseMediaGetRoute    = "GET /api/v1/course-media/{filename}"
+	uploadRoute             = "POST /api/v1/courses/{courseId}/sections/{sectionId}/activities/file"
+	folderUploadRoute       = "POST /api/v1/activities/{id}/folder/files"
+	folderZipRoute          = "GET /api/v1/activities/{id}/folder/download-zip"
+	submissionRoute         = "PUT /api/v1/assignments/{id}/submissions/me"
+	workshopSubmissionRoute = "PUT /api/v1/workshops/{activityId}/submission"
+	logoUploadRoute         = "POST /api/v1/theme/logo"
+	logoGetRoute            = "GET /api/v1/theme/logo/{filename}"
+	downloadRoute           = "GET " + storage.DownloadPath
+	courseImageUploadRoute  = "POST /api/v1/courses/{courseId}/image"
+	courseImageGetRoute     = "GET /api/v1/course-images/{filename}"
+	courseMediaUploadRoute  = "POST /api/v1/courses/{courseId}/media"
+	courseMediaGetRoute     = "GET /api/v1/course-media/{filename}"
 
 	userAvatarRoute            = "POST /api/v1/users/{id}/avatar"
 	accountAvatarRoute         = "POST /api/v1/account/avatar"
@@ -91,6 +93,7 @@ const (
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
+		route == workshopSubmissionRoute ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
 		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
@@ -166,6 +169,7 @@ type (
 	stickyNotesHandler = stickynotes.Handler
 	wikiHandler        = wiki.Handler
 	lessonHandler      = lesson.Handler
+	workshopHandler    = workshop.Handler
 	completionHandler  = completion.Handler
 	workerHandler      = worker.Handler
 	trashHandler       = trash.Handler
@@ -191,6 +195,7 @@ type Server struct {
 	*stickyNotesHandler
 	*wikiHandler
 	*lessonHandler
+	*workshopHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -207,7 +212,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
-	lessonModule *lesson.Handler,
+	lessonModule *lesson.Handler, workshopModule *workshop.Handler,
 	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
@@ -217,7 +222,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
-		lessonHandler:     lessonModule,
+		lessonHandler: lessonModule, workshopHandler: workshopModule,
 		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}

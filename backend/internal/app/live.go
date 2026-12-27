@@ -37,6 +37,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/theme"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -230,6 +231,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	stickyNotesRepository := stickynotes.NewRepository(pool, api.NewStickyNotesActivityWriter(activityRepository))
 	wikiRepository := wiki.NewRepository(pool, api.NewWikiActivityWriter(activityRepository))
 	lessonRepository := lesson.NewRepository(pool, api.NewLessonActivityWriter(activityRepository))
+	workshopRepository := workshop.NewRepository(pool, api.NewWorkshopActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -349,6 +351,16 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	workshopService := workshop.NewService(workshop.Dependencies{
+		Store:        workshopRepository,
+		Activities:   api.NewWorkshopActivities(activityService),
+		Roster:       api.NewWorkshopRoster(courseRepository),
+		CourseLimits: api.NewCourseSections(courseRepository),
+		Directory:    api.NewWorkshopDirectory(iamService),
+		Files:        files,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
@@ -389,6 +401,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	assignmentService.Subscribe(bus)
 	quizService.Subscribe(bus)
 	lessonService.Subscribe(bus)
+	workshopService.Subscribe(bus)
 
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
@@ -470,6 +483,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			courseRepository,
 			activityRepository,
 			assignmentRepository,
+			workshopRepository,
 			themeService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
@@ -492,6 +506,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Restorer:    activityService,
 		Users:       iamRepository,
 		Submissions: assignmentRepository,
+		Workshops:   workshopRepository,
 		Questions:   quizRepository,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -575,6 +590,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		stickynotes.NewHandler(stickyNotesService),
 		wiki.NewHandler(wikiService),
 		lesson.NewHandler(lessonService),
+		workshop.NewHandler(workshopService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
