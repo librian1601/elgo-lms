@@ -180,6 +180,17 @@ const SERVER_MODULES: readonly ActivityModule[] = [
     required_capability: 'activity:manage',
     starred: false,
   },
+  {
+    type: 'lesson',
+    kind: 'lesson',
+    category: 'activity',
+    default_order: 160,
+    name_key: 'activity.module.lesson.name',
+    description_key: 'activity.module.lesson.description',
+    tips_key: 'activity.module.lesson.tips',
+    required_capability: 'activity:manage',
+    starred: false,
+  },
 ]
 
 describe('activity module runtime type guards', () => {
@@ -221,6 +232,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'glossary',
         'sticky_notes',
         'wiki',
+        'lesson',
       ],
     )
     assert.equal(
@@ -268,6 +280,10 @@ describe('resolveChooserModules & availability enforcement', () => {
       '/courses/course-1/sections/sec-2/activities/new?type=wiki',
     )
     assert.equal(
+      resolved[15]?.createRoute,
+      '/courses/course-1/sections/sec-2/activities/new?type=lesson',
+    )
+    assert.equal(
       buildModuleCreateRoute('c/1', 's/2', 'quiz'),
       '/courses/c%2F1/sections/s%2F2/activities/new?type=quiz',
     )
@@ -285,13 +301,13 @@ describe('resolveChooserModules & availability enforcement', () => {
     const withUnregistered: readonly ActivityModule[] = [
       ...SERVER_MODULES,
       {
-        type: 'lesson',
+        type: 'workshop',
         kind: 'resource',
         category: 'activity',
-        default_order: 160,
-        name_key: 'activity.module.lesson.name',
-        description_key: 'activity.module.lesson.description',
-        tips_key: 'activity.module.lesson.tips',
+        default_order: 170,
+        name_key: 'activity.module.workshop.name',
+        description_key: 'activity.module.workshop.description',
+        tips_key: 'activity.module.workshop.tips',
         required_capability: 'activity:manage',
         starred: false,
       },
@@ -322,6 +338,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'glossary',
         'sticky_notes',
         'wiki',
+        'lesson',
       ],
     )
   })
@@ -351,6 +368,7 @@ describe('resolveChooserModules & availability enforcement', () => {
         'glossary',
         'sticky_notes',
         'wiki',
+        'lesson',
       ],
     )
   })
@@ -368,12 +386,12 @@ describe('filterChooserModules & search', () => {
     const allText = (m: (typeof resolved)[number]) =>
       `${activitiesIdMessages[m.nameKey]} ${activitiesIdMessages[m.summaryKey]}`
 
-    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 15)
+    assert.equal(filterChooserModules(resolved, { tab: 'all', query: '', getSearchText: allText }).length, 16)
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'activity', query: '', getSearchText: allText }).map(
         (m) => m.type,
       ),
-      ['assignment', 'quiz', 'forum', 'choice', 'attendance', 'feedback', 'glossary', 'sticky_notes', 'wiki'],
+      ['assignment', 'quiz', 'forum', 'choice', 'attendance', 'feedback', 'glossary', 'sticky_notes', 'wiki', 'lesson'],
     )
     assert.deepEqual(
       filterChooserModules(resolved, { tab: 'resource', query: '', getSearchText: allText }).map(
@@ -485,6 +503,18 @@ describe('filterChooserModules & search', () => {
       ),
       ['wiki'],
     )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'bercabang', getSearchText: idSearch }).map(
+        (m) => m.type,
+      ),
+      ['lesson'],
+    )
+    assert.deepEqual(
+      filterChooserModules(resolved, { tab: 'activity', query: 'branches', getSearchText: enSearch }).map(
+        (m) => m.type,
+      ),
+      ['lesson'],
+    )
   })
 })
 
@@ -518,7 +548,8 @@ describe('applyOptimisticModuleStar & isActivityModuleKey', () => {
     assert.equal(isActivityModuleKey('glossary'), true)
     assert.equal(isActivityModuleKey('sticky_notes'), true)
     assert.equal(isActivityModuleKey('wiki'), true)
-    assert.equal(isActivityModuleKey('lesson'), false)
+    assert.equal(isActivityModuleKey('lesson'), true)
+    assert.equal(isActivityModuleKey('workshop'), false)
     assert.equal(isActivityModuleKey(null), false)
   })
 })

@@ -30,11 +30,11 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodPut, path: activityModuleStarPath("quiz")})
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodDelete, path: activityModuleStarPath("quiz")})
 
-	// Initial list contains exactly the 15 active modules in deterministic order.
+	// Initial list contains exactly the 16 active modules in deterministic order.
 	list := decode[generated.ActivityModuleList](t, it.expect(t, http.StatusOK, call{
 		method: http.MethodGet, path: "/api/v1/activity-modules", token: teacher.token,
 	}))
-	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki"}
+	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki", "lesson"}
 	gotOrder := make([]string, len(list.Items))
 	for i, m := range list.Items {
 		gotOrder[i] = m.Type
@@ -67,7 +67,7 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	}
 
 	// Unknown / not-yet-shipped module types are rejected with 404 on PUT and DELETE.
-	for _, bad := range []string{"lesson", "workshop", "does_not_exist"} {
+	for _, bad := range []string{"workshop", "scorm", "does_not_exist"} {
 		it.expect(t, http.StatusNotFound, call{
 			method: http.MethodPut, path: activityModuleStarPath(bad), token: teacher.token,
 		})
@@ -179,7 +179,7 @@ func TestIntegrationActivityRepositoryCreateInTxRejectsUnregisteredKind(t *testi
 		ID:        uuid.Must(uuid.NewV7()),
 		CourseID:  uuid.New(),
 		SectionID: uuid.New(),
-		Kind:      "lesson",
+		Kind:      "workshop",
 		Title:     "Unregistered kind",
 		CreatedBy: uuid.New(),
 	})

@@ -51,6 +51,8 @@ tags:
     description: Collaborative multi-column sticky note boards with optional voting and anonymous authors.
   - name: Wikis
     description: Collaborative course wikis with version history, optimistic concurrency and revert.
+  - name: Lessons
+    description: Branching lessons of content and question pages, their attempts and grades.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -9970,6 +9972,593 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/lessons:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Lessons
+      operationId: createLesson
+      summary: Add a lesson
+      description: >-
+        Requires `activity:manage` on the course. Appends an activity of kind
+        `lesson` without pages to the section, and gives it an item in the
+        gradebook.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLessonRequest"
+      responses:
+        "201":
+          description: Lesson created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: getLesson
+      summary: Get a lesson and the caller's attempts
+      description: >-
+        For participants and staff of the course. The pages are not part of it:
+        `activity:manage` lists them, participants get them one by one while
+        they work through an attempt.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Lesson detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - Lessons
+      operationId: updateLesson
+      summary: Update a lesson
+      description: >-
+        Requires `activity:manage` on the activity. Omitted fields are left
+        unchanged; `max_attempts`, `open_at` and `close_at` are cleared with
+        null. Changing `max_score` rescales the scores of completed attempts,
+        and changing it or `grading_method` sends the grades to the gradebook
+        again.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLessonRequest"
+      responses:
+        "200":
+          description: Lesson updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Lesson"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/pages:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: listLessonPages
+      summary: List the pages with their branches
+      description: >-
+        Requires `activity:manage` on the activity: the branches hold the
+        correct answers.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Pages in order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPageList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Lessons
+      operationId: createLessonPage
+      summary: Add a page
+      description: >-
+        Requires `activity:manage` on the activity. Appends the page to the
+        lesson. The target of a `specific_page` jump must be a page of the same
+        lesson.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonPageInput"
+      responses:
+        "201":
+          description: Page added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/pages/reorder:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Lessons
+      operationId: reorderLessonPages
+      summary: Reorder the pages
+      description: >-
+        Requires `activity:manage` on the activity. `page_ids` must list every
+        page of the lesson exactly once.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderLessonPagesRequest"
+      responses:
+        "200":
+          description: Pages in their new order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPageList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/pages/{pageId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: pageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags:
+        - Lessons
+      operationId: updateLessonPage
+      summary: Replace a page
+      description: >-
+        Requires `activity:manage` on the activity. Branches sent with their
+        `id` are kept, the others are removed. Steps taken before keep their
+        answer and points. Once participants have been through the page, its
+        `kind` and `question_type` are fixed (409 `lesson_page_has_answers`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonPageInput"
+      responses:
+        "200":
+          description: Page updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Lessons
+      operationId: deleteLessonPage
+      summary: Delete a page
+      description: >-
+        Requires `activity:manage` on the activity. Refused while participants
+        have been through the page (409 `lesson_page_has_answers`) or a branch
+        of another page leads to it (409 `lesson_page_referenced`). A
+        participant who is on the page goes on with the next one.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Page deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/attempts:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: listLessonAttempts
+      summary: List the attempts of the participants
+      description: >-
+        Requires `activity:manage` on the activity. The latest attempts come
+        first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonAttemptPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Lessons
+      operationId: startLessonAttempt
+      summary: Start or resume an attempt
+      description: >-
+        For actively enrolled participants without `activity:manage`, while the
+        lesson is open (409 `lesson_not_open`, `lesson_closed`). An attempt
+        under way is resumed on its current page; otherwise a new one starts,
+        unless `max_attempts` is used up (409 `lesson_attempts_exhausted`), also
+        under concurrent requests, or the lesson has no pages (409
+        `lesson_no_pages`).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attempt resumed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPlayState"
+        "201":
+          description: Attempt started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPlayState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/attempts/{attemptId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: getLessonAttempt
+      summary: Get the steps of an attempt
+      description: >-
+        For `activity:manage`, and for the participant once the attempt is
+        completed (409 `lesson_attempt_in_progress`) in a lesson with
+        `allow_review` (403 `lesson_review_disabled`). It shows what was
+        answered, never the correct answers that were not given.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attempt with its steps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonAttemptDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/attempts/{attemptId}/play:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: playLessonAttempt
+      summary: Get the current page of an attempt
+      description: >-
+        For the participant of the attempt. `page` is absent once the attempt is
+        completed. It never tells which choice is correct, where a choice leads,
+        or the accepted answers of a `short_text` question.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: State of the attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonPlayState"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/attempts/{attemptId}/steps:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Lessons
+      operationId: submitLessonStep
+      summary: Answer the current page
+      description: >-
+        For the participant of the attempt, while the lesson is open. Records
+        the choice or answer, and returns its feedback and the page it leads to.
+        `page_id` and `step` must match the attempt (409 `lesson_page_changed`),
+        so that a step sent twice counts once. The attempt is completed at the
+        end of the lesson, or when it reaches the limit of `max(50, 10 *
+        page_count)` steps.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonStepInput"
+      responses:
+        "200":
+          description: Step recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonStepResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/lessons/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Lessons
+      operationId: exportLessonAttemptsCsv
+      summary: Export the attempts as CSV
+      description: >-
+        Requires `activity:manage` on the activity. One row per attempt, UTF-8
+        with BOM; cells starting with a spreadsheet formula character (`=`, `+`,
+        `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -13704,6 +14293,7 @@ components:
         - glossary
         - sticky_notes
         - wiki
+        - lesson
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -13719,6 +14309,7 @@ components:
         - ActivityKindGlossary
         - ActivityKindStickyNotes
         - ActivityKindWiki
+        - ActivityKindLesson
 
     ForumType:
       type: string
@@ -15563,6 +16154,767 @@ components:
         edit_summary:
           type: string
           maxLength: 300
+
+    LessonGradingMethod:
+      type: string
+      description: >-
+        Which completed attempts make up the grade of a participant.
+      enum:
+        - highest
+        - latest
+        - average
+      x-enum-varnames:
+        - LessonGradingHighest
+        - LessonGradingLatest
+        - LessonGradingAverage
+
+    LessonPageKind:
+      type: string
+      description: >-
+        Pages to read, and pages that ask something.
+      enum:
+        - content
+        - question
+      x-enum-varnames:
+        - LessonPageKindContent
+        - LessonPageKindQuestion
+
+    LessonQuestionType:
+      type: string
+      description: >-
+        How a question page is answered: one of several choices, one of two, or
+        a short typed answer.
+      enum:
+        - mcq
+        - true_false
+        - short_text
+      x-enum-varnames:
+        - LessonQuestionMcq
+        - LessonQuestionTrueFalse
+        - LessonQuestionShortText
+
+    LessonJumpType:
+      type: string
+      description: >-
+        Where a branch leads.
+      enum:
+        - next_page
+        - previous_page
+        - this_page
+        - end_of_lesson
+        - specific_page
+      x-enum-varnames:
+        - LessonJumpNextPage
+        - LessonJumpPreviousPage
+        - LessonJumpThisPage
+        - LessonJumpEndOfLesson
+        - LessonJumpSpecificPage
+
+    LessonAttemptStatus:
+      type: string
+      description: >-
+        State of an attempt.
+      enum:
+        - in_progress
+        - completed
+      x-enum-varnames:
+        - LessonAttemptInProgress
+        - LessonAttemptCompleted
+
+    LessonAttempt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - attempt_number
+        - status
+        - step_count
+        - earned_points
+        - max_points
+        - score
+        - started_at
+        - completed_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        attempt_number:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/LessonAttemptStatus"
+        step_count:
+          type: integer
+          minimum: 0
+        earned_points:
+          type: number
+          format: double
+        max_points:
+          type: number
+          format: double
+          description: >-
+            What the question pages of this attempt could earn so far.
+        score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            On the scale of `max_score`; null until the attempt is completed.
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Lesson:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - max_score
+        - max_attempts
+        - allow_review
+        - grading_method
+        - open_at
+        - close_at
+        - page_count
+        - is_open
+        - can_manage
+        - can_start
+        - attempts_left
+        - final_score
+        - attempts
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        max_score:
+          type: number
+          format: double
+        max_attempts:
+          type: integer
+          nullable: true
+          description: Null allows any number of attempts.
+        allow_review:
+          type: boolean
+          description: >-
+            Whether participants may look back at the steps of a completed
+            attempt.
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        page_count:
+          type: integer
+          minimum: 0
+        is_open:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_start:
+          type: boolean
+          description: Whether the caller can start or resume an attempt now.
+        attempts_left:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Null when attempts are not limited.
+        open_attempt_id:
+          type: string
+          format: uuid
+          description: The attempt under way; absent without one.
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            The grade of the caller by `grading_method`; null before the first
+            completed attempt.
+        attempts:
+          type: array
+          description: The caller's own attempts, in order.
+          items:
+            $ref: "#/components/schemas/LessonAttempt"
+        attempt_count:
+          type: integer
+          minimum: 0
+          description: Attempts of all participants. Only for `activity:manage`.
+
+    CreateLessonRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `grading_method` is `highest` when omitted.
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+          default: 100
+        max_attempts:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        allow_review:
+          type: boolean
+          default: true
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    UpdateLessonRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `max_attempts`, `open_at` and
+        `close_at` are cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+        max_attempts:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        allow_review:
+          type: boolean
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    LessonBranch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - position
+        - label
+        - answer_text
+        - response_html
+        - is_correct
+        - score
+        - jump_type
+        - jump_target_page_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        label:
+          type: string
+          description: The button of a content page or the choice of a question.
+        answer_text:
+          type: string
+          nullable: true
+          description: >-
+            For `short_text`: the accepted answer, compared without regard to
+            case and surrounding spaces; null matches any other answer.
+        response_html:
+          type: string
+          description: Sanitized feedback shown after the branch was chosen.
+        is_correct:
+          type: boolean
+        score:
+          type: number
+          format: double
+        jump_type:
+          $ref: "#/components/schemas/LessonJumpType"
+        jump_target_page_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            Set for `specific_page`. When its target is gone, the branch leads
+            to the next page.
+
+    LessonPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        A page as `activity:manage` sees it. `question_type` is set for
+        `question` pages.
+      required:
+        - id
+        - position
+        - kind
+        - title
+        - body_html
+        - branches
+        - answer_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+        body_html:
+          type: string
+          description: Sanitized HTML.
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonBranch"
+        answer_count:
+          type: integer
+          minimum: 0
+          description: Steps participants have taken on this page.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LessonPageList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonPage"
+
+    LessonBranchInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        `answer_text` is for `short_text` questions, which need no `label`;
+        every other branch needs one. `is_correct` and `score` are for question
+        pages, `jump_target_page_id` for `specific_page`.
+      required:
+        - jump_type
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Of the branch to keep; omitted for a new one.
+        label:
+          type: string
+          maxLength: 500
+        answer_text:
+          type: string
+          maxLength: 500
+          nullable: true
+        response_html:
+          type: string
+          maxLength: 20000
+        is_correct:
+          type: boolean
+        score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1000
+          description: 1 for a correct branch and 0 for any other when omitted.
+        jump_type:
+          $ref: "#/components/schemas/LessonJumpType"
+        jump_target_page_id:
+          type: string
+          format: uuid
+          nullable: true
+
+    LessonPageInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        The whole content of a page. A content page without branches leads to
+        the next page. `mcq` takes 2 to 10 choices with a correct one,
+        `true_false` two with exactly one correct, `short_text` at least one
+        accepted or any other answer.
+      required:
+        - kind
+        - title
+        - branches
+      properties:
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body_html:
+          type: string
+          maxLength: 200000
+        branches:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LessonBranchInput"
+
+    ReorderLessonPagesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - page_ids
+      properties:
+        page_ids:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    LessonPlayChoice:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          format: uuid
+        label:
+          type: string
+
+    LessonPlayPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        A page as participants see it, without anything that gives the answer
+        away.
+      required:
+        - id
+        - kind
+        - title
+        - body_html
+        - choices
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+        body_html:
+          type: string
+        choices:
+          type: array
+          description: >-
+            The buttons or choices; empty for `short_text` and for a content
+            page that only goes on.
+          items:
+            $ref: "#/components/schemas/LessonPlayChoice"
+
+    LessonPlayState:
+      type: object
+      additionalProperties: false
+      description: >-
+        `page` is absent once the attempt is completed.
+      required:
+        - attempt
+        - page_count
+        - pages_done
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        page_count:
+          type: integer
+          minimum: 0
+        pages_done:
+          type: integer
+          minimum: 0
+          description: Different pages the participant has been through.
+        page:
+          $ref: "#/components/schemas/LessonPlayPage"
+
+    LessonStepInput:
+      type: object
+      additionalProperties: false
+      required:
+        - page_id
+        - step
+      properties:
+        page_id:
+          type: string
+          format: uuid
+        step:
+          type: integer
+          minimum: 1
+          description: >-
+            The number of this step: `step_count` of the attempt plus one.
+        branch_id:
+          type: string
+          format: uuid
+          description: The button or choice.
+        answer_text:
+          type: string
+          maxLength: 500
+          description: The typed answer to a `short_text` question.
+
+    LessonStepResult:
+      type: object
+      additionalProperties: false
+      required:
+        - is_correct
+        - points_awarded
+        - points_possible
+        - response_html
+        - step_limit_reached
+        - state
+      properties:
+        is_correct:
+          type: boolean
+          nullable: true
+          description: Null for a content page.
+        points_awarded:
+          type: number
+          format: double
+        points_possible:
+          type: number
+          format: double
+        response_html:
+          type: string
+        step_limit_reached:
+          type: boolean
+          description: Whether the attempt ended because of the limit of steps.
+        state:
+          $ref: "#/components/schemas/LessonPlayState"
+
+    LessonParticipant:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    LessonReviewPage:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - position
+        - kind
+        - title
+        - body_html
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+        body_html:
+          type: string
+
+    LessonAttemptStep:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - step_order
+        - page_id
+        - answer_text
+        - is_correct
+        - points_awarded
+        - points_possible
+        - response_html
+        - answered_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        step_order:
+          type: integer
+          minimum: 1
+        page_id:
+          type: string
+          format: uuid
+        answer_text:
+          type: string
+          nullable: true
+          description: >-
+            What was chosen or typed; null for a page that only goes on.
+        is_correct:
+          type: boolean
+          nullable: true
+        points_awarded:
+          type: number
+          format: double
+        points_possible:
+          type: number
+          format: double
+        response_html:
+          type: string
+        answered_at:
+          type: string
+          format: date-time
+
+    LessonAttemptDetail:
+      type: object
+      additionalProperties: false
+      description: >-
+        `participant` is only present for `activity:manage`.
+      required:
+        - attempt
+        - pages
+        - steps
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        participant:
+          $ref: "#/components/schemas/LessonParticipant"
+        pages:
+          type: array
+          description: The pages the steps refer to.
+          items:
+            $ref: "#/components/schemas/LessonReviewPage"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonAttemptStep"
+
+    LessonAttemptRow:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt
+        - participant
+        - final_score
+      properties:
+        attempt:
+          $ref: "#/components/schemas/LessonAttempt"
+        participant:
+          $ref: "#/components/schemas/LessonParticipant"
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: The grade of the participant by `grading_method`.
+
+    LessonAttemptStats:
+      type: object
+      additionalProperties: false
+      required:
+        - participant_count
+        - attempt_count
+        - completed_count
+        - average_score
+        - highest_score
+      properties:
+        participant_count:
+          type: integer
+          minimum: 0
+        attempt_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        average_score:
+          type: number
+          format: double
+          nullable: true
+          description: Of the completed attempts.
+        highest_score:
+          type: number
+          format: double
+          nullable: true
+
+    LessonAttemptPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - stats
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonAttemptRow"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+        offset:
+          type: integer
+        stats:
+          $ref: "#/components/schemas/LessonAttemptStats"
 
     AttendanceStatus:
       type: string
@@ -18681,10 +20033,12 @@ components:
       enum:
         - assignment
         - quiz
+        - lesson
         - manual
       x-enum-varnames:
         - GradeSourceAssignment
         - GradeSourceQuiz
+        - GradeSourceLesson
         - GradeSourceManual
 
     GradeLetter:
@@ -18881,7 +20235,7 @@ components:
         source_id:
           type: string
           format: uuid
-          description: The assignment or quiz activity; absent for manual items.
+          description: The assignment, quiz or lesson activity; absent for manual items.
         title:
           type: string
         max_score:

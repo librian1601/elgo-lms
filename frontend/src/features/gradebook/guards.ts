@@ -15,7 +15,12 @@ import type {
   StudentGradeItem,
 } from './types.ts'
 
-const SOURCE_TYPES: ReadonlySet<string> = new Set<GradeSourceType>(['assignment', 'quiz', 'manual'])
+const SOURCE_TYPES: ReadonlySet<string> = new Set<GradeSourceType>([
+  'assignment',
+  'quiz',
+  'lesson',
+  'manual',
+])
 const LETTERS: ReadonlySet<string> = new Set<GradeLetter>(['A', 'B', 'C', 'D', 'E'])
 
 const isString = (value: unknown): boolean => typeof value === 'string'

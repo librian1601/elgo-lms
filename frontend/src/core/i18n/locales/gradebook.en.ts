@@ -7,6 +7,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.letterGrade': 'Letter',
   'gradebook.source.assignment': 'Assignment',
   'gradebook.source.quiz': 'Quiz',
+  'gradebook.source.lesson': 'Lesson',
   'gradebook.source.manual': 'Manual',
 
   // Student Gradebook
@@ -24,7 +25,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.student.ungradedNote': 'Ungraded items are not counted as zero.',
   'gradebook.student.gradedRatio': '{graded} of {total} items graded.',
   'gradebook.student.empty':
-    'No grades in this course yet. Assignment and quiz grades will appear here once graded.',
+    'No grades in this course yet. Assignment, quiz, and lesson grades will appear here once graded.',
   'gradebook.student.caption': 'Grade breakdown by category and item',
   'gradebook.student.colItem': 'Item',
   'gradebook.student.colScore': 'Score',
@@ -60,7 +61,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.teacher.emptyStudents':
     'No active students yet. Grades will appear here once students enrol.',
   'gradebook.teacher.emptyItemsBase':
-    'No grade items yet. Assignments and quizzes appear automatically once created',
+    'No grade items yet. Assignments, quizzes, and lessons appear automatically once created',
   'gradebook.teacher.emptyItemsManageHint':
     '; manual items can be added via Manage categories & items.',
   'gradebook.teacher.legendOverridden': 'Adjusted by instructor',
@@ -82,7 +83,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.entry.scoreLabelOverride': 'Override score ({range})',
   'gradebook.entry.hintManual': 'Leave blank to clear the score.',
   'gradebook.entry.hintOverride':
-    'Leave blank to use the score from the assignment or quiz. An override is preserved if regraded.',
+    'Leave blank to use the score from the assignment, quiz, or lesson. An override is preserved if regraded.',
   'gradebook.entry.scoreRangeError': 'Enter a number from 0 to {max}, up to two decimal places.',
 
   // Settings Page
@@ -92,7 +93,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.settings.err403': 'You do not have permission to configure grades for this course.',
   'gradebook.settings.err404': 'This record was already deleted. Reload this page.',
   'gradebook.settings.errSourced':
-    'Assignment and quiz items are removed automatically when their activity is deleted.',
+    'Assignment, quiz, and lesson items are removed automatically when their activity is deleted.',
   'gradebook.settings.required': 'Required.',
   'gradebook.settings.maxChars': 'Maximum {max} characters.',
   'gradebook.settings.rangeAbove':
@@ -120,7 +121,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.settings.add': 'Add',
   'gradebook.settings.itemsTitle': 'Grade items',
   'gradebook.settings.itemsDesc':
-    'Assignments and quizzes appear automatically when created or graded. The order here sets the column order in both teacher and student views.',
+    'Assignments, quizzes, and lessons appear automatically when created or graded. The order here sets the column order in both teacher and student views.',
   'gradebook.settings.emptyItems': 'No grade items yet.',
   'gradebook.settings.itemTitleAria': 'Item title',
   'gradebook.settings.followsActivity': ', title follows its activity',
@@ -137,7 +138,7 @@ export const gradebookEnMessages: GradebookTranslationDictionary = {
   'gradebook.settings.deleteItemConfirmBtn': 'Delete item',
   'gradebook.settings.newItemLabel': 'New manual item',
   'gradebook.settings.newItemHint':
-    'For manual score components outside assignments and quizzes.',
+    'For manual score components outside assignments, quizzes, and lessons.',
   'gradebook.settings.newItemPlaceholder': 'Enter grade item name…',
   'gradebook.settings.addItem': 'Add item',
 }

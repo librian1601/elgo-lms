@@ -61,6 +61,8 @@ export function activityKindLabel(
         return 'Sticky Notes'
       case 'wiki':
         return 'Wiki'
+      case 'lesson':
+        return 'Lesson'
     }
   }
   switch (activity.kind) {
@@ -92,6 +94,8 @@ export function activityKindLabel(
       return 'Papan catatan'
     case 'wiki':
       return 'Wiki'
+    case 'lesson':
+      return 'Pelajaran'
   }
 }
 
@@ -219,6 +223,27 @@ export function editWikiPageRoute(
   pageId: string,
 ): string {
   return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/wiki/pages/${encodeURIComponent(pageId)}/edit`
+}
+
+export function newLessonPageRoute(courseId: string, activityId: string): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/lesson/pages/new`
+}
+
+export function editLessonPageRoute(
+  courseId: string,
+  activityId: string,
+  pageId: string,
+): string {
+  return `/courses/${encodeURIComponent(courseId)}/activities/${encodeURIComponent(activityId)}/lesson/pages/${encodeURIComponent(pageId)}/edit`
+}
+
+/** An attempt of the viewer: the page they are on, or its result. */
+export function lessonAttemptRoute(
+  lesson: Pick<Activity, 'course_id' | 'id'>,
+  attemptId: string,
+  review = false,
+): string {
+  return `${activityRoute(lesson)}/lesson/attempts/${encodeURIComponent(attemptId)}${review ? '?review=1' : ''}`
 }
 
 const NUMBER_FORMATTERS = new Map<string, Intl.NumberFormat>()

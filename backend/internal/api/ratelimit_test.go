@@ -73,6 +73,8 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/sticky-notes/{activityId}/notes/{noteId}/vote", echo)
 	limited.Post("/api/v1/wikis/{activityId}/pages", echo)
 	limited.Put("/api/v1/wikis/{activityId}/pages/{pageId}", echo)
+	limited.Post("/api/v1/lessons/{activityId}/attempts", echo)
+	limited.Post("/api/v1/lessons/{activityId}/attempts/{attemptId}/steps", echo)
 	return router
 }
 
@@ -411,6 +413,33 @@ func TestRateLimitStickyNotesAndWiki(t *testing.T) {
 		t.Fatalf("wiki page update = %d", rec.Code)
 	}
 	assertRateLimited(t, post(t, handler, wikiCreatePath, "198.51.100.7:4000", `{}`))
+}
+
+func TestRateLimitLesson(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // LessonStart = 1/min per lesson, LessonStep = 6/min
+	handler := limitedRouter(limits, uuid.New())
+
+	first, second := "/api/v1/lessons/"+uuid.NewString()+"/attempts", "/api/v1/lessons/"+uuid.NewString()+"/attempts"
+	if rec := post(t, handler, first, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("first start = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, first, "198.51.100.7:4000", `{}`))
+	if rec := post(t, handler, second, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("start of another lesson = %d, want it counted on its own", rec.Code)
+	}
+
+	// Steps count per user, whatever the lesson.
+	for i := range 6 {
+		path := first
+		if i%2 == 1 {
+			path = second
+		}
+		if rec := post(t, handler, path+"/"+uuid.NewString()+"/steps", "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("step %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, first+"/"+uuid.NewString()+"/steps", "198.51.100.7:4000", `{}`))
 }
 
 func TestRateLimitRegistration(t *testing.T) {

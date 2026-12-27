@@ -46,6 +46,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
@@ -229,6 +230,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	glossaryRepo := glossary.NewRepository(pool, NewGlossaryActivityWriter(activityRepo))
 	stickyNotesRepo := stickynotes.NewRepository(pool, NewStickyNotesActivityWriter(activityRepo))
 	wikiRepo := wiki.NewRepository(pool, NewWikiActivityWriter(activityRepo))
+	lessonRepo := lesson.NewRepository(pool, NewLessonActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -334,6 +336,14 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewWikiActivities(activityService),
 		Enrolments: NewEnrolments(courseRepo),
 		Directory:  NewWikiDirectory(service),
+		Publisher:  bus,
+		Logger:     logger,
+	})
+	lessonService := lesson.NewService(lesson.Dependencies{
+		Store:      lessonRepo,
+		Activities: NewLessonActivities(activityService),
+		Enrolments: NewEnrolments(courseRepo),
+		Directory:  NewLessonDirectory(service),
 		Publisher:  bus,
 		Logger:     logger,
 	})
@@ -457,6 +467,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
 	t.Cleanup(quizService.Subscribe(bus))
+	t.Cleanup(lessonService.Subscribe(bus))
 	trashModules := TrashModules{
 		Courses:     courseRepo,
 		Activities:  activityRepo,
@@ -543,6 +554,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		glossary.NewHandler(glossaryService),
 		stickynotes.NewHandler(stickyNotesService),
 		wiki.NewHandler(wikiService),
+		lesson.NewHandler(lessonService),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),

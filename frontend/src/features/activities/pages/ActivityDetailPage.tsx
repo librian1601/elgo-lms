@@ -26,6 +26,7 @@ import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
 import { feedbackKeys } from '../feedback/useFeedbackQueries.ts'
 import { forumKeys } from '../forum/useForumQueries.ts'
 import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
+import { lessonKeys } from '../lesson/useLessonQueries.ts'
 import { stickyNotesKeys } from '../stickynotes/useStickyNotesQueries.ts'
 import { wikiKeys } from '../wiki/useWikiQueries.ts'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
@@ -106,6 +107,7 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     client.removeQueries({ queryKey: glossaryKeys.activity(activity.id) })
     client.removeQueries({ queryKey: stickyNotesKeys.activity(activity.id) })
     client.removeQueries({ queryKey: wikiKeys.activity(activity.id) })
+    client.removeQueries({ queryKey: lessonKeys.activity(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
@@ -129,7 +131,9 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
                   ? t('activity.stickyNotes.loading')
                   : activity.kind === 'wiki'
                     ? t('activity.wiki.loading')
-                    : t('activity.loadingDetail')
+                    : activity.kind === 'lesson'
+                      ? t('activity.lesson.loading')
+                      : t('activity.loadingDetail')
 
   // Quiz settings and deletion live inside the Quiz Settings tab, so the
   // header omits the Edit/Delete bar and edit-mode banner for quizzes only.

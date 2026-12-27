@@ -21,7 +21,8 @@ const (
 // Only modules that are fully implemented end-to-end are registered in
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
 // (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
-// glossary; Wave 2B (M7-01) adds sticky_notes and wiki.
+// glossary; Wave 2B (M7-01) adds sticky_notes and wiki; Wave 3A (M7-02) adds
+// lesson.
 const (
 	ModuleTypeAssignment  = "assignment"
 	ModuleTypeQuiz        = "quiz"
@@ -38,6 +39,7 @@ const (
 	ModuleTypeGlossary    = "glossary"
 	ModuleTypeStickyNotes = "sticky_notes"
 	ModuleTypeWiki        = "wiki"
+	ModuleTypeLesson      = "lesson"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -328,6 +330,17 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.wiki.name",
 		DescriptionKey:     "activity.module.wiki.description",
 		TipsKey:            "activity.module.wiki.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeLesson,
+		Kind:               KindLesson,
+		Category:           ModuleCategoryActivity,
+		DefaultOrder:       160,
+		NameKey:            "activity.module.lesson.name",
+		DescriptionKey:     "activity.module.lesson.description",
+		TipsKey:            "activity.module.lesson.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

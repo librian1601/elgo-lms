@@ -42,6 +42,9 @@ type Querier interface {
 	// RescaleEntries keeps the percentages of the item's scores; call it under
 	// LockItemForUpdate.
 	RescaleEntries(ctx context.Context, itemID uuid.UUID, oldMax, newMax float64) error
+	// RefreshRawScores is RefreshRawScore for every entry of the item that has
+	// records; call it under LockItemForUpdate.
+	RefreshRawScores(ctx context.Context, itemID uuid.UUID, itemMaxScore float64) error
 
 	// LockEntrySlot serializes the source records of one user for one item
 	// until commit.
@@ -450,7 +453,7 @@ func (s *Service) UpdateItem(ctx context.Context, actorID, itemID uuid.UUID, cha
 		return Item{}, fmt.Errorf("gradebook.UpdateItem: %w", err)
 	}
 	if changes.Title != nil && !current.IsManual() {
-		return Item{}, apperr.Invalid("title", "follows the assignment or quiz and cannot be changed here")
+		return Item{}, apperr.Invalid("title", "follows the assignment, quiz or lesson and cannot be changed here")
 	}
 	if changes.Position != nil && *changes.Position < 0 {
 		return Item{}, apperr.Invalid("position", "must not be negative")
@@ -504,7 +507,7 @@ func (s *Service) DeleteItem(ctx context.Context, actorID, itemID uuid.UUID) err
 	}
 	if !item.IsManual() {
 		return apperr.Conflict(CodeItemSourced,
-			"The item of an assignment or quiz is removed with its activity; hide it instead.")
+			"The item of an assignment, quiz or lesson is removed with its activity; hide it instead.")
 	}
 	if err = s.store.DeleteItem(ctx, itemID); err != nil {
 		return fmt.Errorf("gradebook.DeleteItem: %w", err)
@@ -572,7 +575,7 @@ func (s *Service) SetEntry(ctx context.Context, actorID, itemID, userID uuid.UUI
 
 // ---- events ----
 
-// RecordGrade feeds a grade of an assignment or quiz into the gradebook. It
+// RecordGrade feeds a grade of an assignment, quiz or lesson into the gradebook. It
 // creates the item of the activity on its first grade. Grades arrive
 // asynchronously and in any order: of two grades of one submission or attempt
 // the later graded one holds, and a student's entry carries the highest
@@ -653,7 +656,7 @@ func (s *Service) RecordGrade(ctx context.Context, grade Grade) error {
 	return nil
 }
 
-// EnsureItem gives a new assignment its item before anyone is graded, so that
+// EnsureItem gives a new assignment or lesson its item before anyone is graded, so that
 // teachers can place and weigh it right away.
 func (s *Service) EnsureItem(ctx context.Context, sourceType string, courseID, activityID uuid.UUID, title string, maxScore float64) error {
 	if maxScore <= 0 || maxScore > MaxScoreLimit {
@@ -665,6 +668,51 @@ func (s *Service) EnsureItem(ctx context.Context, sourceType string, courseID, a
 	}
 	if err != nil {
 		return fmt.Errorf("gradebook.EnsureItem: %w", err)
+	}
+	return nil
+}
+
+// FollowSource takes over a changed title and maximum of an activity. The item
+// keeps a maximum that a teacher has chosen here, which is any but the previous
+// one of the activity. Scores keep their percentages, as in UpdateItem.
+func (s *Service) FollowSource(ctx context.Context, sourceType string, courseID, activityID uuid.UUID, title string, previousMax, maxScore float64) error {
+	if maxScore <= 0 || maxScore > MaxScoreLimit {
+		return fmt.Errorf("gradebook.FollowSource: max score %v: %w", maxScore, apperr.ErrValidation)
+	}
+	item, err := s.sourceItem(ctx, sourceType, courseID, activityID, title, maxScore)
+	if errors.Is(err, errSourceGone) || errors.Is(err, apperr.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("gradebook.FollowSource: %w", err)
+	}
+	if item.MaxScore != previousMax || item.MaxScore == maxScore {
+		return nil
+	}
+	err = s.store.InTx(ctx, func(q Querier) error {
+		locked, txErr := q.LockItemForUpdate(ctx, item.ID)
+		if txErr != nil {
+			return txErr
+		}
+		if locked.MaxScore != previousMax {
+			return nil
+		}
+		if txErr = q.RescaleEntries(ctx, item.ID, previousMax, maxScore); txErr != nil {
+			return txErr
+		}
+		// The records are more precise than the scores just rescaled.
+		if txErr = q.RefreshRawScores(ctx, item.ID, maxScore); txErr != nil {
+			return txErr
+		}
+		locked.MaxScore = maxScore
+		_, txErr = q.UpdateItem(ctx, locked)
+		return txErr
+	})
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("gradebook.FollowSource: %w", err)
 	}
 	return nil
 }

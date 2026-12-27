@@ -13,6 +13,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -446,4 +447,64 @@ func TestUpdateItemRescalesScores(t *testing.T) {
 	// Later grades land on the new scale.
 	f.record(t, f.grade(SourceAssignment, activityID, uuid.New(), f.other, 10, 50, at(2)))
 	wantScore(t, "raw of a later grade", f.rawScore(t, item.ID, f.other), 20)
+}
+
+// A lesson sends one grade over all attempts, and changes of its maximum.
+func TestSubscriberFollowsLessons(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	bus := eventbus.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(f.service.Subscribe(bus))
+	lessonID := f.newActivity()
+	publish := func(event eventbus.Event) {
+		t.Helper()
+		if err := bus.Publish(t.Context(), event); err != nil {
+			t.Fatalf("publish %s: %v", event.EventName(), err)
+		}
+	}
+	graded := func(score, maxScore float64, gradedAt time.Time) lesson.LessonGraded {
+		return lesson.LessonGraded{
+			CourseID: f.course, ActivityID: lessonID, AttemptID: uuid.New(), UserID: f.student,
+			Title: "Pelajaran", Score: score, MaxScore: maxScore, GradedAt: gradedAt,
+		}
+	}
+	updated := func(title string, previous, maxScore float64) lesson.LessonUpdated {
+		return lesson.LessonUpdated{
+			CourseID: f.course, ActivityID: lessonID, Title: title, PreviousMaxScore: previous, MaxScore: maxScore,
+		}
+	}
+
+	publish(lesson.LessonCreated{CourseID: f.course, ActivityID: lessonID, Title: "Pelajaran", MaxScore: 100})
+	if item := f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 100 || item.Title != "Pelajaran" {
+		t.Fatalf("item of a new lesson = %+v", item)
+	}
+
+	// The aggregate replaces the one before, also when it is lower.
+	publish(graded(90, 100, at(1)))
+	publish(graded(66.67, 100, at(2)))
+	item := f.itemOf(t, SourceLesson, lessonID)
+	wantScore(t, "latest aggregate", f.rawScore(t, item.ID, f.student), 66.67)
+
+	// A new maximum reaches the item, whether the grades come before or after.
+	publish(graded(666.67, 1000, at(3)))
+	publish(updated("Pelajaran 1", 100, 1000))
+	if item = f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 1000 || item.Title != "Pelajaran 1" {
+		t.Errorf("item after the change = %+v", item)
+	}
+	wantScore(t, "score on the new scale", f.rawScore(t, item.ID, f.student), 666.67)
+
+	// A teacher who chose another maximum keeps it.
+	if _, err := f.service.UpdateItem(t.Context(), f.teacher, item.ID, ItemChanges{MaxScore: ptr(20.0)}); err != nil {
+		t.Fatalf("UpdateItem: %v", err)
+	}
+	publish(updated("Pelajaran 2", 1000, 50))
+	if item = f.itemOf(t, SourceLesson, lessonID); item.MaxScore != 20 || item.Title != "Pelajaran 2" {
+		t.Errorf("customized item = %+v", item)
+	}
+	wantScore(t, "score on the teacher's scale", f.rawScore(t, item.ID, f.student), 13.33)
+
+	publish(activity.ActivityDeleted{Change: activity.Change{ActivityID: lessonID, Kind: "lesson"}})
+	if _, err := f.store.FindSourceItem(t.Context(), SourceLesson, lessonID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("item of a deleted lesson: err = %v", err)
+	}
 }

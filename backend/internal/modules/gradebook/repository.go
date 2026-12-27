@@ -208,6 +208,12 @@ func (s queries) RescaleEntries(ctx context.Context, itemID uuid.UUID, oldMax, n
 	}))
 }
 
+func (s queries) RefreshRawScores(ctx context.Context, itemID uuid.UUID, itemMaxScore float64) error {
+	return translate("RefreshRawScores", s.q.RefreshItemRawScores(ctx, sqlcdb.RefreshItemRawScoresParams{
+		GradeItemID: itemID, ItemMaxScore: itemMaxScore,
+	}))
+}
+
 // ---- entries ----
 
 func (s queries) LockEntrySlot(ctx context.Context, itemID, userID uuid.UUID) error {

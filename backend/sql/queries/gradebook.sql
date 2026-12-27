@@ -131,6 +131,19 @@ SET raw_score = ROUND(raw_score * CAST(@new_max_score AS numeric) / CAST(@old_ma
 WHERE grade_item_id = @grade_item_id
   AND (raw_score IS NOT NULL OR override_score IS NOT NULL);
 
+-- name: RefreshItemRawScores :exec
+-- RefreshGradeEntryRawScore for every entry of an item. Call it under
+-- LockGradeItemForUpdate, which keeps the source records still.
+UPDATE grade_entries e
+SET raw_score = ROUND(best.share * CAST(@item_max_score AS numeric), 2), updated_at = NOW()
+FROM (
+    SELECT s.user_id, MAX(LEAST(s.score / s.max_score, 1)) AS share
+    FROM grade_entry_sources s
+    WHERE s.grade_item_id = @grade_item_id
+    GROUP BY s.user_id
+) best
+WHERE e.grade_item_id = @grade_item_id AND e.user_id = best.user_id;
+
 -- Entries ---------------------------------------------------------------------
 
 -- name: LockGradeEntrySlot :exec

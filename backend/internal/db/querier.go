@@ -73,6 +73,8 @@ type Querier interface {
 	CountForumThreads(ctx context.Context, arg CountForumThreadsParams) (int64, error)
 	CountGlossaryEntries(ctx context.Context, arg CountGlossaryEntriesParams) (int64, error)
 	CountGlossaryEntriesByStatus(ctx context.Context, arg CountGlossaryEntriesByStatusParams) (CountGlossaryEntriesByStatusRow, error)
+	CountLessonPageSteps(ctx context.Context, activityID uuid.UUID) ([]CountLessonPageStepsRow, error)
+	CountLessonPages(ctx context.Context, activityID uuid.UUID) (int32, error)
 	CountMyCourses(ctx context.Context, arg CountMyCoursesParams) (int64, error)
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
@@ -146,6 +148,21 @@ type Querier interface {
 	CreateGlossaryEntry(ctx context.Context, arg CreateGlossaryEntryParams) (GlossaryEntry, error)
 	CreateGlossarySettings(ctx context.Context, arg CreateGlossarySettingsParams) (GlossarySetting, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
+	// Attempts --------------------------------------------------------------------
+	CreateLessonAttempt(ctx context.Context, arg CreateLessonAttemptParams) (LessonAttempt, error)
+	// Steps -----------------------------------------------------------------------
+	CreateLessonAttemptStep(ctx context.Context, arg CreateLessonAttemptStepParams) (LessonAttemptStep, error)
+	// Appends the page. The caller holds the lock of the settings.
+	CreateLessonPage(ctx context.Context, arg CreateLessonPageParams) (LessonPage, error)
+	// Queries owned by modules/lesson: lesson_settings, lesson_pages,
+	// lesson_branches, lesson_attempts and lesson_attempt_steps. Activities,
+	// enrolments and users are asked for through the module's interfaces, never
+	// joined here.
+	//
+	// Lock order inside a transaction: the settings (FOR SHARE to record a step, FOR
+	// UPDATE to change the lesson or to start an attempt), then the attempt.
+	// Settings --------------------------------------------------------------------
+	CreateLessonSettings(ctx context.Context, arg CreateLessonSettingsParams) (LessonSetting, error)
 	// A nil position appends the item.
 	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
 	CreatePortalAgendaItem(ctx context.Context, arg CreatePortalAgendaItemParams) (CreatePortalAgendaItemRow, error)
@@ -201,6 +218,9 @@ type Querier interface {
 	DeleteGradeItem(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	DeleteLanguagePack(ctx context.Context, code string) (int64, error)
+	DeleteLessonPage(ctx context.Context, arg DeleteLessonPageParams) (int64, error)
+	// Removes the branches of a page that are not among keep_ids.
+	DeleteOtherLessonBranches(ctx context.Context, arg DeleteOtherLessonBranchesParams) error
 	// Every preview of the quiz, once its questions changed.
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
@@ -287,6 +307,8 @@ type Querier interface {
 	GetLatestGradeEntrySourceTime(ctx context.Context, arg GetLatestGradeEntrySourceTimeParams) (time.Time, error)
 	// Served by idx_quiz_attempts_user_quiz.
 	GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error)
+	GetLessonAttempt(ctx context.Context, arg GetLessonAttemptParams) (LessonAttempt, error)
+	GetLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	// The account a provider's user belongs to. One whose account was deleted
 	// belongs to nobody, until the account is restored.
 	GetOAuthIdentityUserID(ctx context.Context, arg GetOAuthIdentityUserIDParams) (uuid.UUID, error)
@@ -363,6 +385,10 @@ type Querier interface {
 	InsertQuizQuestions(ctx context.Context, arg InsertQuizQuestionsParams) error
 	// 0 before the first attempt. Previews and real attempts share the numbers.
 	LastAttemptNumber(ctx context.Context, arg LastAttemptNumberParams) (int32, error)
+	LessonAttemptStats(ctx context.Context, activityID uuid.UUID) (LessonAttemptStatsRow, error)
+	LessonPageHasSteps(ctx context.Context, pageID uuid.UUID) (bool, error)
+	// Whether a branch of another page leads to the page.
+	LessonPageIsTarget(ctx context.Context, pageID uuid.UUID) (bool, error)
 	// Changes no row when the provider's user belongs to another account that is not
 	// deleted; from a deleted account it is taken over. An account that is linked to
 	// another user of the provider already violates uq_user_oauth_identities_user.
@@ -381,6 +407,8 @@ type Querier interface {
 	ListAllFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]FeedbackAnswer, error)
 	// Oldest first, and anonymous submissions in the order of their random ids.
 	ListAllFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) ([]FeedbackSubmission, error)
+	// Grouped by participant, for the export and to grade everybody again.
+	ListAllLessonAttempts(ctx context.Context, activityID uuid.UUID) ([]LessonAttempt, error)
 	// Proctoring ------------------------------------------------------------------
 	// Lists every real attempt of a quiz for the live proctoring snapshot, active
 	// first. Previews never reach proctoring.
@@ -530,6 +558,13 @@ type Querier interface {
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// Dynamic Language Packs (owned by modules/site)
 	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
+	ListLessonAttemptSteps(ctx context.Context, attemptID uuid.UUID) ([]LessonAttemptStep, error)
+	ListLessonAttempts(ctx context.Context, arg ListLessonAttemptsParams) ([]LessonAttempt, error)
+	ListLessonAttemptsOfUsers(ctx context.Context, arg ListLessonAttemptsOfUsersParams) ([]LessonAttempt, error)
+	// Branches --------------------------------------------------------------------
+	ListLessonBranches(ctx context.Context, activityID uuid.UUID) ([]LessonBranch, error)
+	// Pages -----------------------------------------------------------------------
+	ListLessonPages(ctx context.Context, activityID uuid.UUID) ([]LessonPage, error)
 	// The pool a random slot draws from: live questions of the course in the
 	// categories, but for exclude_ids. Served by questions_course_category_idx.
 	ListLiveQuestionIDsInCategories(ctx context.Context, arg ListLiveQuestionIDsInCategoriesParams) ([]uuid.UUID, error)
@@ -617,6 +652,7 @@ type Querier interface {
 	ListUserCourseGroupIDs(ctx context.Context, arg ListUserCourseGroupIDsParams) ([]uuid.UUID, error)
 	ListUserGradeEntries(ctx context.Context, arg ListUserGradeEntriesParams) ([]ListUserGradeEntriesRow, error)
 	ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListUserLessonAttempts(ctx context.Context, arg ListUserLessonAttemptsParams) ([]LessonAttempt, error)
 	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
@@ -691,6 +727,11 @@ type Querier interface {
 	// the database, until the transaction ends. The key spells "elgo-ins".
 	LockInstallation(ctx context.Context) error
 	LockLanguagePack(ctx context.Context, code string) (LockLanguagePackRow, error)
+	// The steps of one attempt wait for one another.
+	LockLessonAttempt(ctx context.Context, arg LockLessonAttemptParams) (LessonAttempt, error)
+	// Changes to the lesson and the starts of attempts wait for one another and for
+	// the steps under way.
+	LockLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	LockPortalAgendaItem(ctx context.Context, id uuid.UUID) (LockPortalAgendaItemRow, error)
 	LockPortalAnnouncement(ctx context.Context, id uuid.UUID) (LockPortalAnnouncementRow, error)
 	// Blocks quiz edits that would add the question until the caller commits.
@@ -739,6 +780,8 @@ type Querier interface {
 	MarkBackgroundJobRunning(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
 	MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (MarkUserEmailVerifiedRow, error)
+	// Takes the participants who are on a page to another one, or to none.
+	MoveLessonAttempts(ctx context.Context, arg MoveLessonAttemptsParams) error
 	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
 	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
 	// Its details, submissions, attempts, threads, responses and records go with it,
@@ -779,6 +822,9 @@ type Querier interface {
 	// on the scale of the item. Leaves the override and the feedback alone. Call it
 	// under LockGradeEntrySlot, after a record was written.
 	RefreshGradeEntryRawScore(ctx context.Context, arg RefreshGradeEntryRawScoreParams) (RefreshGradeEntryRawScoreRow, error)
+	// RefreshGradeEntryRawScore for every entry of an item. Call it under
+	// LockGradeItemForUpdate, which keeps the source records still.
+	RefreshItemRawScores(ctx context.Context, arg RefreshItemRawScoresParams) error
 	RemoveCohortMembers(ctx context.Context, arg RemoveCohortMembersParams) ([]uuid.UUID, error)
 	RemoveCourseGroupMember(ctx context.Context, arg RemoveCourseGroupMemberParams) (int64, error)
 	// On unenrolment the user leaves every group of the course, deleted ones
@@ -791,6 +837,7 @@ type Querier interface {
 	ReorderBookChapters(ctx context.Context, arg ReorderBookChaptersParams) (int64, error)
 	ReorderFeedbackQuestions(ctx context.Context, arg ReorderFeedbackQuestionsParams) (int64, error)
 	ReorderFolderFiles(ctx context.Context, arg ReorderFolderFilesParams) (int64, error)
+	ReorderLessonPages(ctx context.Context, arg ReorderLessonPagesParams) (int64, error)
 	// Numbers the sub-tests of a quiz 0, 1, 2 and so on, in the order of ids.
 	ReorderQuizSections(ctx context.Context, arg ReorderQuizSectionsParams) error
 	// One statement, so the new order appears atomically.
@@ -805,6 +852,10 @@ type Querier interface {
 	// it under LockGradeItemForUpdate.
 	// CAST(...) rather than ::numeric: sqlc mangles `@a::numeric / @b::numeric`.
 	RescaleGradeEntries(ctx context.Context, arg RescaleGradeEntriesParams) error
+	// Puts the scores of completed attempts on a new max_score. Attempts without
+	// points have scored all or nothing.
+	// CAST(...) rather than ::numeric: sqlc mangles `a / @b::numeric`.
+	RescaleLessonAttempts(ctx context.Context, arg RescaleLessonAttemptsParams) error
 	// Appends the activity after the live ones of its section. The caller holds
 	// LockSectionActivities, so positions cannot collide.
 	RestoreActivity(ctx context.Context, arg RestoreActivityParams) (RestoreActivityRow, error)
@@ -817,6 +868,8 @@ type Querier interface {
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	// Writes where an attempt stands after a step.
+	SaveLessonAttempt(ctx context.Context, arg SaveLessonAttemptParams) (LessonAttempt, error)
 	// Responses -------------------------------------------------------------------
 	// Idempotent autosave: a replayed or late answer, with a seq that is not
 	// higher than the stored one, changes nothing and returns no row.
@@ -844,6 +897,8 @@ type Querier interface {
 	SetWikiPageLocked(ctx context.Context, arg SetWikiPageLockedParams) (WikiPage, error)
 	// Submissions run side by side, but not while the form changes.
 	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
+	// Steps are recorded side by side, but not while the lesson changes.
+	ShareLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
 	// change of the course in progress, which holds LockCourse, and keeps the next
 	// one waiting until commit. Read the section in a later statement, whose
@@ -899,6 +954,8 @@ type Querier interface {
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
+	UpdateLessonPage(ctx context.Context, arg UpdateLessonPageParams) (LessonPage, error)
+	UpdateLessonSettings(ctx context.Context, arg UpdateLessonSettingsParams) (LessonSetting, error)
 	// Keeps the address the provider last reported, for administrators to see.
 	UpdateOAuthIdentityEmail(ctx context.Context, arg UpdateOAuthIdentityEmailParams) error
 	UpdatePortalAgendaItem(ctx context.Context, arg UpdatePortalAgendaItemParams) (UpdatePortalAgendaItemRow, error)
@@ -924,6 +981,8 @@ type Querier interface {
 	UpsertGradeEntrySource(ctx context.Context, arg UpsertGradeEntrySourceParams) (UpsertGradeEntrySourceRow, error)
 	UpsertInstitutionSetting(ctx context.Context, arg UpsertInstitutionSettingParams) (InstitutionSetting, error)
 	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
+	// A branch that has the id already belongs to the page: the module checks it.
+	UpsertLessonBranch(ctx context.Context, arg UpsertLessonBranchParams) (LessonBranch, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
 	// Checks and spends the token in one statement: of two requests with the same

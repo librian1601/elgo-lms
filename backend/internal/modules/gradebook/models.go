@@ -1,6 +1,6 @@
 // Package gradebook owns the gradebook of a course: weighted grade categories,
-// grade items, and the grades of students. The items of assignments and quizzes
-// are filled in from the events of those modules; teachers add manual items,
+// grade items, and the grades of students. The items of assignments,
+// quizzes and lessons are filled in from the events of those modules; teachers add manual items,
 // override any grade and give feedback.
 package gradebook
 
@@ -21,11 +21,12 @@ const (
 const (
 	SourceAssignment = "assignment"
 	SourceQuiz       = "quiz"
+	SourceLesson     = "lesson"
 	SourceManual     = "manual"
 )
 
 // CodeItemSourced is reported when a change only manual items allow is asked
-// of an assignment or quiz item.
+// of an assignment, quiz or lesson item.
 const CodeItemSourced = "grade_item_sourced"
 
 const (
@@ -61,7 +62,7 @@ type Item struct {
 	CourseID   uuid.UUID
 	CategoryID *uuid.UUID
 	SourceType string
-	// SourceID is the assignment or quiz activity, nil for manual items.
+	// SourceID is the assignment, quiz or lesson activity, nil for manual items.
 	SourceID  *uuid.UUID
 	Title     string
 	MaxScore  float64
@@ -112,7 +113,7 @@ type SourceRecord struct {
 	GradedAt time.Time
 }
 
-// Grade is a grade that an assignment or quiz reported.
+// Grade is a grade that an assignment, quiz or lesson reported.
 type Grade struct {
 	SourceType string
 	CourseID   uuid.UUID

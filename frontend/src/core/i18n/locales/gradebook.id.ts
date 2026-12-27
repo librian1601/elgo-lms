@@ -5,6 +5,7 @@ export const gradebookIdMessages = {
   'gradebook.letterGrade': 'Huruf',
   'gradebook.source.assignment': 'Tugas',
   'gradebook.source.quiz': 'Kuis',
+  'gradebook.source.lesson': 'Pelajaran',
   'gradebook.source.manual': 'Manual',
 
   // Student Gradebook
@@ -22,7 +23,7 @@ export const gradebookIdMessages = {
   'gradebook.student.ungradedNote': 'Item yang belum dinilai tidak dihitung sebagai nol.',
   'gradebook.student.gradedRatio': '{graded} dari {total} item sudah dinilai.',
   'gradebook.student.empty':
-    'Belum ada nilai di kelas ini. Nilai tugas dan kuis muncul di sini setelah dinilai.',
+    'Belum ada nilai di kelas ini. Nilai tugas, kuis, dan pelajaran muncul di sini setelah dinilai.',
   'gradebook.student.caption': 'Rincian nilai per kategori dan item',
   'gradebook.student.colItem': 'Item',
   'gradebook.student.colScore': 'Skor',
@@ -58,7 +59,7 @@ export const gradebookIdMessages = {
   'gradebook.teacher.emptyStudents':
     'Belum ada peserta aktif. Nilai muncul di sini setelah peserta terdaftar.',
   'gradebook.teacher.emptyItemsBase':
-    'Belum ada item nilai. Tugas dan kuis muncul di sini setelah dibuat',
+    'Belum ada item nilai. Tugas, kuis, dan pelajaran muncul di sini setelah dibuat',
   'gradebook.teacher.emptyItemsManageHint':
     '; item manual dapat ditambahkan lewat Atur kategori & item.',
   'gradebook.teacher.legendOverridden': 'Disesuaikan pengajar',
@@ -80,7 +81,7 @@ export const gradebookIdMessages = {
   'gradebook.entry.scoreLabelOverride': 'Nilai pengganti ({range})',
   'gradebook.entry.hintManual': 'Kosongkan untuk menghapus nilai.',
   'gradebook.entry.hintOverride':
-    'Kosongkan untuk memakai nilai dari tugas atau kuis. Nilai pengganti tidak berubah saat dinilai ulang.',
+    'Kosongkan untuk memakai nilai dari tugas, kuis, atau pelajaran. Nilai pengganti tidak berubah saat dinilai ulang.',
   'gradebook.entry.scoreRangeError': 'Isi angka dari 0 sampai {max}, maksimal dua desimal.',
 
   // Settings Page
@@ -90,7 +91,7 @@ export const gradebookIdMessages = {
   'gradebook.settings.err403': 'Anda tidak berwenang mengatur nilai kelas ini.',
   'gradebook.settings.err404': 'Data ini sudah dihapus. Muat ulang halaman ini.',
   'gradebook.settings.errSourced':
-    'Item dari tugas atau kuis hilang sendiri saat aktivitasnya dihapus.',
+    'Item dari tugas, kuis, atau pelajaran hilang sendiri saat aktivitasnya dihapus.',
   'gradebook.settings.required': 'Wajib diisi.',
   'gradebook.settings.maxChars': 'Maksimal {max} karakter.',
   'gradebook.settings.rangeAbove': 'Isi angka di atas {min} sampai {max}, maksimal dua desimal.',
@@ -116,7 +117,7 @@ export const gradebookIdMessages = {
   'gradebook.settings.add': 'Tambah',
   'gradebook.settings.itemsTitle': 'Item nilai',
   'gradebook.settings.itemsDesc':
-    'Tugas dan kuis masuk sendiri saat dibuat atau dinilai. Urutan di sini adalah urutan kolom matriks dan rincian nilai peserta.',
+    'Tugas, kuis, dan pelajaran masuk sendiri saat dibuat atau dinilai. Urutan di sini adalah urutan kolom matriks dan rincian nilai peserta.',
   'gradebook.settings.emptyItems': 'Belum ada item nilai.',
   'gradebook.settings.itemTitleAria': 'Judul item',
   'gradebook.settings.followsActivity': ', judul mengikuti aktivitasnya',
@@ -133,7 +134,7 @@ export const gradebookIdMessages = {
   'gradebook.settings.deleteItemConfirmBtn': 'Hapus item',
   'gradebook.settings.newItemLabel': 'Item manual baru',
   'gradebook.settings.newItemHint':
-    'Untuk komponen nilai manual di luar tugas dan kuis.',
+    'Untuk komponen nilai manual di luar tugas, kuis, dan pelajaran.',
   'gradebook.settings.newItemPlaceholder': 'Masukkan nama item nilai…',
   'gradebook.settings.addItem': 'Tambah item',
 } as const

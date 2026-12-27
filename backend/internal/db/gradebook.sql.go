@@ -784,6 +784,30 @@ func (q *Queries) RefreshGradeEntryRawScore(ctx context.Context, arg RefreshGrad
 	return i, err
 }
 
+const refreshItemRawScores = `-- name: RefreshItemRawScores :exec
+UPDATE grade_entries e
+SET raw_score = ROUND(best.share * CAST($1 AS numeric), 2), updated_at = NOW()
+FROM (
+    SELECT s.user_id, MAX(LEAST(s.score / s.max_score, 1)) AS share
+    FROM grade_entry_sources s
+    WHERE s.grade_item_id = $2
+    GROUP BY s.user_id
+) best
+WHERE e.grade_item_id = $2 AND e.user_id = best.user_id
+`
+
+type RefreshItemRawScoresParams struct {
+	ItemMaxScore float64   `json:"item_max_score"`
+	GradeItemID  uuid.UUID `json:"grade_item_id"`
+}
+
+// RefreshGradeEntryRawScore for every entry of an item. Call it under
+// LockGradeItemForUpdate, which keeps the source records still.
+func (q *Queries) RefreshItemRawScores(ctx context.Context, arg RefreshItemRawScoresParams) error {
+	_, err := q.db.Exec(ctx, refreshItemRawScores, arg.ItemMaxScore, arg.GradeItemID)
+	return err
+}
+
 const renameSourceGradeItem = `-- name: RenameSourceGradeItem :exec
 UPDATE grade_items
 SET title = $1, updated_at = NOW()
