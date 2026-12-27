@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, File, X } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { RichTextEditor } from '../../../components/editor/RichTextEditor.tsx'
 import {
   Button,
@@ -34,6 +34,17 @@ import { StickyNotesFields } from './StickyNotesFields.tsx'
 import { WikiFields } from './WikiFields.tsx'
 import { WorkshopFields } from './WorkshopFields.tsx'
 import { DatabaseFields } from './DatabaseFields.tsx'
+import { ImscpFields } from './ImscpFields.tsx'
+
+const LazyScormFields = lazy(async () => {
+  const module = await import('./ScormFields.tsx')
+  return { default: module.ScormFields }
+})
+
+const LazyH5pFields = lazy(async () => {
+  const module = await import('./H5pFields.tsx')
+  return { default: module.H5pFields }
+})
 
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -97,6 +108,15 @@ export function ActivityFields({
       )}
       {draft.type === 'file' && editing && (
         <p className="text-sm text-text-muted">{t('activity.edit.fileImmutable')}</p>
+      )}
+      {draft.type === 'imscp' && (
+        <ImscpFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          editing={editing}
+          limitBytes={perFileLimit}
+        />
       )}
 
       <Input
@@ -246,6 +266,42 @@ export function ActivityFields({
 
       {draft.type === 'database' && (
         <DatabaseFields draft={draft} onChange={onChange} errors={errors} editing={editing} />
+      )}
+
+      {draft.type === 'scorm' && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-text-muted">
+              {t('activity.scorm.loadingForm')}
+            </p>
+          }
+        >
+          <LazyScormFields
+            draft={draft}
+            onChange={onChange}
+            errors={errors}
+            editing={editing}
+            limitBytes={perFileLimit}
+          />
+        </Suspense>
+      )}
+
+      {draft.type === 'h5p' && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-text-muted">
+              {t('activity.h5p.loadingForm')}
+            </p>
+          }
+        >
+          <LazyH5pFields
+            draft={draft}
+            onChange={onChange}
+            errors={errors}
+            editing={editing}
+            limitBytes={perFileLimit}
+          />
+        </Suspense>
       )}
 
       <Checkbox

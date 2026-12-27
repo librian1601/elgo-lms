@@ -14,8 +14,11 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
@@ -29,8 +32,8 @@ type Bus interface {
 }
 
 // Subscribe wires post-commit domain events from assignment, quiz, choice, forum,
-// feedback, glossary, stickynotes, wiki, and lesson into automatic completion
-// evaluation.
+// feedback, glossary, stickynotes, wiki, lesson, workshop, database, imscp,
+// scorm, and h5p into automatic completion evaluation.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	removers := []func(){
 		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
@@ -51,6 +54,11 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
 		bus.Subscribe(database.EventEntrySubmitted, s.onDatabaseEntrySubmitted),
 		bus.Subscribe(database.EventEntryApproved, s.onDatabaseEntryApproved),
+		bus.Subscribe(imscp.EventProgressRecorded, s.onImscpProgressRecorded),
+		bus.Subscribe(scorm.EventScormCompleted, s.onScormCompleted),
+		bus.Subscribe(scorm.EventScormGraded, s.onScormGraded),
+		bus.Subscribe(h5p.EventH5pLaunched, s.onH5pLaunched),
+		bus.Subscribe(h5p.EventH5pCompleted, s.onH5pCompleted),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -233,6 +241,65 @@ func (s *Service) onDatabaseEntryApproved(ctx context.Context, event eventbus.Ev
 		return unexpectedEvent(event)
 	}
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+// onImscpProgressRecorded counts opening a page as a view, and having opened
+// every page as the submission of a content package.
+func (s *Service) onImscpProgressRecorded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(imscp.ProgressRecorded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Viewed = true
+		sig.Submitted = sig.Submitted || ev.Completed
+	})
+}
+
+// onScormCompleted counts content that was completed or passed, with the passing
+// score of the activity if it has one, as the submission of a SCORM package.
+func (s *Service) onScormCompleted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(scorm.ScormCompleted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Viewed = true
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onScormGraded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(scorm.ScormGraded)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onH5pLaunched(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(h5p.H5pLaunched)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Viewed = true
+	})
+}
+
+// onH5pCompleted counts content that was completed or passed as the submission
+// of an H5P activity.
+func (s *Service) onH5pCompleted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(h5p.H5pCompleted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Viewed = true
 		sig.Submitted = true
 	})
 }

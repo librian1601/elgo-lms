@@ -197,3 +197,16 @@ func TestRateLimitedProblem(t *testing.T) {
 		})
 	}
 }
+
+func TestAccessLogLeavesOutLaunchTokens(t *testing.T) {
+	t.Parallel()
+	var logs strings.Builder
+	router := NewRouter(slog.New(slog.NewJSONHandler(&logs, nil)), origin)
+	router.Get("/pkg/{token}/*", func(http.ResponseWriter, *http.Request) {})
+	for _, target := range []string{"/pkg/secret-token/unit/a.html", "/pkg/secret-token"} {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil))
+	}
+	if strings.Contains(logs.String(), "secret-token") || !strings.Contains(logs.String(), `"path":"/pkg/[token]/unit/a.html"`) {
+		t.Errorf("access log = %s", logs.String())
+	}
+}

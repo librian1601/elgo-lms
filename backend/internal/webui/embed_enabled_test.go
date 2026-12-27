@@ -30,6 +30,9 @@ func TestEmbeddedInterface(t *testing.T) {
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `id="root"`) {
 			t.Errorf("%s = %d, want the embedded index.html", target, rec.Code)
 		}
+		if got := rec.Header().Get("Content-Security-Policy"); got != framePolicy {
+			t.Errorf("%s: Content-Security-Policy = %q, want %q", target, got, framePolicy)
+		}
 	}
 
 	assets, err := fs.Glob(dist, "dist/assets/*.js")

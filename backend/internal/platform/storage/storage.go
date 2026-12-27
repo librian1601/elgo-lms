@@ -74,6 +74,13 @@ type SelfServed interface {
 	VerifyDownloadURL(key, filename string, expires int64, signature string) bool
 }
 
+// RangeOpener is implemented by stores whose Open returns a stream that cannot
+// seek. The others return an io.Seeker.
+type RangeOpener interface {
+	// OpenRange returns the content of an object from offset to its end.
+	OpenRange(ctx context.Context, key string, offset int64) (io.ReadCloser, error)
+}
+
 // HealthChecker is implemented by storage drivers that support lightweight
 // readiness verification (without writing probe objects on every scrape).
 type HealthChecker interface {

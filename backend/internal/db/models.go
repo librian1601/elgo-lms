@@ -615,6 +615,78 @@ type GradeItem struct {
 	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
+type H5pPackage struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RevisionID          uuid.UUID  `json:"revision_id"`
+	PackageFilename     string     `json:"package_filename"`
+	PackageSize         int64      `json:"package_size"`
+	FileCount           int32      `json:"file_count"`
+	TotalExtractedBytes int64      `json:"total_extracted_bytes"`
+	H5pTitle            string     `json:"h5p_title"`
+	MainLibrary         string     `json:"main_library"`
+	MainLibraryVersion  string     `json:"main_library_version"`
+	LibrariesJson       []byte     `json:"libraries_json"`
+	H5pMetaJson         []byte     `json:"h5p_meta_json"`
+	StoragePrefix       string     `json:"storage_prefix"`
+	FilesJson           []byte     `json:"files_json"`
+	OpenAt              *time.Time `json:"open_at"`
+	CloseAt             *time.Time `json:"close_at"`
+	UploadedBy          *uuid.UUID `json:"uploaded_by"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+type H5pResult struct {
+	ID                uuid.UUID  `json:"id"`
+	ActivityID        uuid.UUID  `json:"activity_id"`
+	UserID            uuid.UUID  `json:"user_id"`
+	Status            string     `json:"status"`
+	Completed         bool       `json:"completed"`
+	Success           *bool      `json:"success"`
+	ScoreRaw          *float64   `json:"score_raw"`
+	ScoreMin          *float64   `json:"score_min"`
+	ScoreMax          *float64   `json:"score_max"`
+	ScoreScaled       *float64   `json:"score_scaled"`
+	DurationSeconds   int32      `json:"duration_seconds"`
+	StatementCount    int32      `json:"statement_count"`
+	LastVerb          *string    `json:"last_verb"`
+	SessionsJson      []byte     `json:"sessions_json"`
+	Metadata          []byte     `json:"metadata"`
+	FirstInteractedAt time.Time  `json:"first_interacted_at"`
+	CompletedAt       *time.Time `json:"completed_at"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
+}
+
+type ImscpPackage struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RevisionID          uuid.UUID  `json:"revision_id"`
+	PackageFilename     string     `json:"package_filename"`
+	PackageSize         int64      `json:"package_size"`
+	FileCount           int32      `json:"file_count"`
+	TotalExtractedBytes int64      `json:"total_extracted_bytes"`
+	ManifestTitle       string     `json:"manifest_title"`
+	TocJson             []byte     `json:"toc_json"`
+	DefaultEntryPath    string     `json:"default_entry_path"`
+	StoragePrefix       string     `json:"storage_prefix"`
+	FilesJson           []byte     `json:"files_json"`
+	UploadedBy          *uuid.UUID `json:"uploaded_by"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+type ImscpProgress struct {
+	ActivityID     uuid.UUID `json:"activity_id"`
+	UserID         uuid.UUID `json:"user_id"`
+	LastItemID     *string   `json:"last_item_id"`
+	VisitedItemIds []byte    `json:"visited_item_ids"`
+	Metadata       []byte    `json:"metadata"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
 type InstitutionSetting struct {
 	Key       string     `json:"key"`
 	Payload   []byte     `json:"payload"`
@@ -916,6 +988,62 @@ type RoleAssignment struct {
 type RoleCapability struct {
 	RoleID       uuid.UUID `json:"role_id"`
 	CapabilityID uuid.UUID `json:"capability_id"`
+}
+
+type ScormAttempt struct {
+	ID               uuid.UUID  `json:"id"`
+	ActivityID       uuid.UUID  `json:"activity_id"`
+	UserID           uuid.UUID  `json:"user_id"`
+	AttemptNumber    int32      `json:"attempt_number"`
+	Status           string     `json:"status"`
+	CompletionStatus string     `json:"completion_status"`
+	SuccessStatus    string     `json:"success_status"`
+	ScoreRaw         *float64   `json:"score_raw"`
+	ScoreMin         *float64   `json:"score_min"`
+	ScoreMax         *float64   `json:"score_max"`
+	ScoreScaled      *float64   `json:"score_scaled"`
+	NormalizedScore  *float64   `json:"normalized_score"`
+	TotalTimeSeconds int32      `json:"total_time_seconds"`
+	Metadata         []byte     `json:"metadata"`
+	StartedAt        time.Time  `json:"started_at"`
+	LastAccessedAt   time.Time  `json:"last_accessed_at"`
+	CompletedAt      *time.Time `json:"completed_at"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+}
+
+type ScormCmiEntry struct {
+	AttemptID uuid.UUID `json:"attempt_id"`
+	ScoID     string    `json:"sco_id"`
+	CmiKey    string    `json:"cmi_key"`
+	CmiValue  string    `json:"cmi_value"`
+	Metadata  []byte    `json:"metadata"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type ScormPackage struct {
+	ActivityID          uuid.UUID  `json:"activity_id"`
+	RevisionID          uuid.UUID  `json:"revision_id"`
+	ScormVersion        string     `json:"scorm_version"`
+	PackageFilename     string     `json:"package_filename"`
+	PackageSize         int64      `json:"package_size"`
+	FileCount           int32      `json:"file_count"`
+	TotalExtractedBytes int64      `json:"total_extracted_bytes"`
+	ManifestTitle       string     `json:"manifest_title"`
+	ScosJson            []byte     `json:"scos_json"`
+	DefaultScoID        string     `json:"default_sco_id"`
+	StoragePrefix       string     `json:"storage_prefix"`
+	FilesJson           []byte     `json:"files_json"`
+	MaxScore            float64    `json:"max_score"`
+	MaxAttempts         *int32     `json:"max_attempts"`
+	GradingMethod       string     `json:"grading_method"`
+	PassingScore        *float64   `json:"passing_score"`
+	OpenAt              *time.Time `json:"open_at"`
+	CloseAt             *time.Time `json:"close_at"`
+	UploadedBy          *uuid.UUID `json:"uploaded_by"`
+	Metadata            []byte     `json:"metadata"`
+	CreatedAt           time.Time  `json:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at"`
 }
 
 type SmtpSetting struct {

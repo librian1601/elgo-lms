@@ -27,6 +27,13 @@ const (
 	immutableCache = "public, max-age=31536000, immutable"
 	// index.html names the current assets: revalidate it on every visit.
 	revalidateCache = "no-cache"
+
+	// framePolicy keeps every frame of the interface on this origin, wherever
+	// its content tries to go. Uploaded packages run their own scripts, and no
+	// policy of a package page can stop it from leaving for another site
+	// (pkgserve); only the page around the frame can. The one directive leaves
+	// API calls, WebSockets, fonts and assets as they are.
+	framePolicy = "frame-src 'self'"
 )
 
 // SPA serves the files of a built single-page application and answers every
@@ -49,8 +56,8 @@ func New(files fs.FS, logger *slog.Logger) (*SPA, error) {
 	return &SPA{files: files, logger: logger, index: index, indexETag: `"` + hex.EncodeToString(sum[:16]) + `"`}, nil
 }
 
-// Wrap serves the API paths (/api and /ws, with everything below them) with
-// api, and every other path with ui. A nil ui means no web interface: api
+// Wrap serves the API paths (/api, /ws and the content packages of /pkg, with
+// everything below them) with api, and every other path with ui. A nil ui means no web interface: api
 // serves everything, as in development.
 func Wrap(api, ui http.Handler) http.Handler {
 	if ui == nil {
@@ -72,7 +79,7 @@ func isAPIPath(p string) bool {
 	if p == "/healthz" || p == "/readyz" || p == "/metrics" {
 		return true
 	}
-	for _, prefix := range []string{"/api", "/ws"} {
+	for _, prefix := range []string{"/api", "/ws", "/pkg"} {
 		if p == prefix || strings.HasPrefix(p, prefix+"/") {
 			return true
 		}
@@ -115,6 +122,7 @@ func (s *SPA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (s *SPA) serveIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", revalidateCache)
 	w.Header().Set("ETag", s.indexETag)
+	w.Header().Set("Content-Security-Policy", framePolicy)
 	http.ServeContent(w, r, indexFile, time.Time{}, bytes.NewReader(s.index))
 }
 
