@@ -439,16 +439,14 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	streamKey := "elgo:test:jobs:stream:" + streamSuffix
 	dlqKey := "elgo:test:jobs:dlq:" + streamSuffix
 	workerEngine := worker.New(worker.NewRepository(pool), redisClient, logger, worker.Options{
-		StreamKey:    streamKey,
-		DLQStreamKey: dlqKey,
-		GroupName:    "elgo:test:workers:" + streamSuffix,
-		Concurrency:  2,
-		BaseBackoff:  25 * time.Millisecond,
-		MaxBackoff:   100 * time.Millisecond,
-		ReadBlock:    50 * time.Millisecond,
-		// Longer than any job here takes, even on a busy machine: the worker runs
-		// a job a second time once it has been pending for ClaimIdle.
-		ClaimIdle:     30 * time.Second,
+		StreamKey:     streamKey,
+		DLQStreamKey:  dlqKey,
+		GroupName:     "elgo:test:workers:" + streamSuffix,
+		Concurrency:   2,
+		BaseBackoff:   25 * time.Millisecond,
+		MaxBackoff:    100 * time.Millisecond,
+		ReadBlock:     50 * time.Millisecond,
+		ClaimIdle:     time.Second,
 		ClaimInterval: 500 * time.Millisecond,
 		Enabled:       true,
 	})
