@@ -17,7 +17,10 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 )
@@ -96,6 +99,21 @@ type TrashDatabases interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs, authorIDs []uuid.UUID) ([]database.StoredFile, error)
 }
 
+// TrashImscp is the part of the imscp module the recycle bin needs.
+type TrashImscp interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]imscp.ScopeFile, error)
+}
+
+// TrashScorm is the part of the scorm module the recycle bin needs.
+type TrashScorm interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]scorm.ScopeFile, error)
+}
+
+// TrashH5p is the part of the h5p module the recycle bin needs.
+type TrashH5p interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]h5p.ScopeFile, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -116,6 +134,9 @@ type TrashModules struct {
 	Submissions TrashSubmissions
 	Workshops   TrashWorkshops
 	Databases   TrashDatabases
+	Imscp       TrashImscp
+	Scorm       TrashScorm
+	H5p         TrashH5p
 	Questions   TrashQuestionBank
 }
 
@@ -150,6 +171,15 @@ func NewTrashFileSources(m TrashModules) []trash.FileSource {
 	}
 	if m.Databases != nil {
 		sources = append(sources, databaseFiles{databases: m.Databases})
+	}
+	if m.Imscp != nil {
+		sources = append(sources, imscpFiles{packages: m.Imscp})
+	}
+	if m.Scorm != nil {
+		sources = append(sources, scormFiles{packages: m.Scorm})
+	}
+	if m.H5p != nil {
+		sources = append(sources, h5pFiles{packages: m.H5p})
 	}
 	return sources
 }
@@ -522,6 +552,52 @@ func (s databaseFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) 
 	files := make([]trash.StoredFile, len(found))
 	for i, f := range found {
 		files[i] = trash.StoredFile{Key: f.Key, Size: f.Size, ActivityID: f.ActivityID, UserID: f.AuthorID}
+	}
+	return files, nil
+}
+
+type imscpFiles struct{ packages TrashImscp }
+
+// Files reports packages by activity only: they belong to the course, not to
+// the teacher who uploaded them.
+func (s imscpFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.imscpFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.File.Key, Size: f.File.Size, ActivityID: f.ActivityID}
+	}
+	return files, nil
+}
+
+type scormFiles struct{ packages TrashScorm }
+
+// Files reports packages by activity only, like imscpFiles.
+func (s scormFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.scormFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.File.Key, Size: f.File.Size, ActivityID: f.ActivityID}
+	}
+	return files, nil
+}
+
+type h5pFiles struct{ packages TrashH5p }
+
+// Files reports packages by activity only, like imscpFiles.
+func (s h5pFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.h5pFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.File.Key, Size: f.File.Size, ActivityID: f.ActivityID}
 	}
 	return files, nil
 }

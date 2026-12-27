@@ -80,7 +80,8 @@ func checkGrade(grade Grade) error {
 		grade.SourceType != SourceQuiz &&
 		grade.SourceType != SourceLesson &&
 		grade.SourceType != SourceWorkshopSubmission &&
-		grade.SourceType != SourceWorkshopAssessment:
+		grade.SourceType != SourceWorkshopAssessment &&
+		grade.SourceType != SourceScorm:
 		return errors.New("unknown source type " + grade.SourceType)
 	case !finite(grade.MaxScore) || grade.MaxScore <= 0 || grade.MaxScore > MaxScoreLimit:
 		return errors.New("max score out of range")

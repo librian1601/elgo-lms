@@ -24,6 +24,7 @@ const (
 	SourceLesson             = "lesson"
 	SourceWorkshopSubmission = "workshop_submission"
 	SourceWorkshopAssessment = "workshop_assessment"
+	SourceScorm              = "scorm"
 	SourceManual             = "manual"
 )
 

@@ -5147,6 +5147,391 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/imscp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an IMS Content Package activity
+         * @description Requires `activity:manage` on the course. `file` is a ZIP file with `imsmanifest.xml` at its root, no larger than the `max_upload_bytes` of the course. Packages with unsafe paths, links, executables, excessive content, a DOCTYPE in the manifest or references to files they do not contain are refused with a `package_*` code.
+         */
+        post: operations["createImscp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get a content package, its table of contents and the caller's progress */
+        get: operations["getImscp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a content package activity
+         * @description Requires `activity:manage`. Omitted fields are left unchanged. A `file` replaces the package with a new revision: launch tokens of the previous one stop working, and progress is kept for items whose identifier is still in the table of contents.
+         */
+        patch: operations["updateImscp"];
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a launch token for the package
+         * @description Checks that the caller may read the activity, prerequisites included, and returns a signed address that serves the files of the current revision for a limited time, without cookies or an Authorization header.
+         */
+        post: operations["launchImscp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the caller opened an item */
+        post: operations["recordImscpProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/scorm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a SCORM package activity
+         * @description Requires `activity:manage` on the course. `file` is a SCORM 1.2 or SCORM 2004 (3rd or 4th Edition) package: a ZIP file with `imsmanifest.xml` at its root, no larger than the `max_upload_bytes` of the course. The version is taken from the manifest. Beyond the checks of IMS Content Packages, a manifest that is not SCORM (`package_not_scorm`) or names no SCO that opens an HTML page (`package_no_sco`) is refused.
+         */
+        post: operations["createScorm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get a SCORM package, its SCOs and the attempts of the caller */
+        get: operations["getScorm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a SCORM package activity
+         * @description Requires `activity:manage`. Omitted fields are left unchanged. A `file` replaces the package with a new revision: launch tokens of the previous one stop working, and attempts under way keep their data for the SCOs whose identifier is still in the manifest, unless the SCORM version changed. A new `max_score` rescales the scores of all attempts.
+         */
+        patch: operations["updateScorm"];
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start or resume an attempt and open an SCO
+         * @description Actively enrolled participants without `activity:manage` resume their attempt under way, or start a new one while the package is open (409 `scorm_not_open`, `scorm_closed`) and attempts are left (409 `scorm_attempts_exhausted`). With `activity:manage` the package opens in `browse` mode, without an attempt, and nothing is recorded.
+         *
+         *     The returned address serves the files of the current revision for a limited time, without cookies or an Authorization header. Its pages find the SCORM runtime API in their own window; the runtime reports to the framing page with messages that carry `nonce`.
+         */
+        post: operations["launchScorm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the attempts of the participants
+         * @description Requires `activity:manage` on the activity. The attempts used last come first.
+         */
+        get: operations["listScormAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}/attempts/{attemptId}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save elements of the data model of an SCO
+         * @description Only for the owner of the attempt (403 otherwise), while it is under way (409 `scorm_attempt_completed`) and the package is open; a minute of grace after `close_at` lets the last changes in. All of the values are saved or none.
+         */
+        post: operations["commitScormAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}/attempts/{attemptId}/terminate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the session of an SCO
+         * @description Saves the last values, adds the session time to the total, and completes the attempt if every SCO is finished. Otherwise the attempt can be resumed. The same rules as for a commit apply.
+         */
+        post: operations["terminateScormAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scorm/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the attempts as CSV
+         * @description Requires `activity:manage` on the activity. One row per attempt, UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportScormAttemptsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/h5p": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an H5P activity
+         * @description Requires `activity:manage` on the course. `file` is an `.h5p` package, no larger than the `max_upload_bytes` of the course: a ZIP file with `h5p.json`, `content/content.json`, and the folder of every library that the content needs. Beyond the checks of IMS Content Packages, a file without `h5p.json` or `content/content.json` (`package_not_h5p`), with damaged or incomplete descriptions (`package_h5p_invalid`), without one of its libraries (`package_library_missing`), or whose libraries depend on one another in a circle (`package_library_cycle`) is refused.
+         */
+        post: operations["createH5p"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/h5p/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get an H5P activity and the result of the caller */
+        get: operations["getH5p"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an H5P activity
+         * @description Requires `activity:manage`. Omitted fields are left unchanged. A `file` replaces the package with a new revision: launch tokens of the previous one stop working. Results are kept.
+         */
+        patch: operations["updateH5p"];
+        trace?: never;
+    };
+    "/api/v1/h5p/{activityId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open the content
+         * @description For actively enrolled participants without `activity:manage` while the activity is open (409 `h5p_not_open`, `h5p_closed`). With `activity:manage` the content opens in `browse` mode, and nothing is recorded.
+         *
+         *     The returned address serves the player, which is part of this application, and the files of the current revision for a limited time, without cookies or an Authorization header. The page reports the xAPI statements of the content to the framing page with messages that carry `nonce`.
+         */
+        post: operations["launchH5p"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/h5p/{activityId}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record what the content reported about the caller
+         * @description For actively enrolled participants without `activity:manage` (403 otherwise), while the activity is open; a minute of grace after `close_at` lets the last statements in. All of the statements are recorded or none. Statements of a `session` whose `sequence` was recorded before are skipped, so that a request can be sent again.
+         *
+         *     Statements about the content as a whole (`is_root`) decide the status, the score and the time; those about its parts only count as interactions. The best score is kept, and a completed or passed result stays so.
+         */
+        post: operations["recordH5pStatements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/h5p/{activityId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the results of the participants
+         * @description Requires `activity:manage` on the activity. The results that changed last come first.
+         */
+        get: operations["listH5pResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/h5p/{activityId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export the results as CSV
+         * @description Requires `activity:manage` on the activity. One row per participant, UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`, `+`, `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+         */
+        get: operations["exportH5pResultsCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -6648,7 +7033,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database" | "imscp" | "scorm" | "h5p";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -8968,7 +9353,7 @@ export interface components {
          * @description Where the scores of a grade item come from.
          * @enum {string}
          */
-        GradeSourceType: "assignment" | "quiz" | "lesson" | "workshop_submission" | "workshop_assessment" | "manual";
+        GradeSourceType: "assignment" | "quiz" | "lesson" | "workshop_submission" | "workshop_assessment" | "scorm" | "manual";
         /**
          * @description The letter of a final percentage: A from 85, B from 70, C from 55, D from 40, E below.
          * @enum {string}
@@ -10420,6 +10805,526 @@ export interface components {
             payload: string;
         } & {
             [key: string]: string;
+        };
+        CreateImscpRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /**
+             * Format: binary
+             * @description ZIP file of the package.
+             */
+            file: string;
+        };
+        UpdateImscpRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /**
+             * Format: binary
+             * @description ZIP file that replaces the package.
+             */
+            file?: string;
+        };
+        ImscpDetail: {
+            activity: components["schemas"]["Activity"];
+            package: components["schemas"]["ImscpPackage"];
+            toc: components["schemas"]["PackageTocItem"][];
+            progress: components["schemas"]["ImscpProgress"];
+            can_manage: boolean;
+            /**
+             * Format: int64
+             * @description Largest package the course accepts.
+             */
+            max_upload_bytes: number;
+        };
+        ImscpPackage: {
+            /**
+             * Format: uuid
+             * @description Changes whenever the package is replaced.
+             */
+            revision_id: string;
+            filename: string;
+            /**
+             * Format: int64
+             * @description Size of the uploaded ZIP file.
+             */
+            size: number;
+            file_count: number;
+            /** Format: int64 */
+            total_extracted_bytes: number;
+            /** @description Items of the table of contents that open a page. */
+            page_count: number;
+            manifest_title: string;
+            default_entry_path: string;
+            /** Format: date-time */
+            uploaded_at: string;
+        };
+        PackageTocItem: {
+            id: string;
+            title: string;
+            /** @description Escaped address relative to the `base_path` of a launch, or null for a heading. */
+            href: string | null;
+            items: components["schemas"]["PackageTocItem"][];
+        };
+        PackageLaunch: {
+            token: string;
+            /**
+             * @description Address on the API server below which the package is served, ending in a slash.
+             * @example /pkg/BWltc2NwAZ/
+             */
+            base_path: string;
+            /** Format: uuid */
+            revision_id: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RecordImscpProgressRequest: {
+            /** @description Item of the table of contents that opens a page. */
+            item_id: string;
+        };
+        ImscpProgress: {
+            /**
+             * Format: uuid
+             * @description Revision of the package the progress refers to.
+             */
+            revision_id: string;
+            last_item_id: string | null;
+            visited_item_ids: string[];
+            /** @description Every page of the table of contents was opened. */
+            completed: boolean;
+        };
+        /**
+         * @description `2004` stands for the 3rd and the 4th Edition.
+         * @enum {string}
+         */
+        ScormVersion: "1.2" | "2004";
+        /**
+         * @description How the attempts of a participant make their grade.
+         * @enum {string}
+         */
+        ScormGradingMethod: "highest" | "latest" | "average";
+        /** @enum {string} */
+        ScormAttemptStatus: "in_progress" | "completed";
+        /** @enum {string} */
+        ScormCompletionStatus: "completed" | "incomplete" | "not attempted" | "unknown";
+        /** @enum {string} */
+        ScormSuccessStatus: "passed" | "failed" | "unknown";
+        /**
+         * @description `browse` records nothing.
+         * @enum {string}
+         */
+        ScormMode: "normal" | "browse";
+        CreateScormRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /**
+             * Format: double
+             * @description Full marks, with at most two decimals.
+             * @default 100
+             */
+            max_score: number;
+            /** @description Whole number from 1 to 1000. Empty allows any number of attempts. */
+            max_attempts?: string;
+            grading_method?: components["schemas"]["ScormGradingMethod"];
+            /** @description Lowest score that passes, from 0 to `max_score`, with at most two decimals. Empty leaves it to the package. */
+            passing_score?: string;
+            /** @description RFC 3339 time. Empty removes it. */
+            open_at?: string;
+            /** @description RFC 3339 time after `open_at`. Empty removes it. */
+            close_at?: string;
+            /**
+             * Format: binary
+             * @description ZIP file of the package.
+             */
+            file: string;
+        };
+        UpdateScormRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /**
+             * Format: double
+             * @description Full marks, with at most two decimals.
+             */
+            max_score?: number;
+            /** @description Whole number from 1 to 1000. Empty allows any number of attempts. */
+            max_attempts?: string;
+            grading_method?: components["schemas"]["ScormGradingMethod"];
+            /** @description Lowest score that passes, from 0 to `max_score`, with at most two decimals. Empty leaves it to the package. */
+            passing_score?: string;
+            /** @description RFC 3339 time. Empty removes it. */
+            open_at?: string;
+            /** @description RFC 3339 time after `open_at`. Empty removes it. */
+            close_at?: string;
+            /**
+             * Format: binary
+             * @description ZIP file that replaces the package.
+             */
+            file?: string;
+        };
+        ScormDetail: {
+            activity: components["schemas"]["Activity"];
+            package: components["schemas"]["ScormPackage"];
+            /** @description The organization of the package. */
+            scos: components["schemas"]["ScormItem"][];
+            settings: components["schemas"]["ScormSettings"];
+            is_open: boolean;
+            can_manage: boolean;
+            /** @description The caller can start an attempt or resume one now. */
+            can_start: boolean;
+            /** @description Null without a limit. */
+            attempts_left: number | null;
+            /**
+             * Format: uuid
+             * @description Attempt that a launch resumes.
+             */
+            open_attempt_id: string | null;
+            /**
+             * Format: double
+             * @description Grade of the caller by `grading_method`.
+             */
+            final_score: number | null;
+            /** @description Attempts of the caller, the first one first. */
+            attempts: components["schemas"]["ScormAttempt"][];
+            /** @description What the SCOs reported in the last attempt of the caller. */
+            sco_states: components["schemas"]["ScormScoState"][];
+            /** @description Attempts of all participants. Only for `activity:manage`. */
+            attempt_count?: number;
+            /**
+             * Format: int64
+             * @description Largest package the course accepts.
+             */
+            max_upload_bytes: number;
+        };
+        ScormPackage: {
+            /**
+             * Format: uuid
+             * @description Changes whenever the package is replaced.
+             */
+            revision_id: string;
+            version: components["schemas"]["ScormVersion"];
+            filename: string;
+            /**
+             * Format: int64
+             * @description Size of the uploaded ZIP file.
+             */
+            size: number;
+            file_count: number;
+            /** Format: int64 */
+            total_extracted_bytes: number;
+            sco_count: number;
+            manifest_title: string;
+            /** @description The first SCO. */
+            default_sco_id: string;
+            /** Format: date-time */
+            uploaded_at: string;
+        };
+        ScormItem: {
+            id: string;
+            title: string;
+            /** @description False for a heading. */
+            launchable: boolean;
+            /** @description Whether the item is tracked. Assets are only shown. */
+            is_sco: boolean;
+            items: components["schemas"]["ScormItem"][];
+        };
+        ScormSettings: {
+            /** Format: double */
+            max_score: number;
+            max_attempts: number | null;
+            grading_method: components["schemas"]["ScormGradingMethod"];
+            /** Format: double */
+            passing_score: number | null;
+            /** Format: date-time */
+            open_at: string | null;
+            /** Format: date-time */
+            close_at: string | null;
+        };
+        ScormAttempt: {
+            /** Format: uuid */
+            id: string;
+            attempt_number: number;
+            status: components["schemas"]["ScormAttemptStatus"];
+            completion_status: components["schemas"]["ScormCompletionStatus"];
+            /** @description By `passing_score` if there is one, else as reported. */
+            success_status: components["schemas"]["ScormSuccessStatus"];
+            /**
+             * Format: double
+             * @description On the scale of `max_score`.
+             */
+            score: number | null;
+            /**
+             * Format: double
+             * @description As reported, like the other parts of the score, by a single SCO.
+             */
+            score_raw: number | null;
+            /** Format: double */
+            score_min: number | null;
+            /** Format: double */
+            score_max: number | null;
+            /** Format: double */
+            score_scaled: number | null;
+            total_time_seconds: number;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            last_accessed_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+        };
+        ScormScoState: {
+            sco_id: string;
+            completion_status: components["schemas"]["ScormCompletionStatus"];
+            success_status: components["schemas"]["ScormSuccessStatus"];
+            /**
+             * Format: double
+             * @description On the scale of `max_score`.
+             */
+            score: number | null;
+        };
+        LaunchScormRequest: {
+            /** @description Item to open. By default the SCO after the finished ones, or the first. */
+            sco_id?: string;
+        };
+        ScormLaunch: {
+            token: string;
+            /**
+             * @description Address on the API server below which the package is served, ending in a slash.
+             * @example /pkg/BXNjb3JtAZ/
+             */
+            base_path: string;
+            /** @description Escaped address of the item relative to `base_path`. */
+            href: string;
+            /** @description Carried by every message between the runtime and the framing page. */
+            nonce: string;
+            /** Format: uuid */
+            revision_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            sco_id: string;
+            mode: components["schemas"]["ScormMode"];
+            /** @description Null in `browse` mode. */
+            attempt: components["schemas"]["ScormAttempt"] | null;
+        };
+        /** @description Elements of the data model that an SCO may write, such as `cmi.core.lesson_status` or `cmi.score.scaled`, by name. At most 1000; `cmi.suspend_data` holds up to 64 KiB, any other element 4 KiB. */
+        ScormValues: {
+            [key: string]: string;
+        };
+        CommitScormRequest: {
+            sco_id: string;
+            values: components["schemas"]["ScormValues"];
+        };
+        TerminateScormRequest: {
+            sco_id: string;
+            values?: components["schemas"]["ScormValues"];
+            /**
+             * @description The SCO itself called `LMSFinish` or `Terminate`. An SCO that did so without ever reporting a status counts as completed, as SCORM defines, unless it asked to be suspended.
+             * @default false
+             */
+            terminated_by_sco: boolean;
+        };
+        ScormParticipant: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        ScormAttemptRow: {
+            attempt: components["schemas"]["ScormAttempt"];
+            participant: components["schemas"]["ScormParticipant"];
+            /**
+             * Format: double
+             * @description The grade of the participant by `grading_method`.
+             */
+            final_score: number | null;
+        };
+        ScormAttemptStats: {
+            participant_count: number;
+            attempt_count: number;
+            /** @description Attempts whose content was completed or passed. */
+            completed_count: number;
+        };
+        ScormAttemptPage: {
+            items: components["schemas"]["ScormAttemptRow"][];
+            total: number;
+            limit: number;
+            offset: number;
+            stats: components["schemas"]["ScormAttemptStats"];
+        };
+        /** @enum {string} */
+        H5pStatus: "in_progress" | "completed" | "passed" | "failed";
+        /**
+         * @description `browse` records nothing.
+         * @enum {string}
+         */
+        H5pMode: "normal" | "browse";
+        CreateH5pRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /** @description RFC 3339 time. Empty removes it. */
+            open_at?: string;
+            /** @description RFC 3339 time after `open_at`. Empty removes it. */
+            close_at?: string;
+            /**
+             * Format: binary
+             * @description The `.h5p` package.
+             */
+            file: string;
+        };
+        UpdateH5pRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /** @description RFC 3339 time. Empty removes it. */
+            open_at?: string;
+            /** @description RFC 3339 time after `open_at`. Empty removes it. */
+            close_at?: string;
+            /**
+             * Format: binary
+             * @description The `.h5p` package that replaces the current one.
+             */
+            file?: string;
+        };
+        H5pDetail: {
+            activity: components["schemas"]["Activity"];
+            package: components["schemas"]["H5pPackage"];
+            /** Format: date-time */
+            open_at: string | null;
+            /** Format: date-time */
+            close_at: string | null;
+            is_open: boolean;
+            can_manage: boolean;
+            /** @description Whether the caller can take part now. */
+            can_start: boolean;
+            /** @description Of the caller, once there is one. */
+            result: components["schemas"]["H5pResult"] | null;
+            /** @description Participants with a result. Only for managers. */
+            result_count?: number;
+            /** Format: int64 */
+            max_upload_bytes: number;
+        };
+        H5pPackage: {
+            /** Format: uuid */
+            revision_id: string;
+            filename: string;
+            /** Format: int64 */
+            size: number;
+            /** @description Files kept to play the content. Editing tools in the package are left out. */
+            file_count: number;
+            /** Format: int64 */
+            total_extracted_bytes: number;
+            /** @description Title in `h5p.json`. */
+            title: string;
+            /** @description Machine name of the content type, such as `H5P.QuestionSet`. */
+            main_library: string;
+            main_library_version: string;
+            /** Format: date-time */
+            uploaded_at: string;
+        };
+        H5pResult: {
+            status: components["schemas"]["H5pStatus"];
+            completed: boolean;
+            /** @description Null until the content says whether the participant passed. */
+            success: boolean | null;
+            /** Format: double */
+            score_raw: number | null;
+            /** Format: double */
+            score_min: number | null;
+            /** Format: double */
+            score_max: number | null;
+            /**
+             * Format: double
+             * @description From -1 to 1.
+             */
+            score_scaled: number | null;
+            duration_seconds: number;
+            /** @description Statements recorded, those about parts of the content included. */
+            statement_count: number;
+            last_verb: string | null;
+            /** Format: date-time */
+            first_interacted_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        H5pLaunch: {
+            token: string;
+            /** @description Address below which the package is served. */
+            base_path: string;
+            /** @description Page to frame, relative to `base_path`. */
+            href: string;
+            /** @description Carried by the messages of this launch. Use it as the `session` of the statements. */
+            nonce: string;
+            /** Format: uuid */
+            revision_id: string;
+            /** Format: date-time */
+            expires_at: string;
+            mode: components["schemas"]["H5pMode"];
+        };
+        RecordH5pStatementsRequest: {
+            /** @description The `nonce` of the launch. */
+            session: string;
+            statements: components["schemas"]["H5pStatement"][];
+        };
+        H5pStatement: {
+            /**
+             * Format: int32
+             * @description Rises with every statement of a session.
+             */
+            sequence: number;
+            /** @description `attempted`, `answered`, `progressed`, `completed`, `passed` or `failed`, or the `http://adlnet.gov/expapi/verbs/` identifier of one of them. */
+            verb: string;
+            /** @description Whether the statement is about the content as a whole. */
+            is_root: boolean;
+            result?: components["schemas"]["H5pStatementResult"];
+        };
+        H5pStatementResult: {
+            score?: components["schemas"]["H5pStatementScore"];
+            completion?: boolean;
+            success?: boolean;
+            /** @description ISO 8601 duration of hours, minutes and seconds, such as `PT1M12.5S`. */
+            duration?: string;
+        };
+        H5pStatementScore: {
+            /** Format: double */
+            raw?: number;
+            /** Format: double */
+            min?: number;
+            /** Format: double */
+            max?: number;
+            /** Format: double */
+            scaled?: number;
+        };
+        H5pParticipant: {
+            /** Format: uuid */
+            user_id: string;
+            full_name: string;
+            email?: string;
+            avatar_url?: string;
+        };
+        H5pResultRow: {
+            result: components["schemas"]["H5pResult"];
+            participant: components["schemas"]["H5pParticipant"];
+        };
+        H5pResultStats: {
+            participant_count: number;
+            completed_count: number;
+            passed_count: number;
+        };
+        H5pResultPage: {
+            items: components["schemas"]["H5pResultRow"][];
+            total: number;
+            limit: number;
+            offset: number;
+            stats: components["schemas"]["H5pResultStats"];
         };
     };
     responses: {
@@ -19612,6 +20517,617 @@ export interface operations {
                     "application/json": components["schemas"]["DatabaseEntry"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateImscpRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateImscpRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated content package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    launchImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Launch token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageLaunch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordImscpProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordImscpProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description Progress of the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpProgress"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createScorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateScormRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getScorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SCORM package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateScorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateScormRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated SCORM package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    launchScorm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchScormRequest"];
+            };
+        };
+        responses: {
+            /** @description Launch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormLaunch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listScormAttempts: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormAttemptPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    commitScormAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitScormRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt with the values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormAttempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    terminateScormAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminateScormRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempt after the session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScormAttempt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportScormAttemptsCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createH5p: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateH5pRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getH5p: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description H5P activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateH5p: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateH5pRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated H5P activity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    launchH5p: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Launch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pLaunch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordH5pStatements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordH5pStatementsRequest"];
+            };
+        };
+        responses: {
+            /** @description Result with the statements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listH5pResults: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["PageLimit"];
+                offset?: components["parameters"]["PageOffset"];
+            };
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page of results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["H5pResultPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportH5pResultsCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

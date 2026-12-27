@@ -87,6 +87,7 @@ type Querier interface {
 	CountQuestionCategorySubcategories(ctx context.Context, arg CountQuestionCategorySubcategoriesParams) (int64, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int64, error)
 	CountQuizAttempts(ctx context.Context, arg CountQuizAttemptsParams) (int64, error)
+	CountScormEntries(ctx context.Context, arg CountScormEntriesParams) (int32, error)
 	CountStickyNoteColumns(ctx context.Context, activityID uuid.UUID) (int64, error)
 	CountStickyNoteVotes(ctx context.Context, noteID uuid.UUID) (int32, error)
 	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
@@ -159,6 +160,16 @@ type Querier interface {
 	CreateGlossaryEntry(ctx context.Context, arg CreateGlossaryEntryParams) (GlossaryEntry, error)
 	CreateGlossarySettings(ctx context.Context, arg CreateGlossarySettingsParams) (GlossarySetting, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
+	// Queries owned by modules/h5p (M7-03 Wave 4C): h5p_packages and h5p_results.
+	// Activities, enrolments and users are asked for through the module's
+	// interfaces, never joined here.
+	//
+	// Lock order inside a transaction: the package (FOR SHARE to record statements,
+	// FOR UPDATE to change it), then the result.
+	// Packages --------------------------------------------------------------------
+	CreateH5pPackage(ctx context.Context, arg CreateH5pPackageParams) error
+	// Queries for modules/imscp (M7-03 Wave 4A).
+	CreateImscpPackage(ctx context.Context, arg CreateImscpPackageParams) (CreateImscpPackageRow, error)
 	// Attempts --------------------------------------------------------------------
 	CreateLessonAttempt(ctx context.Context, arg CreateLessonAttemptParams) (LessonAttempt, error)
 	// Steps -----------------------------------------------------------------------
@@ -197,6 +208,16 @@ type Querier interface {
 	CreateQuizSection(ctx context.Context, arg CreateQuizSectionParams) (CreateQuizSectionRow, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) error
 	CreateRoleAssignment(ctx context.Context, arg CreateRoleAssignmentParams) (time.Time, error)
+	// Attempts --------------------------------------------------------------------
+	CreateScormAttempt(ctx context.Context, arg CreateScormAttemptParams) (ScormAttempt, error)
+	// Queries owned by modules/scorm (M7-03 Wave 4B): scorm_packages, scorm_attempts
+	// and scorm_cmi_entries. Activities, enrolments and users are asked for through
+	// the module's interfaces, never joined here.
+	//
+	// Lock order inside a transaction: the package (FOR SHARE to track, FOR UPDATE
+	// to change it or to start an attempt), then the attempt.
+	// Packages --------------------------------------------------------------------
+	CreateScormPackage(ctx context.Context, arg CreateScormPackageParams) (time.Time, error)
 	// Appends. The caller holds LockCourse, so positions cannot collide.
 	CreateSection(ctx context.Context, arg CreateSectionParams) (CreateSectionRow, error)
 	CreateSelfMarkAttendanceRecord(ctx context.Context, arg CreateSelfMarkAttendanceRecordParams) (AttendanceRecord, error)
@@ -256,6 +277,7 @@ type Querier interface {
 	// The slots of the sub-test stay, with section_id NULL.
 	DeleteQuizSection(ctx context.Context, arg DeleteQuizSectionParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteScormEntry(ctx context.Context, arg DeleteScormEntryParams) error
 	DeleteSourceGradeItems(ctx context.Context, arg DeleteSourceGradeItemsParams) (int64, error)
 	DeleteStickyNote(ctx context.Context, arg DeleteStickyNoteParams) (DeleteStickyNoteRow, error)
 	DeleteStickyNoteColumn(ctx context.Context, arg DeleteStickyNoteColumnParams) (int32, error)
@@ -333,8 +355,17 @@ type Querier interface {
 	GetGlossarySettings(ctx context.Context, activityID uuid.UUID) (GlossarySetting, error)
 	GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeCategoryRow, error)
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
+	GetH5pPackage(ctx context.Context, activityID uuid.UUID) (GetH5pPackageRow, error)
+	// One file of a revision, only while that revision is the current one.
+	GetH5pPackageFile(ctx context.Context, arg GetH5pPackageFileParams) ([]byte, error)
+	GetH5pPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
+	GetH5pResult(ctx context.Context, arg GetH5pResultParams) (H5pResult, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
+	GetImscpPackage(ctx context.Context, activityID uuid.UUID) (GetImscpPackageRow, error)
+	// One file of a revision, only while that revision is the current one.
+	GetImscpPackageFile(ctx context.Context, arg GetImscpPackageFileParams) ([]byte, error)
+	GetImscpProgress(ctx context.Context, arg GetImscpProgressParams) (GetImscpProgressRow, error)
 	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error)
 	// Returns the newest graded_at among a user's stored source records for one
@@ -362,6 +393,10 @@ type Querier interface {
 	// Settings --------------------------------------------------------------------
 	// One row each, made by migration 00031.
 	GetSMTPSettings(ctx context.Context) (GetSMTPSettingsRow, error)
+	GetScormPackage(ctx context.Context, activityID uuid.UUID) (GetScormPackageRow, error)
+	// One file of a revision, only while that revision is the current one.
+	GetScormPackageFile(ctx context.Context, arg GetScormPackageFileParams) ([]byte, error)
+	GetScormPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
 	GetSection(ctx context.Context, arg GetSectionParams) (GetSectionRow, error)
 	// Run on every authenticated request. A session is a token family; rotation
 	// leaves it exactly one unrevoked token, and ending it leaves none. No row means
@@ -411,6 +446,7 @@ type Querier interface {
 	GradeSubmission(ctx context.Context, arg GradeSubmissionParams) (GradeSubmissionRow, error)
 	// Idempotent. Not for the system context, which has its own unique index.
 	GrantScopedRole(ctx context.Context, arg GrantScopedRoleParams) (int64, error)
+	H5pResultStats(ctx context.Context, activityID uuid.UUID) (H5pResultStatsRow, error)
 	// Asked by modules/course before it deletes a section.
 	HasActiveSectionActivities(ctx context.Context, sectionID uuid.UUID) (bool, error)
 	HasFeedbackRespondent(ctx context.Context, arg HasFeedbackRespondentParams) (bool, error)
@@ -448,12 +484,15 @@ type Querier interface {
 	ListAllFeedbackAnswers(ctx context.Context, activityID uuid.UUID) ([]FeedbackAnswer, error)
 	// Oldest first, and anonymous submissions in the order of their random ids.
 	ListAllFeedbackSubmissions(ctx context.Context, activityID uuid.UUID) ([]FeedbackSubmission, error)
+	ListAllH5pResults(ctx context.Context, activityID uuid.UUID) ([]H5pResult, error)
 	// Grouped by participant, for the export and to grade everybody again.
 	ListAllLessonAttempts(ctx context.Context, activityID uuid.UUID) ([]LessonAttempt, error)
 	// Proctoring ------------------------------------------------------------------
 	// Lists every real attempt of a quiz for the live proctoring snapshot, active
 	// first. Previews never reach proctoring.
 	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]ListAllQuizAttemptsRow, error)
+	// Grouped by participant, for the export and to grade everybody again.
+	ListAllScormAttempts(ctx context.Context, activityID uuid.UUID) ([]ScormAttempt, error)
 	// Finds another active cohort sync on the same course covering each user, so
 	// removing one overlapping cohort reassigns the sync instead of unenrolling.
 	ListAlternativeCourseSyncs(ctx context.Context, arg ListAlternativeCourseSyncsParams) ([]ListAlternativeCourseSyncsRow, error)
@@ -603,6 +642,11 @@ type Querier interface {
 	ListGradedUserAttempts(ctx context.Context, arg ListGradedUserAttemptsParams) ([]ListGradedUserAttemptsRow, error)
 	// Users who belong to at least one live group of the course.
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// Files of every package, those of activities in the recycle bin included.
+	ListH5pPackageFiles(ctx context.Context) ([][]byte, error)
+	ListH5pResults(ctx context.Context, arg ListH5pResultsParams) ([]H5pResult, error)
+	// Files of every package, those of activities in the recycle bin included.
+	ListImscpPackageFiles(ctx context.Context) ([][]byte, error)
 	// Dynamic Language Packs (owned by modules/site)
 	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
 	ListLessonAttemptSteps(ctx context.Context, attemptID uuid.UUID) ([]LessonAttemptStep, error)
@@ -669,11 +713,21 @@ type Querier interface {
 	// The inline images of the courses, which belong to no activity.
 	ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error)
 	ListScopeDatabaseFiles(ctx context.Context, arg ListScopeDatabaseFilesParams) ([]ListScopeDatabaseFilesRow, error)
+	ListScopeH5pFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeH5pFilesRow, error)
+	ListScopeImscpFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeImscpFilesRow, error)
+	ListScopeScormFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeScormFilesRow, error)
 	// Recycle bin -----------------------------------------------------------------
 	// For modules/trash: the submitted files that go when the assignments, or the
 	// accounts of their students, are purged (ON DELETE CASCADE).
 	ListScopeSubmissionFiles(ctx context.Context, arg ListScopeSubmissionFilesParams) ([]ListScopeSubmissionFilesRow, error)
 	ListScopeWorkshopFiles(ctx context.Context, arg ListScopeWorkshopFilesParams) ([]ListScopeWorkshopFilesRow, error)
+	ListScormAttempts(ctx context.Context, arg ListScormAttemptsParams) ([]ScormAttempt, error)
+	ListScormAttemptsOfUsers(ctx context.Context, arg ListScormAttemptsOfUsersParams) ([]ScormAttempt, error)
+	ListScormEntries(ctx context.Context, arg ListScormEntriesParams) ([]ListScormEntriesRow, error)
+	// The elements that a summary of the attempt is made of, for all of its SCOs.
+	ListScormEntriesByKey(ctx context.Context, arg ListScormEntriesByKeyParams) ([]ListScormEntriesByKeyRow, error)
+	// Files of every package, those of activities in the recycle bin included.
+	ListScormPackageFiles(ctx context.Context) ([][]byte, error)
 	ListSectionActivities(ctx context.Context, sectionID uuid.UUID) ([]ListSectionActivitiesRow, error)
 	// What the recycle bin shows of the section and course of deleted activities,
 	// whether or not those are deleted themselves.
@@ -703,6 +757,7 @@ type Querier interface {
 	ListUserInterests(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUserLessonAttempts(ctx context.Context, arg ListUserLessonAttemptsParams) ([]LessonAttempt, error)
 	ListUserRoleAssignments(ctx context.Context, userID uuid.UUID) ([]ListUserRoleAssignmentsRow, error)
+	ListUserScormAttempts(ctx context.Context, arg ListUserScormAttemptsParams) ([]ScormAttempt, error)
 	ListUserSummaries(ctx context.Context, ids []uuid.UUID) ([]ListUserSummariesRow, error)
 	ListUserSystemCapabilities(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
@@ -783,6 +838,12 @@ type Querier interface {
 	// Keeps max_score still while a score on its scale is written.
 	LockGradeItemForShare(ctx context.Context, id uuid.UUID) (LockGradeItemForShareRow, error)
 	LockGradeItemForUpdate(ctx context.Context, id uuid.UUID) (LockGradeItemForUpdateRow, error)
+	// Changes to the package wait for one another and for the statements being
+	// recorded.
+	LockH5pPackage(ctx context.Context, activityID uuid.UUID) (LockH5pPackageRow, error)
+	LockH5pResult(ctx context.Context, arg LockH5pResultParams) (H5pResult, error)
+	// Serializes replacements of the package, and progress against them.
+	LockImscpPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
 	// Serializes the creation of the first administrator, across servers sharing
 	// the database, until the transaction ends. The key spells "elgo-ins".
 	LockInstallation(ctx context.Context) error
@@ -810,6 +871,10 @@ type Querier interface {
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)
 	LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (LockQuizForUpdateRow, error)
 	LockSMTPSettings(ctx context.Context) (LockSMTPSettingsRow, error)
+	LockScormAttempt(ctx context.Context, arg LockScormAttemptParams) (ScormAttempt, error)
+	// Changes to the package and the starts of attempts wait for one another and
+	// for the tracking under way.
+	LockScormPackage(ctx context.Context, activityID uuid.UUID) (LockScormPackageRow, error)
 	// Queries owned by modules/activity: activities, activity_resources and
 	// activity_pages.
 	//
@@ -850,6 +915,11 @@ type Querier interface {
 	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
 	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
 	NextDatabaseFieldPosition(ctx context.Context, activityID uuid.UUID) (int32, error)
+	// After a replacement: forgets the pages that the new package does not have.
+	PruneImscpProgress(ctx context.Context, arg PruneImscpProgressParams) error
+	// After a replacement: forgets what attempts under way hold for SCOs that the
+	// new package does not have.
+	PruneScormEntries(ctx context.Context, arg PruneScormEntriesParams) error
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -881,6 +951,7 @@ type Querier interface {
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
 	ReassignCohortSyncEnrollment(ctx context.Context, arg ReassignCohortSyncEnrollmentParams) (ReassignCohortSyncEnrollmentRow, error)
 	ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error)
+	RecordImscpVisit(ctx context.Context, arg RecordImscpVisitParams) (RecordImscpVisitRow, error)
 	// Recounts the live replies of a thread after one was added or removed. The
 	// caller holds the lock of the thread.
 	RefreshForumThreadStats(ctx context.Context, id uuid.UUID) error
@@ -913,6 +984,9 @@ type Querier interface {
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
 	RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error)
 	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
+	ReplaceH5pPackage(ctx context.Context, arg ReplaceH5pPackageParams) error
+	ReplaceImscpPackage(ctx context.Context, arg ReplaceImscpPackageParams) (ReplaceImscpPackageRow, error)
+	ReplaceScormPackage(ctx context.Context, arg ReplaceScormPackageParams) (time.Time, error)
 	// A graded submission is never overwritten.
 	ReplaceSubmission(ctx context.Context, arg ReplaceSubmissionParams) (ReplaceSubmissionRow, error)
 	// Keeps the percentages of the item's scores when its max_score changes. Call
@@ -923,6 +997,9 @@ type Querier interface {
 	// points have scored all or nothing.
 	// CAST(...) rather than ::numeric: sqlc mangles `a / @b::numeric`.
 	RescaleLessonAttempts(ctx context.Context, arg RescaleLessonAttemptsParams) error
+	// Puts the scores on a new max_score.
+	// CAST(...) rather than ::numeric: sqlc mangles `a / @b::numeric`.
+	RescaleScormAttempts(ctx context.Context, arg RescaleScormAttemptsParams) error
 	// Appends the activity after the live ones of its section. The caller holds
 	// LockSectionActivities, so positions cannot collide.
 	RestoreActivity(ctx context.Context, arg RestoreActivityParams) (RestoreActivityRow, error)
@@ -935,12 +1012,15 @@ type Querier interface {
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	SaveH5pResult(ctx context.Context, arg SaveH5pResultParams) error
 	// Writes where an attempt stands after a step.
 	SaveLessonAttempt(ctx context.Context, arg SaveLessonAttemptParams) (LessonAttempt, error)
 	// Responses -------------------------------------------------------------------
 	// Idempotent autosave: a replayed or late answer, with a seq that is not
 	// higher than the stored one, changes nothing and returns no row.
 	SaveResponse(ctx context.Context, arg SaveResponseParams) (SaveResponseRow, error)
+	SaveScormAttempt(ctx context.Context, arg SaveScormAttemptParams) (ScormAttempt, error)
+	ScormAttemptStats(ctx context.Context, activityID uuid.UUID) (ScormAttemptStatsRow, error)
 	// Searches active (non-suspended, non-deleted) accounts outside exclude_ids.
 	// Registrations that are not verified and approved yet are not offered.
 	// When see_all_emails is false, email matching is restricted to accounts that
@@ -964,6 +1044,10 @@ type Querier interface {
 	SetWikiPageLocked(ctx context.Context, arg SetWikiPageLockedParams) (WikiPage, error)
 	// Submissions run side by side, but not while the form changes.
 	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
+	// Statements are recorded side by side, but not while the package changes.
+	ShareH5pWindow(ctx context.Context, activityID uuid.UUID) (ShareH5pWindowRow, error)
+	// Keeps the table of contents from changing until progress on it is saved.
+	ShareImscpPackageToc(ctx context.Context, activityID uuid.UUID) (ShareImscpPackageTocRow, error)
 	// Steps are recorded side by side, but not while the lesson changes.
 	ShareLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a
@@ -971,6 +1055,8 @@ type Querier interface {
 	// one waiting until commit. Read the section in a later statement, whose
 	// snapshot sees what the change committed.
 	ShareLockCourse(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
+	// Attempts are tracked side by side, but not while the package changes.
+	ShareScormPackage(ctx context.Context, activityID uuid.UUID) (ShareScormPackageRow, error)
 	// Allows concurrent votes while blocking board lock or setting changes.
 	ShareStickyNotesSettings(ctx context.Context, activityID uuid.UUID) (StickyNotesSetting, error)
 	// Lets edits on different pages run side by side while blocking wiki lock changes.
@@ -993,6 +1079,9 @@ type Querier interface {
 	SoftDeleteSection(ctx context.Context, arg SoftDeleteSectionParams) (int64, error)
 	SoftDeleteUser(ctx context.Context, id uuid.UUID) (int64, error)
 	StarActivityModule(ctx context.Context, arg StarActivityModuleParams) error
+	// Results ---------------------------------------------------------------------
+	// Makes sure that there is a row to lock.
+	StartH5pResult(ctx context.Context, arg StartH5pResultParams) error
 	SubmitWorkshopAssessment(ctx context.Context, arg SubmitWorkshopAssessmentParams) (WorkshopAssessment, error)
 	// Whether any account, even a deactivated or deleted one, holds system_admin in
 	// the system context: the web installer refuses to touch such a database.
@@ -1026,6 +1115,7 @@ type Querier interface {
 	UpdateGlossarySettings(ctx context.Context, arg UpdateGlossarySettingsParams) (GlossarySetting, error)
 	UpdateGradeCategory(ctx context.Context, arg UpdateGradeCategoryParams) (UpdateGradeCategoryRow, error)
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
+	UpdateH5pWindow(ctx context.Context, arg UpdateH5pWindowParams) error
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
 	UpdateLessonPage(ctx context.Context, arg UpdateLessonPageParams) (LessonPage, error)
 	UpdateLessonSettings(ctx context.Context, arg UpdateLessonSettingsParams) (LessonSetting, error)
@@ -1038,6 +1128,7 @@ type Querier interface {
 	UpdateQuiz(ctx context.Context, arg UpdateQuizParams) (UpdateQuizRow, error)
 	UpdateQuizSection(ctx context.Context, arg UpdateQuizSectionParams) (UpdateQuizSectionRow, error)
 	UpdateSMTPSettings(ctx context.Context, arg UpdateSMTPSettingsParams) (UpdateSMTPSettingsRow, error)
+	UpdateScormSettings(ctx context.Context, arg UpdateScormSettingsParams) error
 	UpdateSection(ctx context.Context, arg UpdateSectionParams) (UpdateSectionRow, error)
 	UpdateStickyNoteBody(ctx context.Context, arg UpdateStickyNoteBodyParams) (StickyNote, error)
 	UpdateStickyNoteColumn(ctx context.Context, arg UpdateStickyNoteColumnParams) (StickyNoteColumn, error)
@@ -1065,6 +1156,8 @@ type Querier interface {
 	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
 	// A branch that has the id already belongs to the page: the module checks it.
 	UpsertLessonBranch(ctx context.Context, arg UpsertLessonBranchParams) (LessonBranch, error)
+	// Data model ------------------------------------------------------------------
+	UpsertScormEntries(ctx context.Context, arg UpsertScormEntriesParams) error
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
 	UpsertWorkshopAssessmentScore(ctx context.Context, arg UpsertWorkshopAssessmentScoreParams) (WorkshopAssessmentScore, error)

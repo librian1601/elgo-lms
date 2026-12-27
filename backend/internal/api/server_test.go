@@ -24,9 +24,12 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -62,6 +65,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
 		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil), lesson.NewHandler(nil),
 		workshop.NewHandler(nil, logger), database.NewHandler(nil, logger),
+		imscp.NewHandler(nil, logger), scorm.NewHandler(nil, logger), h5p.NewHandler(nil, logger),
 		completion.NewHandler(nil), worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
@@ -143,8 +147,16 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// criteria, submissions, allocations, peer assessments, grading, and CSV export.
 	// 288 before the 14 protected operations of M7-02 Wave 3C: Database CRUD, fields,
 	// field reorder, entries CRUD, approval, and dynamic CSV export.
-	if protected != 302 {
-		t.Errorf("protected routes = %d, want 302", protected)
+	// 302 before the 5 protected operations of M7-03 Wave 4A: create, read, update
+	// and launch an IMS Content Package, and record progress in it.
+	// 307 before the 8 protected operations of M7-03 Wave 4B: create, read, update
+	// and launch a SCORM package, commit and terminate an attempt, and list and
+	// export the attempts.
+	// 315 before the 7 protected operations of M7-03 Wave 4C: create, read, update
+	// and launch an H5P activity, record statements, and list and export the
+	// results.
+	if protected != 322 {
+		t.Errorf("protected routes = %d, want 322", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

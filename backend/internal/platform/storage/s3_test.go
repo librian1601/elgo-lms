@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -155,6 +156,15 @@ func (f *fakeS3Server) serveHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			writeS3Error(w, http.StatusNotFound, "NoSuchKey", "The specified key does not exist.")
 			return
+		}
+		// Only the open-ended form that OpenRange sends.
+		if spec, ranged := strings.CutPrefix(r.Header.Get("Range"), "bytes="); ranged {
+			from, err := strconv.Atoi(strings.TrimSuffix(spec, "-"))
+			if err != nil || from >= len(obj.data) {
+				writeS3Error(w, http.StatusRequestedRangeNotSatisfiable, "InvalidRange", "invalid range")
+				return
+			}
+			obj.data = obj.data[from:]
 		}
 		w.Header().Set("Content-Type", obj.contentType)
 		w.Header().Set("Content-Length", fmt.Sprintf("%d", len(obj.data)))
@@ -513,4 +523,28 @@ func TestS3Probe(t *testing.T) {
 			t.Errorf("error leaks secret: %v", err)
 		}
 	})
+}
+
+func TestS3StoreOpenRange(t *testing.T) {
+	t.Parallel()
+	store := newTestS3Store(t, newFakeS3Server(t, "elgo-test"), "")
+	if _, err := store.Put(t.Context(), "a/video", strings.NewReader("0123456789"), 10, "video/mp4"); err != nil {
+		t.Fatalf("Put: %v", err)
+	}
+	for offset, want := range map[int64]string{0: "0123456789", 7: "789"} {
+		content, err := store.OpenRange(t.Context(), "a/video", offset)
+		if err != nil {
+			t.Fatalf("OpenRange(%d): %v", offset, err)
+		}
+		got, err := io.ReadAll(content)
+		if err = errors.Join(err, content.Close()); err != nil || string(got) != want {
+			t.Errorf("OpenRange(%d) = %q, %v, want %q", offset, got, err, want)
+		}
+	}
+	if _, err := store.OpenRange(t.Context(), "a/missing", 0); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("OpenRange of a missing object = %v", err)
+	}
+	if _, err := store.OpenRange(t.Context(), "a/video", -1); !errors.Is(err, apperr.ErrValidation) {
+		t.Errorf("OpenRange(-1) = %v", err)
+	}
 }

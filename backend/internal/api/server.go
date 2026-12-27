@@ -23,9 +23,12 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -42,6 +45,8 @@ const (
 	maxBodyBytes = 1 << 20
 	// maxUploadBytes leaves room for the other form fields and the boundaries.
 	maxUploadBytes = max(activity.MaxFileSize, assignment.MaxFileSizeLimit) + maxBodyBytes
+	// maxPackageUploadBytes caps content package uploads.
+	maxPackageUploadBytes = max(imscp.MaxPackageBytes, scorm.MaxPackageBytes, h5p.MaxPackageBytes) + maxBodyBytes
 	// maxLogoUploadBytes caps theme logo multipart bodies tightly around 2 MiB.
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
@@ -96,13 +101,18 @@ const (
 // acceptsFile reports whether the route receives an uploaded file.
 func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
-		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) ||
+		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) || isPackageUpload(route) ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
 		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
 
 func isDatabaseEntryUpload(route string) bool {
 	return route == databaseEntryCreateRoute || route == databaseEntryUpdateRoute
+}
+
+func isPackageUpload(route string) bool {
+	return route == imscpCreateRoute || route == imscpUpdateRoute || route == scormCreateRoute || route == scormUpdateRoute ||
+		route == h5pCreateRoute || route == h5pUpdateRoute
 }
 
 func isAvatarUpload(route string) bool {
@@ -178,6 +188,9 @@ type (
 	lessonHandler      = lesson.Handler
 	workshopHandler    = workshop.Handler
 	databaseHandler    = database.Handler
+	imscpHandler       = imscp.Handler
+	scormHandler       = scorm.Handler
+	h5pHandler         = h5p.Handler
 	completionHandler  = completion.Handler
 	workerHandler      = worker.Handler
 	trashHandler       = trash.Handler
@@ -205,6 +218,9 @@ type Server struct {
 	*lessonHandler
 	*workshopHandler
 	*databaseHandler
+	*imscpHandler
+	*scormHandler
+	*h5pHandler
 	*completionHandler
 	*workerHandler
 	*trashHandler
@@ -222,6 +238,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
 	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
+	imscpModule *imscp.Handler, scormModule *scorm.Handler, h5pModule *h5p.Handler,
 	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
@@ -232,6 +249,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
 		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
+		imscpHandler: imscpModule, scormHandler: scormModule, h5pHandler: h5pModule,
 		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
@@ -299,6 +317,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxFolderUploadBytes
 		case isDatabaseEntryUpload(route):
 			limit = maxDatabaseEntryUploadBytes
+		case isPackageUpload(route):
+			limit = maxPackageUploadBytes
 		case isAvatarUpload(route):
 			limit = maxAvatarUploadBytes
 		case isCSVImportUpload(route):

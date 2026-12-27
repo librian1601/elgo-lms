@@ -37,6 +37,9 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeLesson,
 		ModuleTypeWorkshop,
 		ModuleTypeDatabase,
+		ModuleTypeImscp,
+		ModuleTypeScorm,
+		ModuleTypeH5p,
 	}
 	gotTypes := make([]string, len(got))
 	for i, m := range got {
@@ -71,6 +74,9 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeLesson:      ModuleCategoryActivity,
 		ModuleTypeWorkshop:    ModuleCategoryActivity,
 		ModuleTypeDatabase:    ModuleCategoryActivity,
+		ModuleTypeImscp:       ModuleCategoryResource,
+		ModuleTypeScorm:       ModuleCategoryActivity,
+		ModuleTypeH5p:         ModuleCategoryActivity,
 	}
 	for _, m := range got {
 		if want := wantCategories[m.Type]; m.Category != want {
@@ -87,12 +93,12 @@ func TestDefaultRegistry(t *testing.T) {
 		t.Fatalf("Available() exposed internal slice to caller mutation")
 	}
 
-	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook, KindForum, KindChoice, KindAttendance, KindFeedback, KindGlossary, KindStickyNotes, KindWiki, KindLesson, KindWorkshop, KindDatabase} {
+	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook, KindForum, KindChoice, KindAttendance, KindFeedback, KindGlossary, KindStickyNotes, KindWiki, KindLesson, KindWorkshop, KindDatabase, KindImscp, KindScorm, KindH5p} {
 		if !reg.IsKindAvailable(kind) {
 			t.Errorf("IsKindAvailable(%q) = false, want true", kind)
 		}
 	}
-	for _, unknown := range []string{"scorm", "h5p", ""} {
+	for _, unknown := range []string{"lti", "nonexistent", ""} {
 		if reg.IsAvailable(unknown) {
 			t.Errorf("IsAvailable(%q) = true, want false", unknown)
 		}
@@ -159,15 +165,18 @@ func TestNewRegistryValidationAndOrdering(t *testing.T) {
 func TestServiceActivityModulesAndStars(t *testing.T) {
 	t.Parallel()
 
+	// Every module of the product is available. This one exists only here, so that
+	// a module that is registered but switched off stays tested.
+	const hidden = "synthetic_unavailable"
 	f := newFixture(t)
 	defs := append(slices.Clone(defaultModules), ModuleDefinition{
-		Type:               "scorm",
-		Kind:               "scorm",
+		Type:               hidden,
+		Kind:               hidden,
 		Category:           ModuleCategoryActivity,
 		DefaultOrder:       900,
-		NameKey:            "activity.module.scorm.name",
-		DescriptionKey:     "activity.module.scorm.description",
-		TipsKey:            "activity.module.scorm.tips",
+		NameKey:            "activity.module.synthetic.name",
+		DescriptionKey:     "activity.module.synthetic.description",
+		TipsKey:            "activity.module.synthetic.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          false, // registered-but-unavailable fixture
 	})
@@ -181,12 +190,12 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 	userB := uuid.New()
 
 	// Even if a stale star exists in storage for an unavailable module, it must never surface.
-	if err = f.store.StarActivityModule(t.Context(), userA, "scorm"); err != nil {
+	if err = f.store.StarActivityModule(t.Context(), userA, hidden); err != nil {
 		t.Fatalf("seed stale star: %v", err)
 	}
 
 	// Starring or unstarring unavailable / unregistered modules is rejected with ErrNotFound.
-	for _, bad := range []string{"scorm", "nonexistent", ""} {
+	for _, bad := range []string{hidden, "nonexistent", ""} {
 		if err = svc.StarActivityModule(t.Context(), userA, bad); !errors.Is(err, apperr.ErrNotFound) {
 			t.Errorf("StarActivityModule(%q) = %v, want ErrNotFound", bad, err)
 		}
@@ -210,8 +219,11 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListActivityModules(userA): %v", err)
 	}
-	if len(listA) != 18 {
-		t.Fatalf("len(listA) = %d, want 18 (unavailable scorm must be excluded)", len(listA))
+	if len(listA) != 21 {
+		t.Fatalf("len(listA) = %d, want 21 (the unavailable module must be excluded)", len(listA))
+	}
+	if reg.IsAvailable(hidden) || reg.IsKindAvailable(hidden) {
+		t.Errorf("the unavailable module can be used to create activities")
 	}
 	for _, m := range listA {
 		wantStar := m.Type == ModuleTypeQuiz || m.Type == ModuleTypeURL

@@ -24,6 +24,7 @@ import { uploadFolderFiles } from '../api.ts'
 import { FRONTEND_MODULE_REGISTRY, isActivityModuleKey } from '../chooser/chooserLogic.ts'
 import type { ActivityModuleKey } from '../chooser/chooserLogic.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
+import { explainPackageError } from '../imscp/packageError.ts'
 import { useActivityManagedCourse } from '../hooks/useActivityFormAccess.ts'
 import {
   activityKeys,
@@ -167,6 +168,21 @@ function ActivityCreateForm({
       label: t('activity.create.optDatabaseLabel'),
       hint: t('activity.create.optDatabaseHint'),
     },
+    {
+      value: 'imscp',
+      label: t('activity.create.optImscpLabel'),
+      hint: t('activity.create.optImscpHint'),
+    },
+    {
+      value: 'scorm',
+      label: t('activity.create.optScormLabel'),
+      hint: t('activity.create.optScormHint'),
+    },
+    {
+      value: 'h5p',
+      label: t('activity.create.optH5pLabel'),
+      hint: t('activity.create.optH5pHint'),
+    },
   ]
 
   const submitLabels: Readonly<Record<DraftType, string>> = {
@@ -188,6 +204,9 @@ function ActivityCreateForm({
     lesson: t('activity.create.submitLesson'),
     workshop: t('activity.create.submitWorkshop'),
     database: t('activity.create.submitDatabase'),
+    imscp: t('activity.create.submitImscp'),
+    scorm: t('activity.create.submitScorm'),
+    h5p: t('activity.create.submitH5p'),
   }
 
   const submit = async (): Promise<string> => {
@@ -230,10 +249,14 @@ function ActivityCreateForm({
 
     let id = createdActivityIdRef.current
     if (id === null) {
-      id = await create.mutateAsync({
-        sectionId: section.id,
-        input: toNewActivity(draft, locale, courseMaxUploadBytes),
-      })
+      try {
+        id = await create.mutateAsync({
+          sectionId: section.id,
+          input: toNewActivity(draft, locale, courseMaxUploadBytes),
+        })
+      } catch (err) {
+        throw explainPackageError(err, t)
+      }
       createdActivityIdRef.current = id
     }
 
@@ -279,7 +302,11 @@ function ActivityCreateForm({
   }
 
   const isUploading =
-    draft.type === 'file' || (draft.type === 'folder' && draft.folderFiles.length > 0)
+    draft.type === 'file' ||
+    draft.type === 'imscp' ||
+    draft.type === 'scorm' ||
+    draft.type === 'h5p' ||
+    (draft.type === 'folder' && draft.folderFiles.length > 0)
 
   return (
     <FormPage

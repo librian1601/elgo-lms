@@ -37,7 +37,13 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
                           ? t('activity.delete.titleWorkshop')
                           : activity.kind === 'database'
                             ? t('activity.delete.titleDatabase')
-                            : t('activity.delete.titleMaterial')
+                            : activity.kind === 'imscp'
+                              ? t('activity.delete.titleImscp')
+                              : activity.kind === 'scorm'
+                                ? t('activity.delete.titleScorm')
+                                : activity.kind === 'h5p'
+                                  ? t('activity.delete.titleH5p')
+                                  : t('activity.delete.titleMaterial')
 
   return (
     <ConfirmDialog
@@ -90,6 +96,15 @@ export function DeleteActivityDialog({ activity, onDeleted, onClose }: DeleteAct
       )}
       {activity.kind === 'database' && (
         <p className="text-text-muted">{t('activity.delete.databaseNote')}</p>
+      )}
+      {activity.kind === 'imscp' && (
+        <p className="text-text-muted">{t('activity.delete.imscpNote')}</p>
+      )}
+      {activity.kind === 'scorm' && (
+        <p className="text-text-muted">{t('activity.delete.scormNote')}</p>
+      )}
+      {activity.kind === 'h5p' && (
+        <p className="text-text-muted">{t('activity.delete.h5pNote')}</p>
       )}
     </ConfirmDialog>
   )

@@ -21,12 +21,16 @@ import { FormPageUnavailable } from '../../courses/components/FormPageUnavailabl
 import { hasChanges } from '../../courses/utils/changes.ts'
 import { courseCrumb, courseRoute } from '../../courses/utils/routes.ts'
 import { ActivityFields } from '../components/ActivityFields.tsx'
+import { explainPackageError } from '../imscp/packageError.ts'
 import { useChoiceQuery } from '../choice/useChoiceQueries.ts'
 import { useDatabaseQuery } from '../database/useDatabaseQueries.ts'
 import { useFeedbackQuery } from '../feedback/useFeedbackQueries.ts'
 import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
+import { useImscpQuery } from '../imscp/useImscpQueries.ts'
 import { useLessonQuery } from '../lesson/useLessonQueries.ts'
+import { useH5pQuery } from '../h5p/useH5pQueries.ts'
+import { useScormQuery } from '../scorm/useScormQueries.ts'
 import { useStickyNotesQuery } from '../stickynotes/useStickyNotesQueries.ts'
 import { useWikiQuery } from '../wiki/useWikiQueries.ts'
 import { useWorkshopQuery } from '../workshop/useWorkshopQueries.ts'
@@ -46,7 +50,10 @@ import {
   draftFromFeedback,
   draftFromForum,
   draftFromGlossary,
+  draftFromImscp,
   draftFromLesson,
+  draftFromH5p,
+  draftFromScorm,
   draftFromStickyNotes,
   draftFromWiki,
   draftFromWorkshop,
@@ -102,6 +109,15 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   if (activity.kind === 'database') {
     return 'activity.edit.titleDatabase'
   }
+  if (activity.kind === 'imscp') {
+    return 'activity.edit.titleImscp'
+  }
+  if (activity.kind === 'scorm') {
+    return 'activity.edit.titleScorm'
+  }
+  if (activity.kind === 'h5p') {
+    return 'activity.edit.titleH5p'
+  }
   return 'activity.edit.titleMaterial'
 }
 
@@ -137,7 +153,13 @@ function ActivityEditForm({
     }
 
     if (hasChanges(draft, initial)) {
-      await update.mutateAsync(toActivityChange(activity.id, draft, initial, locale))
+      try {
+        await update.mutateAsync(
+          toActivityChange(activity.id, draft, initial, locale, courseMaxUploadBytes),
+        )
+      } catch (err) {
+        throw explainPackageError(err, t)
+      }
     }
 
     if (completionEnabled && hasCompletionDraftChanges(completionDraft, initialCompletion)) {
@@ -200,6 +222,12 @@ function ActivityEditForm({
         (completionEnabled && hasCompletionDraftChanges(completionDraft, initialCompletion))
       }
       submitLabel={t('common.saveChanges')}
+      pendingLabel={
+        (draft.type === 'imscp' || draft.type === 'scorm' || draft.type === 'h5p') &&
+        draft.file !== null
+          ? t('activity.create.uploading')
+          : undefined
+      }
       errorByStatus={{ 403: t('activity.edit.forbidden') }}
       errorByCode={{ feedback_anonymity_locked: t('activity.feedback.errAnonymityLocked') }}
       onSubmit={submit}
@@ -251,6 +279,9 @@ function ActivityEditor({
   const isLesson = activity.kind === 'lesson'
   const isWorkshop = activity.kind === 'workshop'
   const isDatabase = activity.kind === 'database'
+  const isImscp = activity.kind === 'imscp'
+  const isScorm = activity.kind === 'scorm'
+  const isH5p = activity.kind === 'h5p'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
@@ -262,6 +293,9 @@ function ActivityEditor({
   const lesson = useLessonQuery(activity.id, isLesson)
   const workshop = useWorkshopQuery(activity.id, isWorkshop)
   const database = useDatabaseQuery(activity.id, isDatabase)
+  const imscp = useImscpQuery(activity.id, isImscp)
+  const scorm = useScormQuery(activity.id, isScorm)
+  const h5p = useH5pQuery(activity.id, isH5p)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -283,7 +317,13 @@ function ActivityEditor({
                     ? workshop
                     : isDatabase
                       ? database
-                      : detail
+                      : isImscp
+                        ? imscp
+                        : isScorm
+                          ? scorm
+                          : isH5p
+                            ? h5p
+                            : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -313,6 +353,12 @@ function ActivityEditor({
       nextDraft = draftFromWorkshop(workshop.data)
     } else if (isDatabase && database.data !== undefined) {
       nextDraft = draftFromDatabase(database.data)
+    } else if (isImscp && imscp.data !== undefined) {
+      nextDraft = draftFromImscp(imscp.data)
+    } else if (isScorm && scorm.data !== undefined) {
+      nextDraft = draftFromScorm(scorm.data)
+    } else if (isH5p && h5p.data !== undefined) {
+      nextDraft = draftFromH5p(h5p.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

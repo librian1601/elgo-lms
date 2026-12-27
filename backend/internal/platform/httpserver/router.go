@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -16,7 +17,14 @@ import (
 	"github.com/go-chi/cors"
 )
 
-const corsMaxAgeSeconds = 300
+const (
+	corsMaxAgeSeconds = 300
+
+	// PackagePathPrefix is where interactive content packages are served, as
+	// /pkg/{token}/{path}. The token is a credential, so the access log leaves
+	// it out.
+	PackagePathPrefix = "/pkg/"
+)
 
 // exposedHeaders are the response headers, beyond the CORS-safelisted ones,
 // that the SPA reads when it is served from another origin than the API: the
@@ -76,6 +84,17 @@ func logUserID(ctx context.Context) string {
 	return ""
 }
 
+// loggedPath returns the path of a request without the launch token of a
+// content package.
+func loggedPath(path string) string {
+	rest, found := strings.CutPrefix(path, PackagePathPrefix)
+	if !found {
+		return path
+	}
+	_, file, _ := strings.Cut(rest, "/")
+	return PackagePathPrefix + "[token]/" + file
+}
+
 // requestLogger writes one structured line per request and echoes the request ID.
 // It logs the path only: query strings may carry tokens.
 func requestLogger(logger *slog.Logger, trustedProxies []netip.Prefix) func(http.Handler) http.Handler {
@@ -102,7 +121,7 @@ func requestLogger(logger *slog.Logger, trustedProxies []netip.Prefix) func(http
 					slog.String("request_id", requestID),
 					slog.String("client_ip", clientIP),
 					slog.String("method", r.Method),
-					slog.String("path", r.URL.Path),
+					slog.String("path", loggedPath(r.URL.Path)),
 					slog.Int("status", status),
 					slog.Int("bytes", ww.BytesWritten()),
 					slog.Duration("duration", time.Since(start)),

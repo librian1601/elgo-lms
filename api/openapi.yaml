@@ -57,6 +57,20 @@ tags:
     description: Multi-phase peer-assessment workshops with rubric criteria, peer allocation, and dual submission/assessment grades.
   - name: Databases
     description: Structured course databases with instructor-defined dynamic fields, search/filter/sort, optional approval, file/image uploads, and CSV export.
+  - name: IMS Content Packages
+    description: >-
+      IMS Content Packages uploaded as ZIP files, their table of contents, launch
+      tokens and reading progress. The files themselves are served outside this
+      API, at `GET /pkg/{token}/{path}`, for a sandboxed frame.
+  - name: SCORM Packages
+    description: >-
+      SCORM 1.2 and SCORM 2004 packages uploaded as ZIP files, the attempts of
+      participants with the data their SCOs save, and the grades that follow.
+      Files are served like those of IMS Content Packages.
+  - name: H5P Content
+    description: >-
+      H5P packages, the player that runs them, and the results that participants
+      reach. Files are served like those of IMS Content Packages.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -11970,6 +11984,882 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/imscp:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: createImscp
+      summary: Create an IMS Content Package activity
+      description: >-
+        Requires `activity:manage` on the course. `file` is a ZIP file with
+        `imsmanifest.xml` at its root, no larger than the `max_upload_bytes` of
+        the course. Packages with unsafe paths, links, executables, excessive
+        content, a DOCTYPE in the manifest or references to files they do not
+        contain are refused with a `package_*` code.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateImscpRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - IMS Content Packages
+      operationId: getImscp
+      summary: Get a content package, its table of contents and the caller's progress
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Content package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - IMS Content Packages
+      operationId: updateImscp
+      summary: Change a content package activity
+      description: >-
+        Requires `activity:manage`. Omitted fields are left unchanged. A `file`
+        replaces the package with a new revision: launch tokens of the previous
+        one stop working, and progress is kept for items whose identifier is
+        still in the table of contents.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateImscpRequest"
+      responses:
+        "200":
+          description: Updated content package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}/launch:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: launchImscp
+      summary: Issue a launch token for the package
+      description: >-
+        Checks that the caller may read the activity, prerequisites included, and
+        returns a signed address that serves the files of the current revision
+        for a limited time, without cookies or an Authorization header.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Launch token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageLaunch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}/progress:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: recordImscpProgress
+      summary: Record that the caller opened an item
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordImscpProgressRequest"
+      responses:
+        "200":
+          description: Progress of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpProgress"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/scorm:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - SCORM Packages
+      operationId: createScorm
+      summary: Create a SCORM package activity
+      description: >-
+        Requires `activity:manage` on the course. `file` is a SCORM 1.2 or SCORM
+        2004 (3rd or 4th Edition) package: a ZIP file with `imsmanifest.xml` at
+        its root, no larger than the `max_upload_bytes` of the course. The
+        version is taken from the manifest. Beyond the checks of IMS Content
+        Packages, a manifest that is not SCORM (`package_not_scorm`) or names no
+        SCO that opens an HTML page (`package_no_sco`) is refused.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateScormRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - SCORM Packages
+      operationId: getScorm
+      summary: Get a SCORM package, its SCOs and the attempts of the caller
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: SCORM package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - SCORM Packages
+      operationId: updateScorm
+      summary: Change a SCORM package activity
+      description: >-
+        Requires `activity:manage`. Omitted fields are left unchanged. A `file`
+        replaces the package with a new revision: launch tokens of the previous
+        one stop working, and attempts under way keep their data for the SCOs
+        whose identifier is still in the manifest, unless the SCORM version
+        changed. A new `max_score` rescales the scores of all attempts.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateScormRequest"
+      responses:
+        "200":
+          description: Updated SCORM package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}/launch:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - SCORM Packages
+      operationId: launchScorm
+      summary: Start or resume an attempt and open an SCO
+      description: >-
+        Actively enrolled participants without `activity:manage` resume their
+        attempt under way, or start a new one while the package is open (409
+        `scorm_not_open`, `scorm_closed`) and attempts are left (409
+        `scorm_attempts_exhausted`). With `activity:manage` the package opens in
+        `browse` mode, without an attempt, and nothing is recorded.
+        
+        
+        The returned address serves the files of the current revision for a
+        limited time, without cookies or an Authorization header. Its pages find
+        the SCORM runtime API in their own window; the runtime reports to the
+        framing page with messages that carry `nonce`.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LaunchScormRequest"
+      responses:
+        "200":
+          description: Launch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormLaunch"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}/attempts:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - SCORM Packages
+      operationId: listScormAttempts
+      summary: List the attempts of the participants
+      description: >-
+        Requires `activity:manage` on the activity. The attempts used last come
+        first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormAttemptPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}/attempts/{attemptId}/commit:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - SCORM Packages
+      operationId: commitScormAttempt
+      summary: Save elements of the data model of an SCO
+      description: >-
+        Only for the owner of the attempt (403 otherwise), while it is under way
+        (409 `scorm_attempt_completed`) and the package is open; a minute of
+        grace after `close_at` lets the last changes in. All of the values are
+        saved or none.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CommitScormRequest"
+      responses:
+        "200":
+          description: Attempt with the values
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormAttempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}/attempts/{attemptId}/terminate:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - SCORM Packages
+      operationId: terminateScormAttempt
+      summary: End the session of an SCO
+      description: >-
+        Saves the last values, adds the session time to the total, and completes
+        the attempt if every SCO is finished. Otherwise the attempt can be
+        resumed. The same rules as for a commit apply.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TerminateScormRequest"
+      responses:
+        "200":
+          description: Attempt after the session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScormAttempt"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/scorm/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - SCORM Packages
+      operationId: exportScormAttemptsCsv
+      summary: Export the attempts as CSV
+      description: >-
+        Requires `activity:manage` on the activity. One row per attempt, UTF-8
+        with BOM; cells starting with a spreadsheet formula character (`=`, `+`,
+        `-`, `@`, tab, carriage return) are escaped with a leading apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/sections/{sectionId}/h5p:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: createH5p
+      summary: Create an H5P activity
+      description: >-
+        Requires `activity:manage` on the course. `file` is an `.h5p` package, no
+        larger than the `max_upload_bytes` of the course: a ZIP file with
+        `h5p.json`, `content/content.json`, and the folder of every library that
+        the content needs. Beyond the checks of IMS Content Packages, a file
+        without `h5p.json` or `content/content.json` (`package_not_h5p`), with
+        damaged or incomplete descriptions (`package_h5p_invalid`), without one
+        of its libraries (`package_library_missing`), or whose libraries depend
+        on one another in a circle (`package_library_cycle`) is refused.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateH5pRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: getH5p
+      summary: Get an H5P activity and the result of the caller
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: H5P activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - H5P Content
+      operationId: updateH5p
+      summary: Change an H5P activity
+      description: >-
+        Requires `activity:manage`. Omitted fields are left unchanged. A `file`
+        replaces the package with a new revision: launch tokens of the previous
+        one stop working. Results are kept.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateH5pRequest"
+      responses:
+        "200":
+          description: Updated H5P activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/launch:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: launchH5p
+      summary: Open the content
+      description: >-
+        For actively enrolled participants without `activity:manage` while the
+        activity is open (409 `h5p_not_open`, `h5p_closed`). With
+        `activity:manage` the content opens in `browse` mode, and nothing is
+        recorded.
+
+
+        The returned address serves the player, which is part of this
+        application, and the files of the current revision for a limited time,
+        without cookies or an Authorization header. The page reports the xAPI
+        statements of the content to the framing page with messages that carry
+        `nonce`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Launch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pLaunch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/statements:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: recordH5pStatements
+      summary: Record what the content reported about the caller
+      description: >-
+        For actively enrolled participants without `activity:manage` (403
+        otherwise), while the activity is open; a minute of grace after
+        `close_at` lets the last statements in. All of the statements are
+        recorded or none. Statements of a `session` whose `sequence` was recorded
+        before are skipped, so that a request can be sent again.
+
+
+        Statements about the content as a whole (`is_root`) decide the status,
+        the score and the time; those about its parts only count as
+        interactions. The best score is kept, and a completed or passed result
+        stays so.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordH5pStatementsRequest"
+      responses:
+        "200":
+          description: Result with the statements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/results:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: listH5pResults
+      summary: List the results of the participants
+      description: >-
+        Requires `activity:manage` on the activity. The results that changed last
+        come first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pResultPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: exportH5pResultsCsv
+      summary: Export the results as CSV
+      description: >-
+        Requires `activity:manage` on the activity. One row per participant,
+        UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`,
+        `+`, `-`, `@`, tab, carriage return) are escaped with a leading
+        apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -15707,6 +16597,9 @@ components:
         - lesson
         - workshop
         - database
+        - imscp
+        - scorm
+        - h5p
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -15725,6 +16618,9 @@ components:
         - ActivityKindLesson
         - ActivityKindWorkshop
         - ActivityKindDatabase
+        - ActivityKindImscp
+        - ActivityKindScorm
+        - ActivityKindH5p
 
     ForumType:
       type: string
@@ -21451,6 +22347,7 @@ components:
         - lesson
         - workshop_submission
         - workshop_assessment
+        - scorm
         - manual
       x-enum-varnames:
         - GradeSourceAssignment
@@ -21458,6 +22355,7 @@ components:
         - GradeSourceLesson
         - GradeSourceWorkshopSubmission
         - GradeSourceWorkshopAssessment
+        - GradeSourceScorm
         - GradeSourceManual
 
     GradeLetter:
@@ -25045,3 +25943,1182 @@ components:
         type: string
         format: binary
         description: Optional uploaded file/image parts keyed as `file_<fieldId>`.
+
+    CreateImscpRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        file:
+          type: string
+          format: binary
+          description: ZIP file of the package.
+
+    UpdateImscpRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        file:
+          type: string
+          format: binary
+          description: ZIP file that replaces the package.
+
+    ImscpDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - package
+        - toc
+        - progress
+        - can_manage
+        - max_upload_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        package:
+          $ref: "#/components/schemas/ImscpPackage"
+        toc:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageTocItem"
+        progress:
+          $ref: "#/components/schemas/ImscpProgress"
+        can_manage:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          description: Largest package the course accepts.
+
+    ImscpPackage:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - filename
+        - size
+        - file_count
+        - total_extracted_bytes
+        - page_count
+        - manifest_title
+        - default_entry_path
+        - uploaded_at
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Changes whenever the package is replaced.
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Size of the uploaded ZIP file.
+        file_count:
+          type: integer
+        total_extracted_bytes:
+          type: integer
+          format: int64
+        page_count:
+          type: integer
+          description: Items of the table of contents that open a page.
+        manifest_title:
+          type: string
+        default_entry_path:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+
+    PackageTocItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - href
+        - items
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        href:
+          type: string
+          nullable: true
+          description: >-
+            Escaped address relative to the `base_path` of a launch, or null for
+            a heading.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageTocItem"
+
+    PackageLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - base_path
+        - revision_id
+        - expires_at
+      properties:
+        token:
+          type: string
+        base_path:
+          type: string
+          description: Address on the API server below which the package is served, ending in a slash.
+          example: /pkg/BWltc2NwAZ/
+        revision_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+
+    RecordImscpProgressRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - item_id
+      properties:
+        item_id:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Item of the table of contents that opens a page.
+
+    ImscpProgress:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - last_item_id
+        - visited_item_ids
+        - completed
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Revision of the package the progress refers to.
+        last_item_id:
+          type: string
+          nullable: true
+        visited_item_ids:
+          type: array
+          items:
+            type: string
+        completed:
+          type: boolean
+          description: Every page of the table of contents was opened.
+
+    ScormVersion:
+      type: string
+      description: "`2004` stands for the 3rd and the 4th Edition."
+      enum:
+        - "1.2"
+        - "2004"
+      x-enum-varnames:
+        - ScormVersion12
+        - ScormVersion2004
+
+    ScormGradingMethod:
+      type: string
+      description: How the attempts of a participant make their grade.
+      enum:
+        - highest
+        - latest
+        - average
+      x-enum-varnames:
+        - ScormGradingHighest
+        - ScormGradingLatest
+        - ScormGradingAverage
+
+    ScormAttemptStatus:
+      type: string
+      enum:
+        - in_progress
+        - completed
+      x-enum-varnames:
+        - ScormAttemptInProgress
+        - ScormAttemptCompleted
+
+    ScormCompletionStatus:
+      type: string
+      enum:
+        - completed
+        - incomplete
+        - not attempted
+        - unknown
+      x-enum-varnames:
+        - ScormCompletionCompleted
+        - ScormCompletionIncomplete
+        - ScormCompletionNotAttempted
+        - ScormCompletionUnknown
+
+    ScormSuccessStatus:
+      type: string
+      enum:
+        - passed
+        - failed
+        - unknown
+      x-enum-varnames:
+        - ScormSuccessPassed
+        - ScormSuccessFailed
+        - ScormSuccessUnknown
+
+    ScormMode:
+      type: string
+      description: "`browse` records nothing."
+      enum:
+        - normal
+        - browse
+      x-enum-varnames:
+        - ScormModeNormal
+        - ScormModeBrowse
+
+    CreateScormRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+          default: 100
+          description: Full marks, with at most two decimals.
+        max_attempts:
+          type: string
+          description: Whole number from 1 to 1000. Empty allows any number of attempts.
+        grading_method:
+          $ref: "#/components/schemas/ScormGradingMethod"
+        passing_score:
+          type: string
+          description: >-
+            Lowest score that passes, from 0 to `max_score`, with at most two
+            decimals. Empty leaves it to the package.
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: ZIP file of the package.
+
+    UpdateScormRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+          description: Full marks, with at most two decimals.
+        max_attempts:
+          type: string
+          description: Whole number from 1 to 1000. Empty allows any number of attempts.
+        grading_method:
+          $ref: "#/components/schemas/ScormGradingMethod"
+        passing_score:
+          type: string
+          description: >-
+            Lowest score that passes, from 0 to `max_score`, with at most two
+            decimals. Empty leaves it to the package.
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: ZIP file that replaces the package.
+
+    ScormDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - package
+        - scos
+        - settings
+        - is_open
+        - can_manage
+        - can_start
+        - attempts_left
+        - open_attempt_id
+        - final_score
+        - attempts
+        - sco_states
+        - max_upload_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        package:
+          $ref: "#/components/schemas/ScormPackage"
+        scos:
+          type: array
+          description: The organization of the package.
+          items:
+            $ref: "#/components/schemas/ScormItem"
+        settings:
+          $ref: "#/components/schemas/ScormSettings"
+        is_open:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_start:
+          type: boolean
+          description: The caller can start an attempt or resume one now.
+        attempts_left:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Null without a limit.
+        open_attempt_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Attempt that a launch resumes.
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: Grade of the caller by `grading_method`.
+        attempts:
+          type: array
+          description: Attempts of the caller, the first one first.
+          items:
+            $ref: "#/components/schemas/ScormAttempt"
+        sco_states:
+          type: array
+          description: What the SCOs reported in the last attempt of the caller.
+          items:
+            $ref: "#/components/schemas/ScormScoState"
+        attempt_count:
+          type: integer
+          minimum: 0
+          description: Attempts of all participants. Only for `activity:manage`.
+        max_upload_bytes:
+          type: integer
+          format: int64
+          description: Largest package the course accepts.
+
+    ScormPackage:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - version
+        - filename
+        - size
+        - file_count
+        - total_extracted_bytes
+        - sco_count
+        - manifest_title
+        - default_sco_id
+        - uploaded_at
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Changes whenever the package is replaced.
+        version:
+          $ref: "#/components/schemas/ScormVersion"
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Size of the uploaded ZIP file.
+        file_count:
+          type: integer
+        total_extracted_bytes:
+          type: integer
+          format: int64
+        sco_count:
+          type: integer
+        manifest_title:
+          type: string
+        default_sco_id:
+          type: string
+          description: The first SCO.
+        uploaded_at:
+          type: string
+          format: date-time
+
+    ScormItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - launchable
+        - is_sco
+        - items
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        launchable:
+          type: boolean
+          description: False for a heading.
+        is_sco:
+          type: boolean
+          description: Whether the item is tracked. Assets are only shown.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScormItem"
+
+    ScormSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - max_score
+        - max_attempts
+        - grading_method
+        - passing_score
+        - open_at
+        - close_at
+      properties:
+        max_score:
+          type: number
+          format: double
+        max_attempts:
+          type: integer
+          nullable: true
+        grading_method:
+          $ref: "#/components/schemas/ScormGradingMethod"
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ScormAttempt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - attempt_number
+        - status
+        - completion_status
+        - success_status
+        - score
+        - score_raw
+        - score_min
+        - score_max
+        - score_scaled
+        - total_time_seconds
+        - started_at
+        - last_accessed_at
+        - completed_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        attempt_number:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/ScormAttemptStatus"
+        completion_status:
+          $ref: "#/components/schemas/ScormCompletionStatus"
+        success_status:
+          allOf:
+            - $ref: "#/components/schemas/ScormSuccessStatus"
+          description: By `passing_score` if there is one, else as reported.
+        score:
+          type: number
+          format: double
+          nullable: true
+          description: On the scale of `max_score`.
+        score_raw:
+          type: number
+          format: double
+          nullable: true
+          description: As reported, like the other parts of the score, by a single SCO.
+        score_min:
+          type: number
+          format: double
+          nullable: true
+        score_max:
+          type: number
+          format: double
+          nullable: true
+        score_scaled:
+          type: number
+          format: double
+          nullable: true
+        total_time_seconds:
+          type: integer
+          minimum: 0
+        started_at:
+          type: string
+          format: date-time
+        last_accessed_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ScormScoState:
+      type: object
+      additionalProperties: false
+      required:
+        - sco_id
+        - completion_status
+        - success_status
+        - score
+      properties:
+        sco_id:
+          type: string
+        completion_status:
+          $ref: "#/components/schemas/ScormCompletionStatus"
+        success_status:
+          $ref: "#/components/schemas/ScormSuccessStatus"
+        score:
+          type: number
+          format: double
+          nullable: true
+          description: On the scale of `max_score`.
+
+    LaunchScormRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        sco_id:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: >-
+            Item to open. By default the SCO after the finished ones, or the
+            first.
+
+    ScormLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - base_path
+        - href
+        - nonce
+        - revision_id
+        - expires_at
+        - sco_id
+        - mode
+        - attempt
+      properties:
+        token:
+          type: string
+        base_path:
+          type: string
+          description: Address on the API server below which the package is served, ending in a slash.
+          example: /pkg/BXNjb3JtAZ/
+        href:
+          type: string
+          description: Escaped address of the item relative to `base_path`.
+        nonce:
+          type: string
+          description: Carried by every message between the runtime and the framing page.
+        revision_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        sco_id:
+          type: string
+        mode:
+          $ref: "#/components/schemas/ScormMode"
+        attempt:
+          nullable: true
+          description: Null in `browse` mode.
+          allOf:
+            - $ref: "#/components/schemas/ScormAttempt"
+
+    ScormValues:
+      type: object
+      description: >-
+        Elements of the data model that an SCO may write, such as
+        `cmi.core.lesson_status` or `cmi.score.scaled`, by name. At most 1000;
+        `cmi.suspend_data` holds up to 64 KiB, any other element 4 KiB.
+      maxProperties: 1000
+      additionalProperties:
+        type: string
+
+    CommitScormRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sco_id
+        - values
+      properties:
+        sco_id:
+          type: string
+          minLength: 1
+          maxLength: 300
+        values:
+          $ref: "#/components/schemas/ScormValues"
+
+    TerminateScormRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - sco_id
+      properties:
+        sco_id:
+          type: string
+          minLength: 1
+          maxLength: 300
+        values:
+          $ref: "#/components/schemas/ScormValues"
+        terminated_by_sco:
+          type: boolean
+          default: false
+          description: >-
+            The SCO itself called `LMSFinish` or `Terminate`. An SCO that did so
+            without ever reporting a status counts as completed, as SCORM
+            defines, unless it asked to be suspended.
+
+    ScormParticipant:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    ScormAttemptRow:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt
+        - participant
+        - final_score
+      properties:
+        attempt:
+          $ref: "#/components/schemas/ScormAttempt"
+        participant:
+          $ref: "#/components/schemas/ScormParticipant"
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: The grade of the participant by `grading_method`.
+
+    ScormAttemptStats:
+      type: object
+      additionalProperties: false
+      required:
+        - participant_count
+        - attempt_count
+        - completed_count
+      properties:
+        participant_count:
+          type: integer
+          minimum: 0
+        attempt_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+          description: Attempts whose content was completed or passed.
+
+    ScormAttemptPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - stats
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScormAttemptRow"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+        offset:
+          type: integer
+        stats:
+          $ref: "#/components/schemas/ScormAttemptStats"
+
+    H5pStatus:
+      type: string
+      enum:
+        - in_progress
+        - completed
+        - passed
+        - failed
+      x-enum-varnames:
+        - H5pStatusInProgress
+        - H5pStatusCompleted
+        - H5pStatusPassed
+        - H5pStatusFailed
+
+    H5pMode:
+      type: string
+      description: "`browse` records nothing."
+      enum:
+        - normal
+        - browse
+      x-enum-varnames:
+        - H5pModeNormal
+        - H5pModeBrowse
+
+    CreateH5pRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: The `.h5p` package.
+
+    UpdateH5pRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: The `.h5p` package that replaces the current one.
+
+    H5pDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - package
+        - open_at
+        - close_at
+        - is_open
+        - can_manage
+        - can_start
+        - result
+        - max_upload_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        package:
+          $ref: "#/components/schemas/H5pPackage"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_open:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_start:
+          type: boolean
+          description: Whether the caller can take part now.
+        result:
+          type: object
+          nullable: true
+          description: Of the caller, once there is one.
+          allOf:
+            - $ref: "#/components/schemas/H5pResult"
+        result_count:
+          type: integer
+          minimum: 0
+          description: Participants with a result. Only for managers.
+        max_upload_bytes:
+          type: integer
+          format: int64
+
+    H5pPackage:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - filename
+        - size
+        - file_count
+        - total_extracted_bytes
+        - title
+        - main_library
+        - main_library_version
+        - uploaded_at
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+        file_count:
+          type: integer
+          description: Files kept to play the content. Editing tools in the package are left out.
+        total_extracted_bytes:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: Title in `h5p.json`.
+        main_library:
+          type: string
+          description: Machine name of the content type, such as `H5P.QuestionSet`.
+        main_library_version:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+
+    H5pResult:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - completed
+        - success
+        - score_raw
+        - score_min
+        - score_max
+        - score_scaled
+        - duration_seconds
+        - statement_count
+        - last_verb
+        - first_interacted_at
+        - completed_at
+        - updated_at
+      properties:
+        status:
+          $ref: "#/components/schemas/H5pStatus"
+        completed:
+          type: boolean
+        success:
+          type: boolean
+          nullable: true
+          description: Null until the content says whether the participant passed.
+        score_raw:
+          type: number
+          format: double
+          nullable: true
+        score_min:
+          type: number
+          format: double
+          nullable: true
+        score_max:
+          type: number
+          format: double
+          nullable: true
+        score_scaled:
+          type: number
+          format: double
+          nullable: true
+          description: From -1 to 1.
+        duration_seconds:
+          type: integer
+          minimum: 0
+        statement_count:
+          type: integer
+          minimum: 0
+          description: Statements recorded, those about parts of the content included.
+        last_verb:
+          type: string
+          nullable: true
+        first_interacted_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    H5pLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - base_path
+        - href
+        - nonce
+        - revision_id
+        - expires_at
+        - mode
+      properties:
+        token:
+          type: string
+        base_path:
+          type: string
+          description: Address below which the package is served.
+        href:
+          type: string
+          description: Page to frame, relative to `base_path`.
+        nonce:
+          type: string
+          description: Carried by the messages of this launch. Use it as the `session` of the statements.
+        revision_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        mode:
+          $ref: "#/components/schemas/H5pMode"
+
+    RecordH5pStatementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - statements
+      properties:
+        session:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: The `nonce` of the launch.
+        statements:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/H5pStatement"
+
+    H5pStatement:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - verb
+        - is_root
+      properties:
+        sequence:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Rises with every statement of a session.
+        verb:
+          type: string
+          maxLength: 200
+          description: >-
+            `attempted`, `answered`, `progressed`, `completed`, `passed` or
+            `failed`, or the `http://adlnet.gov/expapi/verbs/` identifier of one
+            of them.
+        is_root:
+          type: boolean
+          description: Whether the statement is about the content as a whole.
+        result:
+          $ref: "#/components/schemas/H5pStatementResult"
+
+    H5pStatementResult:
+      type: object
+      additionalProperties: false
+      properties:
+        score:
+          $ref: "#/components/schemas/H5pStatementScore"
+        completion:
+          type: boolean
+        success:
+          type: boolean
+        duration:
+          type: string
+          maxLength: 40
+          description: ISO 8601 duration of hours, minutes and seconds, such as `PT1M12.5S`.
+
+    H5pStatementScore:
+      type: object
+      additionalProperties: false
+      properties:
+        raw:
+          type: number
+          format: double
+        min:
+          type: number
+          format: double
+        max:
+          type: number
+          format: double
+        scaled:
+          type: number
+          format: double
+          minimum: -1
+          maximum: 1
+
+    H5pParticipant:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    H5pResultRow:
+      type: object
+      additionalProperties: false
+      required:
+        - result
+        - participant
+      properties:
+        result:
+          $ref: "#/components/schemas/H5pResult"
+        participant:
+          $ref: "#/components/schemas/H5pParticipant"
+
+    H5pResultStats:
+      type: object
+      additionalProperties: false
+      required:
+        - participant_count
+        - completed_count
+        - passed_count
+      properties:
+        participant_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        passed_count:
+          type: integer
+          minimum: 0
+
+    H5pResultPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - stats
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/H5pResultRow"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+        offset:
+          type: integer
+        stats:
+          $ref: "#/components/schemas/H5pResultStats"

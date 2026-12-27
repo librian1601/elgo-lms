@@ -27,10 +27,11 @@ const SOURCE_KEYS: Readonly<Record<GradeSourceType, TranslationKey>> = {
   lesson: 'gradebook.source.lesson',
   workshop_submission: 'gradebook.source.workshop_submission',
   workshop_assessment: 'gradebook.source.workshop_assessment',
+  scorm: 'gradebook.source.scorm',
   manual: 'gradebook.source.manual',
 }
 
-/** Where a grade item's scores come from: an assignment, quiz, lesson, workshop, or the teacher. */
+/** Where a grade item's scores come from: an assignment, quiz, lesson, workshop, SCORM package, or the teacher. */
 export function getSourceLabel(source: GradeSourceType, t: I18nContextValue['t']): string {
   return t(SOURCE_KEYS[source])
 }

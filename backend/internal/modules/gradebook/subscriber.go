@@ -12,6 +12,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -23,12 +24,13 @@ type Bus interface {
 
 // Subscribe registers the gradebook on the bus:
 //
-//   - assignment.created and lesson.created give the activity its item before
-//     anyone is graded;
-//   - lesson.updated renames the item and moves its maximum (see FollowSource);
-//   - assignment.graded, quiz.graded and lesson.graded record grades (see
-//     RecordGrade);
-//   - activity.deleted removes the item of a deleted assignment, quiz or lesson.
+//   - assignment.created, lesson.created, workshop.created and scorm.created give
+//     the activity its item before anyone is graded;
+//   - lesson.updated, workshop.updated and scorm.updated rename the item and move
+//     its maximum (see FollowSource);
+//   - assignment.graded, quiz.graded, lesson.graded, scorm.graded and the grades
+//     of workshops are recorded (see RecordGrade);
+//   - activity.deleted removes the item of a deleted activity.
 //
 // Events are published after their transaction committed, and asynchronously:
 // handlers may run concurrently and in any order, which RecordGrade allows for.
@@ -45,6 +47,9 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(workshop.EventWorkshopUpdated, s.onWorkshopUpdated),
 		bus.Subscribe(workshop.EventSubmissionGraded, s.onWorkshopSubmissionGraded),
 		bus.Subscribe(workshop.EventAssessmentGraded, s.onWorkshopAssessmentGraded),
+		bus.Subscribe(scorm.EventScormCreated, s.onScormCreated),
+		bus.Subscribe(scorm.EventScormUpdated, s.onScormUpdated),
+		bus.Subscribe(scorm.EventScormGraded, s.onScormGraded),
 		bus.Subscribe(activity.EventActivityDeleted, s.onActivityDeleted),
 	}
 	return func() {
@@ -175,13 +180,45 @@ func (s *Service) onWorkshopAssessmentGraded(ctx context.Context, event eventbus
 	})
 }
 
+func (s *Service) onScormCreated(ctx context.Context, event eventbus.Event) error {
+	created, ok := event.(scorm.ScormCreated)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.EnsureItem(ctx, SourceScorm, created.CourseID, created.ActivityID, created.Title, created.MaxScore)
+}
+
+func (s *Service) onScormUpdated(ctx context.Context, event eventbus.Event) error {
+	updated, ok := event.(scorm.ScormUpdated)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.FollowSource(ctx, SourceScorm, updated.CourseID, updated.ActivityID, updated.Title,
+		updated.PreviousMaxScore, updated.MaxScore)
+}
+
+// onScormGraded records the grade the package made of all attempts of the
+// participant with its grading method.
+func (s *Service) onScormGraded(ctx context.Context, event eventbus.Event) error {
+	graded, ok := event.(scorm.ScormGraded)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.RecordGrade(ctx, Grade{
+		SourceType: SourceScorm, CourseID: graded.CourseID, ActivityID: graded.ActivityID,
+		RecordID: graded.AttemptID, UserID: graded.UserID, Title: graded.Title,
+		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
+		ReplaceSources: true,
+	})
+}
+
 func (s *Service) onActivityDeleted(ctx context.Context, event eventbus.Event) error {
 	deleted, ok := event.(activity.ActivityDeleted)
 	if !ok {
 		return unexpected(event)
 	}
 	switch deleted.Kind {
-	case SourceAssignment, SourceQuiz, SourceLesson:
+	case SourceAssignment, SourceQuiz, SourceLesson, SourceScorm:
 		return s.RemoveSource(ctx, deleted.Kind, deleted.ActivityID)
 	case workshop.KindWorkshop:
 		if err := s.RemoveSource(ctx, SourceWorkshopSubmission, deleted.ActivityID); err != nil {
