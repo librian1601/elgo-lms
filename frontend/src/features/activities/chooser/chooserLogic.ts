@@ -24,6 +24,7 @@ export type ActivityModuleKey =
   | 'database'
   | 'imscp'
   | 'scorm'
+  | 'h5p'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -45,6 +46,7 @@ export type ActivityToneToken =
   | 'database'
   | 'imscp'
   | 'scorm'
+  | 'h5p'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -83,8 +85,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 20 active modules
- * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database + Wave 4: imscp, scorm).
+ * Frontend Activity Registry metadata for all 21 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database + Wave 4: imscp, scorm, h5p).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -298,6 +300,16 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     available: true,
     buildCreateRoute: (courseId, sectionId) =>
       buildModuleCreateRoute(courseId, sectionId, 'scorm'),
+  },
+  h5p: {
+    type: 'h5p',
+    tone: 'h5p',
+    nameKey: 'activity.module.h5p.name',
+    summaryKey: 'activity.module.h5p.description',
+    infoKey: 'activity.module.h5p.info',
+    tipsKey: 'activity.module.h5p.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) => buildModuleCreateRoute(courseId, sectionId, 'h5p'),
   },
 }
 

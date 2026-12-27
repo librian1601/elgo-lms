@@ -27,6 +27,7 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsSubmit('database'), true)
     assert.equal(activitySupportsSubmit('imscp'), true)
     assert.equal(activitySupportsSubmit('scorm'), true)
+    assert.equal(activitySupportsSubmit('h5p'), true)
     assert.equal(activitySupportsSubmit('page'), false)
 
     assert.equal(activitySupportsGrade('assignment'), true)
@@ -36,6 +37,7 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsGrade('scorm'), true)
     assert.equal(activitySupportsGrade('database'), false)
     assert.equal(activitySupportsGrade('imscp'), false)
+    assert.equal(activitySupportsGrade('h5p'), false)
     assert.equal(activitySupportsGrade('forum'), false)
 
     assert.equal(activityCanBePrerequisite('page'), true)

@@ -207,6 +207,32 @@ func TestArchiveKeepsWebContentOnly(t *testing.T) {
 	}
 }
 
+func TestOnlyLooksUpAndStoresWhatIsKept(t *testing.T) {
+	t.Parallel()
+	archive, err := open(pkgziptest.Zip(t,
+		entry{Name: "a.js", Body: "a"}, entry{Name: "tools/b.js", Body: "b"}, entry{Name: "Lib/C.js", Body: "c"},
+	), pkgzip.DefaultLimits(25<<20))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	kept := archive.Only(func(file pkgzip.File) bool { return !strings.HasPrefix(file.Path, "tools/") })
+	if len(kept.Files()) != 2 || len(archive.Files()) != 3 {
+		t.Errorf("kept %d of %d files, want 2 of 3", len(kept.Files()), len(archive.Files()))
+	}
+	// The places of the files behind the one that is left out have moved.
+	if file, found := kept.Lookup("lib/c.js"); !found || file.Path != "Lib/C.js" {
+		t.Errorf("Lookup = %+v, %v", file, found)
+	}
+	if file, found := kept.Lookup("tools/b.js"); found {
+		t.Errorf("Lookup found %+v, which was left out", file)
+	}
+	store := &memoryStore{objects: map[string]string{}}
+	stored, err := kept.Store(t.Context(), store, pkgzip.RevisionPrefix(uuid.New(), uuid.New(), uuid.New()))
+	if err != nil || len(stored) != 2 || len(store.objects) != 2 {
+		t.Errorf("stored = %+v, %v", stored, err)
+	}
+}
+
 func TestStoreReportsFailuresWithTheKeysToDelete(t *testing.T) {
 	t.Parallel()
 	entries := make([]entry, 40)

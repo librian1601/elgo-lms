@@ -52,6 +52,10 @@ const (
 	scormLaunchRoute             = "POST /api/v1/scorm/{activityId}/launch"
 	scormCommitRoute             = "POST /api/v1/scorm/{activityId}/attempts/{attemptId}/commit"
 	scormTerminateRoute          = "POST /api/v1/scorm/{activityId}/attempts/{attemptId}/terminate"
+	h5pCreateRoute               = "POST /api/v1/courses/{courseId}/sections/{sectionId}/h5p"
+	h5pUpdateRoute               = "PATCH /api/v1/h5p/{activityId}"
+	h5pLaunchRoute               = "POST /api/v1/h5p/{activityId}/launch"
+	h5pStatementsRoute           = "POST /api/v1/h5p/{activityId}/statements"
 	registerRoute                = "POST /api/v1/auth/register"
 	resendVerificationRoute      = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute              = "GET /api/v1/auth/oauth/google/start"
@@ -71,6 +75,11 @@ const lessonStepsPerEnrolment = 6
 // enrolment they may try. The content decides when to save, after every slide for
 // instance; the player puts what comes within a few seconds together.
 const scormCommitsPerEnrolment = 12
+
+// h5pReportsPerEnrolment is how often one user may report statements of H5P
+// content for each self enrolment they may try. Every answer is a statement; the
+// player puts what comes within a moment together.
+const h5pReportsPerEnrolment = 12
 
 // Emails a visitor may have sent to one address before they must wait.
 const (
@@ -104,6 +113,7 @@ type RateLimits struct {
 	PackageUpload ratelimit.Rule
 	PackageLaunch ratelimit.Rule
 	ScormCommit   ratelimit.Rule
+	H5pStatements ratelimit.Rule
 	Register      ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
@@ -117,9 +127,9 @@ type RateLimits struct {
 // changes per user like logins, self enrolments, attendance self-mark PIN
 // attempts, feedback responses and starts of a lesson per user and target, and
 // candidate directory searches, forum writes, new glossary entries, the steps
-// taken in lessons, uploads and launches of content packages and the saving of
-// SCORM data per user, to the attempts per minute given or a multiple of them; 0
-// turns one of them off.
+// taken in lessons, uploads and launches of content packages, the saving of
+// SCORM data and the statements of H5P content per user, to the attempts per
+// minute given or a multiple of them; 0 turns one of them off.
 // Registrations are limited per client address like logins, and requests for
 // another verification email to half of that, and to a few per recipient.
 // Attempts to sign in with Google are limited per client address too, to ten
@@ -155,6 +165,7 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		PackageUpload:           ratelimit.PerMinute("package_upload", enrolmentsPerMinute),
 		PackageLaunch:           ratelimit.PerMinute("package_launch", enrolmentsPerMinute*4),
 		ScormCommit:             ratelimit.PerMinute("scorm_commit", enrolmentsPerMinute*scormCommitsPerEnrolment),
+		H5pStatements:           ratelimit.PerMinute("h5p_statements", enrolmentsPerMinute*h5pReportsPerEnrolment),
 		Register:                ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:                  ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:                resendTo,
@@ -330,13 +341,13 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.DatabaseEntryWrite, userID.String())
-	case imscpCreateRoute, imscpUpdateRoute, scormCreateRoute, scormUpdateRoute:
+	case imscpCreateRoute, imscpUpdateRoute, scormCreateRoute, scormUpdateRoute, h5pCreateRoute, h5pUpdateRoute:
 		userID, signedIn := authctx.UserID(r.Context())
 		if !signedIn {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.PackageUpload, userID.String())
-	case imscpLaunchRoute, scormLaunchRoute:
+	case imscpLaunchRoute, scormLaunchRoute, h5pLaunchRoute:
 		userID, signedIn := authctx.UserID(r.Context())
 		if !signedIn {
 			return nil
@@ -348,6 +359,12 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.ScormCommit, userID.String())
+	case h5pStatementsRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.H5pStatements, userID.String())
 	default:
 		return nil
 	}

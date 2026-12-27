@@ -150,6 +150,48 @@ func TestSPARevalidatesIndex(t *testing.T) {
 	}
 }
 
+// TestIndexKeepsFramesOnThisOrigin: without the header, a script in an
+// uploaded package could send its frame to another site.
+func TestIndexKeepsFramesOnThisOrigin(t *testing.T) {
+	t.Parallel()
+	const want = "frame-src 'self'"
+	api := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	})
+	h := Wrap(api, testSPA(t))
+
+	index := serve(t, h, http.MethodGet, "/", nil)
+	// A browser applies the headers of a 304 to the page it has stored.
+	revalidate := http.Header{"If-None-Match": {index.Header().Get("ETag")}}
+	for _, tt := range []struct {
+		name, method, target string
+		header               http.Header
+		code                 int
+	}{
+		{"start page", http.MethodGet, "/", nil, http.StatusOK},
+		{"index.html", http.MethodGet, "/index.html", nil, http.StatusOK},
+		{"page of the router", http.MethodGet, "/courses/1/activities/2", nil, http.StatusOK},
+		{"installer", http.MethodGet, "/install", nil, http.StatusOK},
+		{"HEAD", http.MethodHead, "/login", nil, http.StatusOK},
+		{"stored page", http.MethodGet, "/dashboard", revalidate, http.StatusNotModified},
+	} {
+		rec := serve(t, h, tt.method, tt.target, tt.header)
+		// The exact value: another directive could break the API, WebSockets
+		// or assets.
+		if got := rec.Header().Values("Content-Security-Policy"); rec.Code != tt.code || len(got) != 1 || got[0] != want {
+			t.Errorf("%s = %d, Content-Security-Policy %q, want %d and only %q", tt.name, rec.Code, got, tt.code, want)
+		}
+	}
+
+	// Packages and the API keep the policy they set themselves.
+	for _, target := range []string{"/pkg/token/index.html", "/api/v1/site"} {
+		rec := serve(t, h, http.MethodGet, target, nil)
+		if got := rec.Header().Values("Content-Security-Policy"); len(got) != 1 || got[0] != "default-src 'none'" {
+			t.Errorf("%s: Content-Security-Policy = %q, want the one of the API", target, got)
+		}
+	}
+}
+
 // TestWrapKeepsAPIPaths proves that the API keeps its paths, so that a route
 // it does not serve, such as /api/v1/install/status in Live Mode, stays a
 // JSON 404 and never becomes index.html.

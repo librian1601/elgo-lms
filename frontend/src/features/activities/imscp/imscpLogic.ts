@@ -95,19 +95,23 @@ export function selectLaunch(
   return usable ? inUse : latest
 }
 
-export type PackageFileProblem = 'missing' | 'not_zip' | 'empty' | 'too_large'
+export type PackageFileProblem = 'missing' | 'wrong_type' | 'empty' | 'too_large'
+
+/** H5P packages are ZIP files with a name of their own. */
+export type PackageExtension = 'zip' | 'h5p'
 
 /** What can be told about a package before it is uploaded. */
 export function checkPackageFile(
   file: Pick<File, 'name' | 'size'> | null,
   limitBytes: number,
+  extension: PackageExtension = 'zip',
 ): PackageFileProblem | null {
   if (file === null) {
     return 'missing'
   }
   // Browsers disagree on the MIME type of a ZIP file, so the name decides.
-  if (!/\.zip$/i.test(file.name.trim())) {
-    return 'not_zip'
+  if (!file.name.trim().toLowerCase().endsWith(`.${extension}`)) {
+    return 'wrong_type'
   }
   if (file.size === 0) {
     return 'empty'
@@ -130,6 +134,10 @@ const PROBLEM_KEYS: Readonly<Record<string, ActivitiesTranslationKey>> = {
   package_no_entry: 'activity.package.errNoEntry',
   package_not_scorm: 'activity.package.errNotScorm',
   package_no_sco: 'activity.package.errNoSco',
+  package_not_h5p: 'activity.package.errNotH5p',
+  package_h5p_invalid: 'activity.package.errH5pInvalid',
+  package_library_missing: 'activity.package.errLibraryMissing',
+  package_library_cycle: 'activity.package.errLibraryCycle',
 }
 
 export interface PackageProblem {

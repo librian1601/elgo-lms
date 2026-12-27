@@ -46,6 +46,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/gradebook"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
@@ -240,6 +241,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	databaseRepo := dbmod.NewRepository(pool, NewDatabaseActivityWriter(activityRepo))
 	imscpRepo := imscp.NewRepository(pool, NewImscpActivityWriter(activityRepo))
 	scormRepo := scorm.NewRepository(pool, NewScormActivityWriter(activityRepo))
+	h5pRepo := h5p.NewRepository(pool, NewH5pActivityWriter(activityRepo))
 	attendanceRepo := attendance.NewRepository(pool, NewAttendanceActivityWriter(activityRepo))
 	courseRepo := course.NewRepository(pool, repo, activityRepo)
 	activityRepo.SetSectionGuard(courseRepo)
@@ -400,6 +402,17 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:    bus,
 		Logger:       logger,
 	})
+	h5pService := h5p.NewService(h5p.Dependencies{
+		Store:        h5pRepo,
+		Activities:   NewH5pActivities(activityService),
+		CourseLimits: NewCourseSections(courseRepo),
+		Enrolments:   NewEnrolments(courseRepo),
+		Directory:    NewH5pDirectory(service),
+		Files:        files,
+		Signer:       packageSigner,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepo,
 		Activities: NewAttendanceActivities(activityService),
@@ -515,7 +528,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
@@ -533,6 +546,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Databases:   databaseRepo,
 		Imscp:       imscpRepo,
 		Scorm:       scormRepo,
+		H5p:         h5pRepo,
 		Questions:   quizRepo,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -618,6 +632,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		dbmod.NewHandler(databaseService, logger),
 		imscp.NewHandler(imscpService, logger),
 		scorm.NewHandler(scormService, logger),
+		h5p.NewHandler(h5pService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
@@ -628,7 +643,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	MountForumSocket(router, forumSocket)
 	MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
 		Signer:         packageSigner,
-		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService},
+		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService, h5p.KindH5p: h5pService},
 		Files:          files,
 		FrontendOrigin: frontendOrigin,
 		Logger:         logger,

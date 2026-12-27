@@ -31,6 +31,7 @@ const (
 	ActivityKindFolder      ActivityKind = "folder"
 	ActivityKindForum       ActivityKind = "forum"
 	ActivityKindGlossary    ActivityKind = "glossary"
+	ActivityKindH5p         ActivityKind = "h5p"
 	ActivityKindImscp       ActivityKind = "imscp"
 	ActivityKindLesson      ActivityKind = "lesson"
 	ActivityKindPage        ActivityKind = "page"
@@ -63,6 +64,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindForum:
 		return true
 	case ActivityKindGlossary:
+		return true
+	case ActivityKindH5p:
 		return true
 	case ActivityKindImscp:
 		return true
@@ -980,6 +983,48 @@ func (e GradeSourceType) Valid() bool {
 	case GradeSourceWorkshopAssessment:
 		return true
 	case GradeSourceWorkshopSubmission:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for H5pMode.
+const (
+	H5pModeBrowse H5pMode = "browse"
+	H5pModeNormal H5pMode = "normal"
+)
+
+// Valid indicates whether the value is a known member of the H5pMode enum.
+func (e H5pMode) Valid() bool {
+	switch e {
+	case H5pModeBrowse:
+		return true
+	case H5pModeNormal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for H5pStatus.
+const (
+	H5pStatusCompleted  H5pStatus = "completed"
+	H5pStatusFailed     H5pStatus = "failed"
+	H5pStatusInProgress H5pStatus = "in_progress"
+	H5pStatusPassed     H5pStatus = "passed"
+)
+
+// Valid indicates whether the value is a known member of the H5pStatus enum.
+func (e H5pStatus) Valid() bool {
+	switch e {
+	case H5pStatusCompleted:
+		return true
+	case H5pStatusFailed:
+		return true
+	case H5pStatusInProgress:
+		return true
+	case H5pStatusPassed:
 		return true
 	default:
 		return false
@@ -3459,6 +3504,21 @@ type CreateGradeItemRequest struct {
 	Weight *float64 `json:"weight,omitempty"`
 }
 
+// CreateH5pRequest defines model for CreateH5pRequest.
+type CreateH5pRequest struct {
+	// CloseAt RFC 3339 time after `open_at`. Empty removes it.
+	CloseAt *string `json:"close_at,omitempty"`
+
+	// File The `.h5p` package.
+	File      openapi_types.File `json:"file"`
+	IsVisible *bool              `json:"is_visible,omitempty"`
+
+	// OpenAt RFC 3339 time. Empty removes it.
+	OpenAt  *string `json:"open_at,omitempty"`
+	Summary *string `json:"summary,omitempty"`
+	Title   string  `json:"title"`
+}
+
 // CreateImscpRequest defines model for CreateImscpRequest.
 type CreateImscpRequest struct {
 	// File ZIP file of the package.
@@ -4454,6 +4514,152 @@ type GradebookStudent struct {
 	Letter *GradeLetter `json:"letter,omitempty"`
 	User   Participant  `json:"user"`
 }
+
+// H5pDetail defines model for H5pDetail.
+type H5pDetail struct {
+	Activity  Activity `json:"activity"`
+	CanManage bool     `json:"can_manage"`
+
+	// CanStart Whether the caller can take part now.
+	CanStart       bool                         `json:"can_start"`
+	CloseAt        nullable.Nullable[time.Time] `json:"close_at"`
+	IsOpen         bool                         `json:"is_open"`
+	MaxUploadBytes int64                        `json:"max_upload_bytes"`
+	OpenAt         nullable.Nullable[time.Time] `json:"open_at"`
+	Package        H5pPackage                   `json:"package"`
+
+	// Result Of the caller, once there is one.
+	Result nullable.Nullable[H5pResult] `json:"result"`
+
+	// ResultCount Participants with a result. Only for managers.
+	ResultCount *int `json:"result_count,omitempty"`
+}
+
+// H5pLaunch defines model for H5pLaunch.
+type H5pLaunch struct {
+	// BasePath Address below which the package is served.
+	BasePath  string    `json:"base_path"`
+	ExpiresAt time.Time `json:"expires_at"`
+
+	// Href Page to frame, relative to `base_path`.
+	Href string `json:"href"`
+
+	// Mode `browse` records nothing.
+	Mode H5pMode `json:"mode"`
+
+	// Nonce Carried by the messages of this launch. Use it as the `session` of the statements.
+	Nonce      string             `json:"nonce"`
+	RevisionId openapi_types.UUID `json:"revision_id"`
+	Token      string             `json:"token"`
+}
+
+// H5pMode `browse` records nothing.
+type H5pMode string
+
+// H5pPackage defines model for H5pPackage.
+type H5pPackage struct {
+	// FileCount Files kept to play the content. Editing tools in the package are left out.
+	FileCount int    `json:"file_count"`
+	Filename  string `json:"filename"`
+
+	// MainLibrary Machine name of the content type, such as `H5P.QuestionSet`.
+	MainLibrary        string             `json:"main_library"`
+	MainLibraryVersion string             `json:"main_library_version"`
+	RevisionId         openapi_types.UUID `json:"revision_id"`
+	Size               int64              `json:"size"`
+
+	// Title Title in `h5p.json`.
+	Title               string    `json:"title"`
+	TotalExtractedBytes int64     `json:"total_extracted_bytes"`
+	UploadedAt          time.Time `json:"uploaded_at"`
+}
+
+// H5pParticipant defines model for H5pParticipant.
+type H5pParticipant struct {
+	AvatarUrl *string            `json:"avatar_url,omitempty"`
+	Email     *string            `json:"email,omitempty"`
+	FullName  string             `json:"full_name"`
+	UserId    openapi_types.UUID `json:"user_id"`
+}
+
+// H5pResult defines model for H5pResult.
+type H5pResult struct {
+	Completed         bool                         `json:"completed"`
+	CompletedAt       nullable.Nullable[time.Time] `json:"completed_at"`
+	DurationSeconds   int                          `json:"duration_seconds"`
+	FirstInteractedAt time.Time                    `json:"first_interacted_at"`
+	LastVerb          nullable.Nullable[string]    `json:"last_verb"`
+	ScoreMax          nullable.Nullable[float64]   `json:"score_max"`
+	ScoreMin          nullable.Nullable[float64]   `json:"score_min"`
+	ScoreRaw          nullable.Nullable[float64]   `json:"score_raw"`
+
+	// ScoreScaled From -1 to 1.
+	ScoreScaled nullable.Nullable[float64] `json:"score_scaled"`
+
+	// StatementCount Statements recorded, those about parts of the content included.
+	StatementCount int       `json:"statement_count"`
+	Status         H5pStatus `json:"status"`
+
+	// Success Null until the content says whether the participant passed.
+	Success   nullable.Nullable[bool] `json:"success"`
+	UpdatedAt time.Time               `json:"updated_at"`
+}
+
+// H5pResultPage defines model for H5pResultPage.
+type H5pResultPage struct {
+	Items  []H5pResultRow `json:"items"`
+	Limit  int            `json:"limit"`
+	Offset int            `json:"offset"`
+	Stats  H5pResultStats `json:"stats"`
+	Total  int            `json:"total"`
+}
+
+// H5pResultRow defines model for H5pResultRow.
+type H5pResultRow struct {
+	Participant H5pParticipant `json:"participant"`
+	Result      H5pResult      `json:"result"`
+}
+
+// H5pResultStats defines model for H5pResultStats.
+type H5pResultStats struct {
+	CompletedCount   int `json:"completed_count"`
+	ParticipantCount int `json:"participant_count"`
+	PassedCount      int `json:"passed_count"`
+}
+
+// H5pStatement defines model for H5pStatement.
+type H5pStatement struct {
+	// IsRoot Whether the statement is about the content as a whole.
+	IsRoot bool                `json:"is_root"`
+	Result *H5pStatementResult `json:"result,omitempty"`
+
+	// Sequence Rises with every statement of a session.
+	Sequence int32 `json:"sequence"`
+
+	// Verb `attempted`, `answered`, `progressed`, `completed`, `passed` or `failed`, or the `http://adlnet.gov/expapi/verbs/` identifier of one of them.
+	Verb string `json:"verb"`
+}
+
+// H5pStatementResult defines model for H5pStatementResult.
+type H5pStatementResult struct {
+	Completion *bool `json:"completion,omitempty"`
+
+	// Duration ISO 8601 duration of hours, minutes and seconds, such as `PT1M12.5S`.
+	Duration *string            `json:"duration,omitempty"`
+	Score    *H5pStatementScore `json:"score,omitempty"`
+	Success  *bool              `json:"success,omitempty"`
+}
+
+// H5pStatementScore defines model for H5pStatementScore.
+type H5pStatementScore struct {
+	Max    *float64 `json:"max,omitempty"`
+	Min    *float64 `json:"min,omitempty"`
+	Raw    *float64 `json:"raw,omitempty"`
+	Scaled *float64 `json:"scaled,omitempty"`
+}
+
+// H5pStatus defines model for H5pStatus.
+type H5pStatus string
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
@@ -5578,6 +5784,13 @@ type RealtimeTicket struct {
 	Path         string   `json:"path"`
 	Subprotocols []string `json:"subprotocols"`
 	Ticket       string   `json:"ticket"`
+}
+
+// RecordH5pStatementsRequest defines model for RecordH5pStatementsRequest.
+type RecordH5pStatementsRequest struct {
+	// Session The `nonce` of the launch.
+	Session    string         `json:"session"`
+	Statements []H5pStatement `json:"statements"`
 }
 
 // RecordImscpProgressRequest defines model for RecordImscpProgressRequest.
@@ -6727,6 +6940,21 @@ type UpdateGradeItemRequest struct {
 	// Title Manual items only.
 	Title  *string  `json:"title,omitempty"`
 	Weight *float64 `json:"weight,omitempty"`
+}
+
+// UpdateH5pRequest defines model for UpdateH5pRequest.
+type UpdateH5pRequest struct {
+	// CloseAt RFC 3339 time after `open_at`. Empty removes it.
+	CloseAt *string `json:"close_at,omitempty"`
+
+	// File The `.h5p` package that replaces the current one.
+	File      *openapi_types.File `json:"file,omitempty"`
+	IsVisible *bool               `json:"is_visible,omitempty"`
+
+	// OpenAt RFC 3339 time. Empty removes it.
+	OpenAt  *string `json:"open_at,omitempty"`
+	Summary *string `json:"summary,omitempty"`
+	Title   *string `json:"title,omitempty"`
 }
 
 // UpdateImscpRequest defines model for UpdateImscpRequest.
@@ -7912,6 +8140,12 @@ type ListGlossaryEntriesParams struct {
 	Offset *PageOffset          `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListH5pResultsParams defines parameters for ListH5pResults.
+type ListH5pResultsParams struct {
+	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListInterestsParams defines parameters for ListInterests.
 type ListInterestsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -8206,6 +8440,9 @@ type CreateForumJSONRequestBody = CreateForumRequest
 // CreateGlossaryJSONRequestBody defines body for CreateGlossary for application/json ContentType.
 type CreateGlossaryJSONRequestBody = CreateGlossaryRequest
 
+// CreateH5pMultipartRequestBody defines body for CreateH5p for multipart/form-data ContentType.
+type CreateH5pMultipartRequestBody = CreateH5pRequest
+
 // CreateImscpMultipartRequestBody defines body for CreateImscp for multipart/form-data ContentType.
 type CreateImscpMultipartRequestBody = CreateImscpRequest
 
@@ -8313,6 +8550,12 @@ type UpdateGradeItemJSONRequestBody = UpdateGradeItemRequest
 
 // SetGradeEntryJSONRequestBody defines body for SetGradeEntry for application/json ContentType.
 type SetGradeEntryJSONRequestBody = SetGradeEntryRequest
+
+// UpdateH5pMultipartRequestBody defines body for UpdateH5p for multipart/form-data ContentType.
+type UpdateH5pMultipartRequestBody = UpdateH5pRequest
+
+// RecordH5pStatementsJSONRequestBody defines body for RecordH5pStatements for application/json ContentType.
+type RecordH5pStatementsJSONRequestBody = RecordH5pStatementsRequest
 
 // UpdateImscpMultipartRequestBody defines body for UpdateImscp for multipart/form-data ContentType.
 type UpdateImscpMultipartRequestBody = UpdateImscpRequest
@@ -8982,6 +9225,9 @@ type ServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateH5p Create an H5P activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/h5p)
+	CreateH5p(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateImscp Create an IMS Content Package activity
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
 	CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -9192,6 +9438,24 @@ type ServerInterface interface {
 	// SetGradeEntry Override a grade and give feedback
 	// (PUT /api/v1/grade-items/{itemId}/entries/{userId})
 	SetGradeEntry(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID, userId openapi_types.UUID)
+	// GetH5p Get an H5P activity and the result of the caller
+	// (GET /api/v1/h5p/{activityId})
+	GetH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateH5p Change an H5P activity
+	// (PATCH /api/v1/h5p/{activityId})
+	UpdateH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ExportH5pResultsCsv Export the results as CSV
+	// (GET /api/v1/h5p/{activityId}/export)
+	ExportH5pResultsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// LaunchH5p Open the content
+	// (POST /api/v1/h5p/{activityId}/launch)
+	LaunchH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// ListH5pResults List the results of the participants
+	// (GET /api/v1/h5p/{activityId}/results)
+	ListH5pResults(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListH5pResultsParams)
+	// RecordH5pStatements Record what the content reported about the caller
+	// (POST /api/v1/h5p/{activityId}/statements)
+	RecordH5pStatements(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -10421,6 +10685,12 @@ func (_ Unimplemented) CreateGlossary(w http.ResponseWriter, r *http.Request, co
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateH5p Create an H5P activity
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/h5p)
+func (_ Unimplemented) CreateH5p(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateImscp Create an IMS Content Package activity
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
 func (_ Unimplemented) CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -10838,6 +11108,42 @@ func (_ Unimplemented) UpdateGradeItem(w http.ResponseWriter, r *http.Request, i
 // SetGradeEntry Override a grade and give feedback
 // (PUT /api/v1/grade-items/{itemId}/entries/{userId})
 func (_ Unimplemented) SetGradeEntry(w http.ResponseWriter, r *http.Request, itemId openapi_types.UUID, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetH5p Get an H5P activity and the result of the caller
+// (GET /api/v1/h5p/{activityId})
+func (_ Unimplemented) GetH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateH5p Change an H5P activity
+// (PATCH /api/v1/h5p/{activityId})
+func (_ Unimplemented) UpdateH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportH5pResultsCsv Export the results as CSV
+// (GET /api/v1/h5p/{activityId}/export)
+func (_ Unimplemented) ExportH5pResultsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LaunchH5p Open the content
+// (POST /api/v1/h5p/{activityId}/launch)
+func (_ Unimplemented) LaunchH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListH5pResults List the results of the participants
+// (GET /api/v1/h5p/{activityId}/results)
+func (_ Unimplemented) ListH5pResults(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListH5pResultsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordH5pStatements Record what the content reported about the caller
+// (POST /api/v1/h5p/{activityId}/statements)
+func (_ Unimplemented) RecordH5pStatements(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15930,6 +16236,41 @@ func (siw *ServerInterfaceWrapper) CreateGlossary(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreateH5p operation middleware
+func (siw *ServerInterfaceWrapper) CreateH5p(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateH5p(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateImscp operation middleware
 func (siw *ServerInterfaceWrapper) CreateImscp(w http.ResponseWriter, r *http.Request) {
 
@@ -18296,6 +18637,191 @@ func (siw *ServerInterfaceWrapper) SetGradeEntry(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetGradeEntry(w, r, itemId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetH5p operation middleware
+func (siw *ServerInterfaceWrapper) GetH5p(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetH5p(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateH5p operation middleware
+func (siw *ServerInterfaceWrapper) UpdateH5p(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateH5p(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportH5pResultsCsv operation middleware
+func (siw *ServerInterfaceWrapper) ExportH5pResultsCsv(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportH5pResultsCsv(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LaunchH5p operation middleware
+func (siw *ServerInterfaceWrapper) LaunchH5p(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LaunchH5p(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListH5pResults operation middleware
+func (siw *ServerInterfaceWrapper) ListH5pResults(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListH5pResultsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListH5pResults(w, r, activityId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordH5pStatements operation middleware
+func (siw *ServerInterfaceWrapper) RecordH5pStatements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordH5pStatements(w, r, activityId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23240,6 +23766,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/scorm/{activityId}/export", wrapper.ExportScormAttemptsCsv)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/h5p", wrapper.CreateH5p)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/h5p/{activityId}", wrapper.GetH5p)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/h5p/{activityId}", wrapper.UpdateH5p)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/h5p/{activityId}/launch", wrapper.LaunchH5p)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/h5p/{activityId}/statements", wrapper.RecordH5pStatements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/h5p/{activityId}/results", wrapper.ListH5pResults)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/h5p/{activityId}/export", wrapper.ExportH5pResultsCsv)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -37597,6 +38144,136 @@ func (response CreateGlossarydefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type CreateH5pRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *multipart.Reader
+}
+
+type CreateH5pResponseObject interface {
+	VisitCreateH5pResponse(w http.ResponseWriter) error
+}
+
+type CreateH5p201JSONResponse H5pDetail
+
+func (response CreateH5p201JSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5p400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateH5p400ApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5p401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateH5p401ApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5p403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateH5p403ApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5p404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateH5p404ApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5p429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateH5p429ApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateH5pdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateH5pdefaultApplicationProblemPlusJSONResponse) VisitCreateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateImscpRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -45246,6 +45923,732 @@ type SetGradeEntrydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetGradeEntrydefaultApplicationProblemPlusJSONResponse) VisitSetGradeEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetH5pRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetH5pResponseObject interface {
+	VisitGetH5pResponse(w http.ResponseWriter) error
+}
+
+type GetH5p200JSONResponse H5pDetail
+
+func (response GetH5p200JSONResponse) VisitGetH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetH5p401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetH5p401ApplicationProblemPlusJSONResponse) VisitGetH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetH5p403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetH5p403ApplicationProblemPlusJSONResponse) VisitGetH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetH5p404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetH5p404ApplicationProblemPlusJSONResponse) VisitGetH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetH5pdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetH5pdefaultApplicationProblemPlusJSONResponse) VisitGetH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5pRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *multipart.Reader
+}
+
+type UpdateH5pResponseObject interface {
+	VisitUpdateH5pResponse(w http.ResponseWriter) error
+}
+
+type UpdateH5p200JSONResponse H5pDetail
+
+func (response UpdateH5p200JSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5p400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateH5p400ApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5p401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateH5p401ApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5p403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateH5p403ApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5p404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateH5p404ApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5p429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateH5p429ApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateH5pdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateH5pdefaultApplicationProblemPlusJSONResponse) VisitUpdateH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportH5pResultsCsvRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type ExportH5pResultsCsvResponseObject interface {
+	VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error
+}
+
+type ExportH5pResultsCsv200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+}
+
+type ExportH5pResultsCsv200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportH5pResultsCsv200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportH5pResultsCsv200TextcsvCharsetUtf8Response) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportH5pResultsCsv400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportH5pResultsCsv400ApplicationProblemPlusJSONResponse) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportH5pResultsCsv401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportH5pResultsCsv401ApplicationProblemPlusJSONResponse) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportH5pResultsCsv403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportH5pResultsCsv403ApplicationProblemPlusJSONResponse) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportH5pResultsCsv404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportH5pResultsCsv404ApplicationProblemPlusJSONResponse) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportH5pResultsCsvdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportH5pResultsCsvdefaultApplicationProblemPlusJSONResponse) VisitExportH5pResultsCsvResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5pRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type LaunchH5pResponseObject interface {
+	VisitLaunchH5pResponse(w http.ResponseWriter) error
+}
+
+type LaunchH5p200JSONResponse H5pLaunch
+
+func (response LaunchH5p200JSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5p401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchH5p401ApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5p403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchH5p403ApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5p404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchH5p404ApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5p409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchH5p409ApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5p429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchH5p429ApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchH5pdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response LaunchH5pdefaultApplicationProblemPlusJSONResponse) VisitLaunchH5pResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResultsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Params     ListH5pResultsParams
+}
+
+type ListH5pResultsResponseObject interface {
+	VisitListH5pResultsResponse(w http.ResponseWriter) error
+}
+
+type ListH5pResults200JSONResponse H5pResultPage
+
+func (response ListH5pResults200JSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResults400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListH5pResults400ApplicationProblemPlusJSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResults401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListH5pResults401ApplicationProblemPlusJSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResults403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListH5pResults403ApplicationProblemPlusJSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResults404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListH5pResults404ApplicationProblemPlusJSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListH5pResultsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListH5pResultsdefaultApplicationProblemPlusJSONResponse) VisitListH5pResultsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatementsRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *RecordH5pStatementsJSONRequestBody
+}
+
+type RecordH5pStatementsResponseObject interface {
+	VisitRecordH5pStatementsResponse(w http.ResponseWriter) error
+}
+
+type RecordH5pStatements200JSONResponse H5pResult
+
+func (response RecordH5pStatements200JSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements400ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements401ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements403ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements404ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements409ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatements429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RecordH5pStatements429ApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordH5pStatementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RecordH5pStatementsdefaultApplicationProblemPlusJSONResponse) VisitRecordH5pStatementsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -59658,6 +61061,9 @@ type StrictServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(ctx context.Context, request CreateGlossaryRequestObject) (CreateGlossaryResponseObject, error)
+	// CreateH5p Create an H5P activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/h5p)
+	CreateH5p(ctx context.Context, request CreateH5pRequestObject) (CreateH5pResponseObject, error)
 	// CreateImscp Create an IMS Content Package activity
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
 	CreateImscp(ctx context.Context, request CreateImscpRequestObject) (CreateImscpResponseObject, error)
@@ -59868,6 +61274,24 @@ type StrictServerInterface interface {
 	// SetGradeEntry Override a grade and give feedback
 	// (PUT /api/v1/grade-items/{itemId}/entries/{userId})
 	SetGradeEntry(ctx context.Context, request SetGradeEntryRequestObject) (SetGradeEntryResponseObject, error)
+	// GetH5p Get an H5P activity and the result of the caller
+	// (GET /api/v1/h5p/{activityId})
+	GetH5p(ctx context.Context, request GetH5pRequestObject) (GetH5pResponseObject, error)
+	// UpdateH5p Change an H5P activity
+	// (PATCH /api/v1/h5p/{activityId})
+	UpdateH5p(ctx context.Context, request UpdateH5pRequestObject) (UpdateH5pResponseObject, error)
+	// ExportH5pResultsCsv Export the results as CSV
+	// (GET /api/v1/h5p/{activityId}/export)
+	ExportH5pResultsCsv(ctx context.Context, request ExportH5pResultsCsvRequestObject) (ExportH5pResultsCsvResponseObject, error)
+	// LaunchH5p Open the content
+	// (POST /api/v1/h5p/{activityId}/launch)
+	LaunchH5p(ctx context.Context, request LaunchH5pRequestObject) (LaunchH5pResponseObject, error)
+	// ListH5pResults List the results of the participants
+	// (GET /api/v1/h5p/{activityId}/results)
+	ListH5pResults(ctx context.Context, request ListH5pResultsRequestObject) (ListH5pResultsResponseObject, error)
+	// RecordH5pStatements Record what the content reported about the caller
+	// (POST /api/v1/h5p/{activityId}/statements)
+	RecordH5pStatements(ctx context.Context, request RecordH5pStatementsRequestObject) (RecordH5pStatementsResponseObject, error)
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -64388,6 +65812,40 @@ func (sh *strictHandler) CreateGlossary(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// CreateH5p operation middleware
+func (sh *strictHandler) CreateH5p(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateH5pRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateH5p(ctx, request.(CreateH5pRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateH5p")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateH5pResponseObject); ok {
+		if err := validResponse.VisitCreateH5pResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateImscp operation middleware
 func (sh *strictHandler) CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateImscpRequestObject
@@ -66487,6 +67945,177 @@ func (sh *strictHandler) SetGradeEntry(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetGradeEntryResponseObject); ok {
 		if err := validResponse.VisitSetGradeEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetH5p operation middleware
+func (sh *strictHandler) GetH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetH5pRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetH5p(ctx, request.(GetH5pRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetH5p")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetH5pResponseObject); ok {
+		if err := validResponse.VisitGetH5pResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateH5p operation middleware
+func (sh *strictHandler) UpdateH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateH5pRequestObject
+
+	request.ActivityId = activityId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateH5p(ctx, request.(UpdateH5pRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateH5p")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateH5pResponseObject); ok {
+		if err := validResponse.VisitUpdateH5pResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportH5pResultsCsv operation middleware
+func (sh *strictHandler) ExportH5pResultsCsv(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request ExportH5pResultsCsvRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportH5pResultsCsv(ctx, request.(ExportH5pResultsCsvRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportH5pResultsCsv")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportH5pResultsCsvResponseObject); ok {
+		if err := validResponse.VisitExportH5pResultsCsvResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LaunchH5p operation middleware
+func (sh *strictHandler) LaunchH5p(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request LaunchH5pRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LaunchH5p(ctx, request.(LaunchH5pRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LaunchH5p")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LaunchH5pResponseObject); ok {
+		if err := validResponse.VisitLaunchH5pResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListH5pResults operation middleware
+func (sh *strictHandler) ListH5pResults(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params ListH5pResultsParams) {
+	var request ListH5pResultsRequestObject
+
+	request.ActivityId = activityId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListH5pResults(ctx, request.(ListH5pResultsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListH5pResults")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListH5pResultsResponseObject); ok {
+		if err := validResponse.VisitListH5pResultsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordH5pStatements operation middleware
+func (sh *strictHandler) RecordH5pStatements(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request RecordH5pStatementsRequestObject
+
+	request.ActivityId = activityId
+
+	var body RecordH5pStatementsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordH5pStatements(ctx, request.(RecordH5pStatementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordH5pStatements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordH5pStatementsResponseObject); ok {
+		if err := validResponse.VisitRecordH5pStatementsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

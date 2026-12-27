@@ -58,6 +58,11 @@ func (it *integration) patchImscp(t *testing.T, token string, activityID uuid.UU
 // patchPackage sends a multipart update; a nil archive leaves the package alone.
 func (it *integration) patchPackage(t *testing.T, token, path string, fields map[string]string, archive []byte) reply {
 	t.Helper()
+	return it.patchPackageAs(t, token, path, "baru.zip", fields, archive)
+}
+
+func (it *integration) patchPackageAs(t *testing.T, token, path, filename string, fields map[string]string, archive []byte) reply {
+	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 	var errs []error
@@ -65,7 +70,7 @@ func (it *integration) patchPackage(t *testing.T, token, path string, fields map
 		errs = append(errs, writer.WriteField(name, value))
 	}
 	if archive != nil {
-		part, err := writer.CreateFormFile("file", "baru.zip")
+		part, err := writer.CreateFormFile("file", filename)
 		if err != nil {
 			t.Fatalf("form: %v", err)
 		}

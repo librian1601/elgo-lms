@@ -17,7 +17,9 @@ import { parseWorkshopPeers, parseWorkshopPositiveScore } from '../workshop/guar
 import type { WorkshopDetail } from '../workshop/types.ts'
 import { parseMaxEntriesPerUser } from '../database/guards.ts'
 import type { DatabaseDetail } from '../database/types.ts'
+import type { H5pDetail, H5pPackage } from '../h5p/types.ts'
 import { checkPackageFile } from '../imscp/imscpLogic.ts'
+import type { PackageExtension } from '../imscp/imscpLogic.ts'
 import type { ImscpDetail, ImscpPackage } from '../imscp/types.ts'
 import { parsePassingScore } from '../scorm/scormLogic.ts'
 import type { ScormDetail, ScormGradingMethod, ScormPackage } from '../scorm/types.ts'
@@ -69,6 +71,7 @@ export type DraftType =
   | 'database'
   | 'imscp'
   | 'scorm'
+  | 'h5p'
 
 const NO_STAGED_FILES: readonly File[] = Object.freeze([])
 
@@ -160,6 +163,9 @@ export interface ActivityDraft {
   readonly scormPassingScore: string
   readonly scormOpenAt: string
   readonly scormCloseAt: string
+  readonly h5pPackage: H5pPackage | null
+  readonly h5pOpenAt: string
+  readonly h5pCloseAt: string
   /** Edited later on the quiz's settings page (QuizEditPage). */
   readonly quiz: QuizSettingsDraft
 }
@@ -236,6 +242,9 @@ export const EMPTY_DRAFT: ActivityDraft = {
   scormPassingScore: '',
   scormOpenAt: '',
   scormCloseAt: '',
+  h5pPackage: null,
+  h5pOpenAt: '',
+  h5pCloseAt: '',
   quiz: EMPTY_QUIZ_SETTINGS,
 }
 
@@ -473,24 +482,41 @@ export function draftFromScorm(detail: ScormDetail): ActivityDraft {
   }
 }
 
+export function draftFromH5p(detail: H5pDetail): ActivityDraft {
+  const { activity } = detail
+  return {
+    ...EMPTY_DRAFT,
+    type: 'h5p',
+    title: activity.title,
+    summary: activity.summary,
+    isVisible: activity.is_visible,
+    h5pPackage: detail.package,
+    h5pOpenAt: toLocalInput(detail.open_at ?? undefined),
+    h5pCloseAt: toLocalInput(detail.close_at ?? undefined),
+  }
+}
+
 function validatePackageFile(
   file: File | null,
   courseMaxUploadBytes: number | undefined,
   locale: SiteLocale,
+  extension: PackageExtension = 'zip',
 ): File {
   const isEn = locale === 'en'
   const limit = effectiveFolderPerFileLimit(courseMaxUploadBytes)
-  const problem = checkPackageFile(file, limit)
+  const problem = checkPackageFile(file, limit, extension)
   if (file === null || problem === 'missing') {
     throw invalidField(
       'file',
       isEn ? 'Choose the package to upload.' : 'Pilih paket yang akan diunggah.',
     )
   }
-  if (problem === 'not_zip') {
+  if (problem === 'wrong_type') {
     throw invalidField(
       'file',
-      isEn ? 'Choose a package with the .zip extension.' : 'Pilih paket berekstensi .zip.',
+      isEn
+        ? `Choose a package with the .${extension} extension.`
+        : `Pilih paket berekstensi .${extension}.`,
     )
   }
   if (problem === 'empty') {
@@ -949,6 +975,17 @@ export function toNewActivity(
           file: validatePackageFile(draft.file, courseMaxUploadBytes, active),
         },
       }
+    case 'h5p':
+      validateWindow(draft.h5pOpenAt, draft.h5pCloseAt, active)
+      return {
+        type: 'h5p',
+        body: {
+          ...base,
+          open_at: optionalTime(draft.h5pOpenAt, 'open_at', active),
+          close_at: optionalTime(draft.h5pCloseAt, 'close_at', active),
+          file: validatePackageFile(draft.file, courseMaxUploadBytes, active, 'h5p'),
+        },
+      }
   }
 }
 
@@ -1174,6 +1211,23 @@ export function toActivityChange(
         ...(closeAt !== undefined ? { close_at: closeAt } : {}),
         ...(draft.file !== null
           ? { file: validatePackageFile(draft.file, courseMaxUploadBytes, active) }
+          : {}),
+      },
+    }
+  }
+  if (draft.type === 'h5p') {
+    validateWindow(draft.h5pOpenAt, draft.h5pCloseAt, active)
+    const openAt = changedTime(draft.h5pOpenAt, original.h5pOpenAt, 'open_at', active)
+    const closeAt = changedTime(draft.h5pCloseAt, original.h5pCloseAt, 'close_at', active)
+    return {
+      type: 'h5p',
+      id,
+      body: {
+        ...base,
+        ...(openAt !== undefined ? { open_at: openAt } : {}),
+        ...(closeAt !== undefined ? { close_at: closeAt } : {}),
+        ...(draft.file !== null
+          ? { file: validatePackageFile(draft.file, courseMaxUploadBytes, active, 'h5p') }
           : {}),
       },
     }

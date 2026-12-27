@@ -67,6 +67,10 @@ tags:
       SCORM 1.2 and SCORM 2004 packages uploaded as ZIP files, the attempts of
       participants with the data their SCOs save, and the grades that follow.
       Files are served like those of IMS Content Packages.
+  - name: H5P Content
+    description: >-
+      H5P packages, the player that runs them, and the results that participants
+      reach. Files are served like those of IMS Content Packages.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -12546,6 +12550,316 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/h5p:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: createH5p
+      summary: Create an H5P activity
+      description: >-
+        Requires `activity:manage` on the course. `file` is an `.h5p` package, no
+        larger than the `max_upload_bytes` of the course: a ZIP file with
+        `h5p.json`, `content/content.json`, and the folder of every library that
+        the content needs. Beyond the checks of IMS Content Packages, a file
+        without `h5p.json` or `content/content.json` (`package_not_h5p`), with
+        damaged or incomplete descriptions (`package_h5p_invalid`), without one
+        of its libraries (`package_library_missing`), or whose libraries depend
+        on one another in a circle (`package_library_cycle`) is refused.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateH5pRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: getH5p
+      summary: Get an H5P activity and the result of the caller
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: H5P activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - H5P Content
+      operationId: updateH5p
+      summary: Change an H5P activity
+      description: >-
+        Requires `activity:manage`. Omitted fields are left unchanged. A `file`
+        replaces the package with a new revision: launch tokens of the previous
+        one stop working. Results are kept.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateH5pRequest"
+      responses:
+        "200":
+          description: Updated H5P activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/launch:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: launchH5p
+      summary: Open the content
+      description: >-
+        For actively enrolled participants without `activity:manage` while the
+        activity is open (409 `h5p_not_open`, `h5p_closed`). With
+        `activity:manage` the content opens in `browse` mode, and nothing is
+        recorded.
+
+
+        The returned address serves the player, which is part of this
+        application, and the files of the current revision for a limited time,
+        without cookies or an Authorization header. The page reports the xAPI
+        statements of the content to the framing page with messages that carry
+        `nonce`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Launch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pLaunch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/statements:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - H5P Content
+      operationId: recordH5pStatements
+      summary: Record what the content reported about the caller
+      description: >-
+        For actively enrolled participants without `activity:manage` (403
+        otherwise), while the activity is open; a minute of grace after
+        `close_at` lets the last statements in. All of the statements are
+        recorded or none. Statements of a `session` whose `sequence` was recorded
+        before are skipped, so that a request can be sent again.
+
+
+        Statements about the content as a whole (`is_root`) decide the status,
+        the score and the time; those about its parts only count as
+        interactions. The best score is kept, and a completed or passed result
+        stays so.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordH5pStatementsRequest"
+      responses:
+        "200":
+          description: Result with the statements
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/results:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: listH5pResults
+      summary: List the results of the participants
+      description: >-
+        Requires `activity:manage` on the activity. The results that changed last
+        come first.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PageLimit"
+        - $ref: "#/components/parameters/PageOffset"
+      responses:
+        "200":
+          description: Page of results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/H5pResultPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/h5p/{activityId}/export:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - H5P Content
+      operationId: exportH5pResultsCsv
+      summary: Export the results as CSV
+      description: >-
+        Requires `activity:manage` on the activity. One row per participant,
+        UTF-8 with BOM; cells starting with a spreadsheet formula character (`=`,
+        `+`, `-`, `@`, tab, carriage return) are escaped with a leading
+        apostrophe.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: CSV file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -16285,6 +16599,7 @@ components:
         - database
         - imscp
         - scorm
+        - h5p
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -16305,6 +16620,7 @@ components:
         - ActivityKindDatabase
         - ActivityKindImscp
         - ActivityKindScorm
+        - ActivityKindH5p
 
     ForumType:
       type: string
@@ -26399,3 +26715,410 @@ components:
           type: integer
         stats:
           $ref: "#/components/schemas/ScormAttemptStats"
+
+    H5pStatus:
+      type: string
+      enum:
+        - in_progress
+        - completed
+        - passed
+        - failed
+      x-enum-varnames:
+        - H5pStatusInProgress
+        - H5pStatusCompleted
+        - H5pStatusPassed
+        - H5pStatusFailed
+
+    H5pMode:
+      type: string
+      description: "`browse` records nothing."
+      enum:
+        - normal
+        - browse
+      x-enum-varnames:
+        - H5pModeNormal
+        - H5pModeBrowse
+
+    CreateH5pRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: The `.h5p` package.
+
+    UpdateH5pRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        open_at:
+          type: string
+          description: RFC 3339 time. Empty removes it.
+        close_at:
+          type: string
+          description: RFC 3339 time after `open_at`. Empty removes it.
+        file:
+          type: string
+          format: binary
+          description: The `.h5p` package that replaces the current one.
+
+    H5pDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - package
+        - open_at
+        - close_at
+        - is_open
+        - can_manage
+        - can_start
+        - result
+        - max_upload_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        package:
+          $ref: "#/components/schemas/H5pPackage"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_open:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_start:
+          type: boolean
+          description: Whether the caller can take part now.
+        result:
+          type: object
+          nullable: true
+          description: Of the caller, once there is one.
+          allOf:
+            - $ref: "#/components/schemas/H5pResult"
+        result_count:
+          type: integer
+          minimum: 0
+          description: Participants with a result. Only for managers.
+        max_upload_bytes:
+          type: integer
+          format: int64
+
+    H5pPackage:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - filename
+        - size
+        - file_count
+        - total_extracted_bytes
+        - title
+        - main_library
+        - main_library_version
+        - uploaded_at
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+        file_count:
+          type: integer
+          description: Files kept to play the content. Editing tools in the package are left out.
+        total_extracted_bytes:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: Title in `h5p.json`.
+        main_library:
+          type: string
+          description: Machine name of the content type, such as `H5P.QuestionSet`.
+        main_library_version:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+
+    H5pResult:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - completed
+        - success
+        - score_raw
+        - score_min
+        - score_max
+        - score_scaled
+        - duration_seconds
+        - statement_count
+        - last_verb
+        - first_interacted_at
+        - completed_at
+        - updated_at
+      properties:
+        status:
+          $ref: "#/components/schemas/H5pStatus"
+        completed:
+          type: boolean
+        success:
+          type: boolean
+          nullable: true
+          description: Null until the content says whether the participant passed.
+        score_raw:
+          type: number
+          format: double
+          nullable: true
+        score_min:
+          type: number
+          format: double
+          nullable: true
+        score_max:
+          type: number
+          format: double
+          nullable: true
+        score_scaled:
+          type: number
+          format: double
+          nullable: true
+          description: From -1 to 1.
+        duration_seconds:
+          type: integer
+          minimum: 0
+        statement_count:
+          type: integer
+          minimum: 0
+          description: Statements recorded, those about parts of the content included.
+        last_verb:
+          type: string
+          nullable: true
+        first_interacted_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    H5pLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - base_path
+        - href
+        - nonce
+        - revision_id
+        - expires_at
+        - mode
+      properties:
+        token:
+          type: string
+        base_path:
+          type: string
+          description: Address below which the package is served.
+        href:
+          type: string
+          description: Page to frame, relative to `base_path`.
+        nonce:
+          type: string
+          description: Carried by the messages of this launch. Use it as the `session` of the statements.
+        revision_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+        mode:
+          $ref: "#/components/schemas/H5pMode"
+
+    RecordH5pStatementsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - session
+        - statements
+      properties:
+        session:
+          type: string
+          minLength: 8
+          maxLength: 64
+          pattern: "^[A-Za-z0-9_-]+$"
+          description: The `nonce` of the launch.
+        statements:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/H5pStatement"
+
+    H5pStatement:
+      type: object
+      additionalProperties: false
+      required:
+        - sequence
+        - verb
+        - is_root
+      properties:
+        sequence:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Rises with every statement of a session.
+        verb:
+          type: string
+          maxLength: 200
+          description: >-
+            `attempted`, `answered`, `progressed`, `completed`, `passed` or
+            `failed`, or the `http://adlnet.gov/expapi/verbs/` identifier of one
+            of them.
+        is_root:
+          type: boolean
+          description: Whether the statement is about the content as a whole.
+        result:
+          $ref: "#/components/schemas/H5pStatementResult"
+
+    H5pStatementResult:
+      type: object
+      additionalProperties: false
+      properties:
+        score:
+          $ref: "#/components/schemas/H5pStatementScore"
+        completion:
+          type: boolean
+        success:
+          type: boolean
+        duration:
+          type: string
+          maxLength: 40
+          description: ISO 8601 duration of hours, minutes and seconds, such as `PT1M12.5S`.
+
+    H5pStatementScore:
+      type: object
+      additionalProperties: false
+      properties:
+        raw:
+          type: number
+          format: double
+        min:
+          type: number
+          format: double
+        max:
+          type: number
+          format: double
+        scaled:
+          type: number
+          format: double
+          minimum: -1
+          maximum: 1
+
+    H5pParticipant:
+      type: object
+      additionalProperties: false
+      required:
+        - user_id
+        - full_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email:
+          type: string
+        avatar_url:
+          type: string
+
+    H5pResultRow:
+      type: object
+      additionalProperties: false
+      required:
+        - result
+        - participant
+      properties:
+        result:
+          $ref: "#/components/schemas/H5pResult"
+        participant:
+          $ref: "#/components/schemas/H5pParticipant"
+
+    H5pResultStats:
+      type: object
+      additionalProperties: false
+      required:
+        - participant_count
+        - completed_count
+        - passed_count
+      properties:
+        participant_count:
+          type: integer
+          minimum: 0
+        completed_count:
+          type: integer
+          minimum: 0
+        passed_count:
+          type: integer
+          minimum: 0
+
+    H5pResultPage:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - stats
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/H5pResultRow"
+        total:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+        offset:
+          type: integer
+        stats:
+          $ref: "#/components/schemas/H5pResultStats"

@@ -53,6 +53,8 @@ const (
 	KindImscp = "imscp"
 	// KindScorm is created and configured through the scorm module.
 	KindScorm = "scorm"
+	// KindH5p is created and configured through the h5p module.
+	KindH5p = "h5p"
 )
 
 // Resource types.

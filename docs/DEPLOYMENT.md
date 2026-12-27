@@ -140,12 +140,16 @@ Expose `elgo-lms` over HTTPS before running the Web Installer so your Setup Toke
 
 ### Uploaded Content Packages (`/pkg/`)
 
-Pages of IMS content packages and SCORM packages are served by the backend at `/pkg/<token>/...`, outside `/api/v1/`. The templates in `deploy/` forward every path, so they need no change. With your own proxy configuration:
+Pages of IMS content packages, SCORM packages and H5P content are served by the backend at `/pkg/<token>/...`, outside `/api/v1/`. The templates in `deploy/` forward every path, so they need no change. With your own proxy configuration:
 
 - Forward `/pkg/` to the backend, also when the web interface is served from elsewhere.
+- Keep the `Content-Security-Policy: frame-src 'self'` that `elgo-lms` sends with the pages of the web interface. It stops scripts and links in a package from taking the frame to another site. A proxy that replaces the header has to include that directive. One that adds a second policy has to allow `'self'` for frames too, since browsers apply both.
+- If another web server serves the interface, it has to send that header itself, and has to name the API if that is on another origin: `frame-src 'self' https://api.example.edu`. The binary only sends `'self'`, so a build with `RELEASE_API_BASE_URL` on another origin cannot show packages; keep the default `/`.
 - Do not add or replace `Content-Security-Policy`, `X-Frame-Options`, `Cross-Origin-Resource-Policy` or `Access-Control-Allow-Origin` on this path. `X-Frame-Options: DENY` keeps the player empty, and a weaker policy removes its protection.
+- Pass on the `Host` header of the browser (`proxy_set_header Host $host;` in Nginx, with the port if it is not 80 or 443: `$http_host`). The policy of H5P pages names it as the only host they may load from; with another name, some content plays without its sounds.
 - Do not cache this path, and do not let the proxy rewrite its HTML. Pages of SCORM packages carry the progress of the participant.
 - The token in the path opens the package for up to 2 hours. `elgo-lms` hides it in its own access log; leave these paths out of the proxy's log too, or protect that log.
+- The H5P player is part of the binary: no node needs access to `h5p.org` or a CDN. Content that refers to media on other sites, such as YouTube videos, plays without them.
 - With several nodes, every node needs the same `JWT_SECRET` (and `STORAGE_SIGNING_SECRET`, if set), or a token of one node fails on the next.
 
 ---

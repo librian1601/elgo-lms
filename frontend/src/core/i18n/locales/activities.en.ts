@@ -23,6 +23,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.database': 'Database',
   'activity.kind.imscp': 'IMS content package',
   'activity.kind.scorm': 'SCORM package',
+  'activity.kind.h5p': 'H5P content',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -109,6 +110,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optScormLabel': 'SCORM package',
   'activity.create.optScormHint':
     'Upload an interactive SCORM 1.2 or 2004 module that records progress and scores.',
+  'activity.create.optH5pLabel': 'H5P content',
+  'activity.create.optH5pHint':
+    'Upload an .h5p file such as a quiz, an interactive video, or a word game.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -129,6 +133,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitDatabase': 'Create database',
   'activity.create.submitImscp': 'Upload package',
   'activity.create.submitScorm': 'Upload package',
+  'activity.create.submitH5p': 'Upload content',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
@@ -144,6 +149,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.titleDatabase': 'Edit database',
   'activity.edit.titleImscp': 'Edit IMS content package',
   'activity.edit.titleScorm': 'Edit SCORM package',
+  'activity.edit.titleH5p': 'Edit H5P content',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -165,6 +171,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleDatabase': 'Delete database',
   'activity.delete.titleImscp': 'Delete IMS content package',
   'activity.delete.titleScorm': 'Delete SCORM package',
+  'activity.delete.titleH5p': 'Delete H5P content',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -192,6 +199,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'All pages in the package and the reading progress of participants will no longer be accessible.',
   'activity.delete.scormNote':
     'The package, participants’ attempts, and their grades in the gradebook can no longer be accessed.',
+  'activity.delete.h5pNote':
+    'The content and the results of all participants can no longer be accessed.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -489,16 +498,23 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.module.imscp.description':
     'Show web content from an IMS package together with its table of contents.',
   'activity.module.imscp.info':
-    'The IMS Content Package module shows material made in another tool and exported as an IMS Content Packaging .zip file. The table of contents comes from its imsmanifest.xml, and each participant continues where they stopped. Package content runs apart from the LMS: its scripts can neither read participant accounts nor contact other sites.',
+    'The IMS Content Package module shows material made in another tool and exported as an IMS Content Packaging .zip file. The table of contents comes from its imsmanifest.xml, and each participant continues where they stopped. The content runs apart from the LMS: its scripts cannot read participants’ accounts or LMS data, and other sites cannot be loaded or opened from inside it.',
   'activity.module.imscp.tips':
     'Good for reading modules from eXeLearning or another LMS. Keep images, styles and videos inside the package, because files from the internet are not loaded.',
   'activity.module.scorm.name': 'SCORM Package',
   'activity.module.scorm.description':
     'Run interactive SCORM modules that record each participant’s progress, result, and score.',
   'activity.module.scorm.info':
-    'The SCORM Package module runs interactive content in the SCORM 1.2 or SCORM 2004 standard, made with tools such as Articulate, iSpring, or eXeLearning. The last position, status, score, and time spent are saved for each attempt, and the score goes to the gradebook. The content runs apart from the LMS: its scripts cannot read participants’ accounts or contact other sites.',
+    'The SCORM Package module runs interactive content in the SCORM 1.2 or SCORM 2004 standard, made with tools such as Articulate, iSpring, or eXeLearning. The last position, status, score, and time spent are saved for each attempt, and the score goes to the gradebook. The content runs apart from the LMS: other than the participant’s name and progress in this package, its scripts cannot read participants’ accounts or LMS data, and other sites cannot be loaded or opened from inside it.',
   'activity.module.scorm.tips':
     'Good for simulations, mandatory training, and interactive quizzes. Export for LMS as SCORM 1.2 or 2004, include all media in the package, and try it first in the Player preview.',
+  'activity.module.h5p.name': 'H5P Content',
+  'activity.module.h5p.description':
+    'Play interactive H5P content such as quizzes, interactive videos, and flashcards.',
+  'activity.module.h5p.info':
+    'The H5P Content module plays .h5p files made with Lumi, H5P.com, Moodle, or WordPress. Each participant’s status, best score, time spent, and number of interactions are recorded in a report and can mark the activity complete, but do not go to the gradebook. The player is part of this LMS. The content runs apart from the LMS: its scripts cannot read participants’ accounts or LMS data, and other sites cannot be loaded or opened from inside it.',
+  'activity.module.h5p.tips':
+    'Good for short exercises and videos with questions. Upload media into the content itself, since YouTube videos and files from the internet are not loaded. Try it first in the Content preview.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
@@ -2014,7 +2030,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
 
   // Refused content packages (IMS, and the package formats after it)
   'activity.package.errInvalidZip':
-    'The package is not an intact .zip file. Export it again and retry.',
+    'The package is damaged or not a ZIP archive. Export it again and retry.',
   'activity.package.errTooLarge': 'The package or a file inside it is over the size limit.',
   'activity.package.errUnsafePath':
     'The package contains an unsafe file name, such as a path that leads out of the package.',
@@ -2034,4 +2050,85 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.package.errNotScorm':
     'This is not a SCORM 1.2 or 2004 package. Export it again as SCORM.',
   'activity.package.errNoSco': 'The package has no SCORM module (SCO) with an HTML page to run.',
+  'activity.package.errNotH5p':
+    'This is not an H5P package. Upload the .h5p file downloaded from the tool that made it.',
+  'activity.package.errH5pInvalid':
+    'An h5p.json, content.json, or library.json file in the package is damaged or incomplete.',
+  'activity.package.errLibraryMissing':
+    'The package does not include every library its content needs. Download the content as .h5p again, then retry.',
+  'activity.package.errLibraryCycle':
+    'Libraries in the package depend on one another, so they cannot be loaded.',
+
+  // H5P content
+  'activity.h5p.loading': 'Loading H5P content…',
+  'activity.h5p.loadingForm': 'Loading H5P settings…',
+  'activity.h5p.settingsLegend': 'H5P content settings',
+  'activity.h5p.fileLabel': 'H5P file (.h5p)',
+  'activity.h5p.fileHint': 'An .h5p file with its libraries and media, up to {size}.',
+  'activity.h5p.replaceLabel': 'Replace content (.h5p)',
+  'activity.h5p.replaceHint':
+    'Leave blank to keep the current content. Up to {size}. Participants’ results are kept.',
+  'activity.h5p.currentPackage': 'Current content',
+  'activity.h5p.factTitle': 'H5P title',
+  'activity.h5p.factLibrary': 'Content type',
+  'activity.h5p.factFile': 'File',
+  'activity.h5p.factContent': 'Contents',
+  'activity.h5p.factUploaded': 'Uploaded',
+  'activity.h5p.contentSummary': '{files} files, {size} unpacked',
+  'activity.h5p.openAtLabel': 'Opens at (optional)',
+  'activity.h5p.closeAtLabel': 'Closes at (optional)',
+  'activity.h5p.window_open': 'Open',
+  'activity.h5p.window_not_open': 'Not open yet',
+  'activity.h5p.window_closed': 'Closed',
+  'activity.h5p.opensAt': 'Opens {date}',
+  'activity.h5p.closesAt': 'Closes {date}',
+  'activity.h5p.opening': 'Opening content…',
+  'activity.h5p.blocked_not_open': 'This content is not open yet.',
+  'activity.h5p.blocked_closed': 'This content is closed.',
+  'activity.h5p.blocked_participants_only':
+    'Only participants of this course can work on this content.',
+  'activity.h5p.errRateLimited':
+    'Too many attempts to open the content. Wait a moment, then try again.',
+  'activity.h5p.ownResult': 'Your result',
+  'activity.h5p.bestScore': 'Best score',
+  'activity.h5p.progress_passed': 'Passed',
+  'activity.h5p.progress_failed': 'Failed',
+  'activity.h5p.progress_completed': 'Completed',
+  'activity.h5p.progress_in_progress': 'In progress',
+  'activity.h5p.progress_not_started': 'Not started',
+  'activity.h5p.fullscreen': 'Full screen',
+  'activity.h5p.exitFullscreen': 'Exit full screen',
+  'activity.h5p.saveIdle': 'Results are saved automatically',
+  'activity.h5p.saving': 'Saving…',
+  'activity.h5p.saved': 'Saved',
+  'activity.h5p.saveRetrying': 'Not saved yet, trying again…',
+  'activity.h5p.saveRejected': 'Some data from this content was refused.',
+  'activity.h5p.saveStopped_closed': 'The content is closed, results are no longer saved',
+  'activity.h5p.saveStopped_refused': 'Results cannot be saved. Reload this page.',
+  'activity.h5p.previewNotice': 'Preview: results are not saved',
+  'activity.h5p.closedWhilePlaying':
+    'This content is closed. Answers given after the closing time are not saved.',
+  'activity.h5p.expiring':
+    'Images, video, and sound of this content can be loaded until {time}. Reload to go on; the content starts over, and results already saved are kept.',
+  'activity.h5p.reload': 'Reload content',
+  'activity.h5p.tabsAria': 'Sections of the H5P content',
+  'activity.h5p.tabPreview': 'Content preview',
+  'activity.h5p.tabResults': 'Participant report ({count})',
+  'activity.h5p.resultsHeading': 'Participant report',
+  'activity.h5p.resultsDesc':
+    'One row per participant with their best score. Time spent adds up all their sessions.',
+  'activity.h5p.resultsLoading': 'Loading report…',
+  'activity.h5p.resultsEmpty': 'No participant has worked on this content yet.',
+  'activity.h5p.statParticipants': 'Participants',
+  'activity.h5p.statCompleted': 'Completed',
+  'activity.h5p.statPassed': 'Passed',
+  'activity.h5p.colParticipant': 'Participant',
+  'activity.h5p.colStatus': 'Status',
+  'activity.h5p.colScore': 'Score',
+  'activity.h5p.colDuration': 'Time spent',
+  'activity.h5p.colInteractions': 'Interactions',
+  'activity.h5p.colCompletedAt': 'Completed at',
+  'activity.h5p.exportCsv': 'Download CSV',
+  'activity.h5p.exportingCsv': 'Preparing CSV…',
+  'activity.h5p.exportForbidden': 'You are not allowed to download this report.',
 }

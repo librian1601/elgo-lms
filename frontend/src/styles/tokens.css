@@ -64,6 +64,8 @@
   --color-activity-imscp-fg: #34505C;
   --color-activity-scorm-bg: #EAF0E4;
   --color-activity-scorm-fg: #3F5A22;
+  --color-activity-h5p-bg: #E5F0FA;
+  --color-activity-h5p-fg: #14588F;
 
   /* The page behind uploaded web content, which is written for a white one */
   --color-package-canvas: #FFFFFF;
@@ -156,6 +158,8 @@
   --color-activity-imscp-fg: #34505C;
   --color-activity-scorm-bg: #EAF0E4;
   --color-activity-scorm-fg: #3F5A22;
+  --color-activity-h5p-bg: #E5F0FA;
+  --color-activity-h5p-fg: #14588F;
 
   /* The page behind uploaded web content, which is written for a white one */
   --color-package-canvas: #FFFFFF;
@@ -242,6 +246,8 @@
   --color-activity-imscp-fg: #A9C4CF;
   --color-activity-scorm-bg: #232A1C;
   --color-activity-scorm-fg: #B7CF97;
+  --color-activity-h5p-bg: #16283A;
+  --color-activity-h5p-fg: #8CC5F3;
 
   --color-package-canvas: #FFFFFF;
 
