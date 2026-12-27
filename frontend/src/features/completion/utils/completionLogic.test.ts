@@ -18,6 +18,10 @@ describe('completionLogic', () => {
     assert.equal(activitySupportsSubmit('quiz'), true)
     assert.equal(activitySupportsSubmit('choice'), true)
     assert.equal(activitySupportsSubmit('forum'), true)
+    assert.equal(activitySupportsSubmit('feedback'), true)
+    assert.equal(activitySupportsSubmit('glossary'), true)
+    assert.equal(activitySupportsSubmit('sticky_notes'), true)
+    assert.equal(activitySupportsSubmit('wiki'), true)
     assert.equal(activitySupportsSubmit('page'), false)
 
     assert.equal(activitySupportsGrade('assignment'), true)

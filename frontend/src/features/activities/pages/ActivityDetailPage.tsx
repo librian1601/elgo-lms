@@ -23,7 +23,11 @@ import { ActivityRegistryView } from '../chooser/ActivityRegistryView.tsx'
 import { ActivityHeaderCard } from '../components/ActivityHeaderCard.tsx'
 import type { ActivityHeaderSlots } from '../components/ActivityHeaderCard.tsx'
 import { DeleteActivityDialog } from '../components/DeleteActivityDialog.tsx'
+import { feedbackKeys } from '../feedback/useFeedbackQueries.ts'
 import { forumKeys } from '../forum/useForumQueries.ts'
+import { glossaryKeys } from '../glossary/useGlossaryQueries.ts'
+import { stickyNotesKeys } from '../stickynotes/useStickyNotesQueries.ts'
+import { wikiKeys } from '../wiki/useWikiQueries.ts'
 import { useCanManageActivities } from '../hooks/useActivityPermissions.ts'
 import { activityKeys, useActivityQuery } from '../hooks/useActivityQueries.ts'
 import type { ActivityDetail } from '../types.ts'
@@ -98,6 +102,10 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
     client.removeQueries({ queryKey: activityKeys.folderFiles(activity.id) })
     client.removeQueries({ queryKey: activityKeys.bookChapters(activity.id) })
     client.removeQueries({ queryKey: forumKeys.forum(activity.id) })
+    client.removeQueries({ queryKey: feedbackKeys.activity(activity.id) })
+    client.removeQueries({ queryKey: glossaryKeys.activity(activity.id) })
+    client.removeQueries({ queryKey: stickyNotesKeys.activity(activity.id) })
+    client.removeQueries({ queryKey: wikiKeys.activity(activity.id) })
     client.removeQueries({ queryKey: quizKeys.detail(activity.id) })
   }
 
@@ -113,7 +121,15 @@ function ActivityView({ activity }: { readonly activity: ActivityDetail }) {
           ? t('activity.book.loading')
           : activity.kind === 'forum'
             ? t('activity.forum.loading')
-            : t('activity.loadingDetail')
+            : activity.kind === 'feedback'
+              ? t('activity.feedback.loading')
+              : activity.kind === 'glossary'
+                ? t('activity.glossary.loading')
+                : activity.kind === 'sticky_notes'
+                  ? t('activity.stickyNotes.loading')
+                  : activity.kind === 'wiki'
+                    ? t('activity.wiki.loading')
+                    : t('activity.loadingDetail')
 
   // Quiz settings and deletion live inside the Quiz Settings tab, so the
   // header omits the Edit/Delete bar and edit-mode banner for quizzes only.

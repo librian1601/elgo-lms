@@ -10,8 +10,12 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/glossary"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
@@ -21,8 +25,8 @@ type Bus interface {
 	Subscribe(name string, handler eventbus.Handler) (unsubscribe func())
 }
 
-// Subscribe wires post-commit domain events from assignment, quiz, choice, and
-// forum into automatic completion evaluation.
+// Subscribe wires post-commit domain events from assignment, quiz, choice, forum,
+// feedback, glossary, stickynotes, and wiki into automatic completion evaluation.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 	removers := []func(){
 		bus.Subscribe(assignment.EventAssignmentSubmitted, s.onAssignmentSubmitted),
@@ -32,6 +36,11 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(choice.EventResponseSubmitted, s.onChoiceResponded),
 		bus.Subscribe(forum.EventThreadCreated, s.onForumThreadCreated),
 		bus.Subscribe(forum.EventPostCreated, s.onForumPostCreated),
+		bus.Subscribe(feedback.EventResponseSubmitted, s.onFeedbackResponded),
+		bus.Subscribe(glossary.EventEntrySubmitted, s.onGlossaryEntrySubmitted),
+		bus.Subscribe(glossary.EventEntryApproved, s.onGlossaryEntryApproved),
+		bus.Subscribe(stickynotes.EventNoteCreated, s.onStickyNoteCreated),
+		bus.Subscribe(wiki.EventPageSaved, s.onWikiPageSaved),
 	}
 	return func() {
 		for _, remove := range removers {
@@ -90,6 +99,61 @@ func (s *Service) onChoiceResponded(ctx context.Context, event eventbus.Event) e
 		return unexpectedEvent(event)
 	}
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onFeedbackResponded(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(feedback.ResponseSubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+// onGlossaryEntrySubmitted counts an entry that everyone can read at once. One
+// that waits for approval counts when it is approved.
+func (s *Service) onGlossaryEntrySubmitted(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(glossary.EntrySubmitted)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	if ev.Status != glossary.StatusApproved {
+		return nil
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onGlossaryEntryApproved(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(glossary.EntryApproved)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onStickyNoteCreated(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(stickynotes.NoteCreated)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
+		sig.Submitted = true
+	})
+}
+
+func (s *Service) onWikiPageSaved(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(wiki.PageSaved)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.AuthorID, func(sig *Signals) {
 		sig.Submitted = true
 	})
 }

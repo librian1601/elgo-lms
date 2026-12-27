@@ -1,6 +1,8 @@
 import {
+  BookA,
   BookMarked,
   BookOpenText,
+  BookText,
   CalendarCheck2,
   ClipboardList,
   FileImage,
@@ -9,6 +11,8 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Smile,
+  StickyNote,
   Vote,
 } from 'lucide-react'
 import { cn } from '../../../components/ui/cn.ts'
@@ -33,6 +37,10 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   forum: 'bg-activity-forum-bg text-activity-forum-fg',
   choice: 'bg-activity-choice-bg text-activity-choice-fg',
   attendance: 'bg-activity-attendance-bg text-activity-attendance-fg',
+  feedback: 'bg-activity-feedback-bg text-activity-feedback-fg',
+  glossary: 'bg-activity-glossary-bg text-activity-glossary-fg',
+  sticky_notes: 'bg-activity-sticky-notes-bg text-activity-sticky-notes-fg',
+  wiki: 'bg-activity-wiki-bg text-activity-wiki-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -66,9 +74,17 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
                     ? Vote
                     : activity.kind === 'attendance'
                       ? CalendarCheck2
-                      : activity.resource?.resource_type === 'url'
-                        ? Link2
-                        : FileText
+                      : activity.kind === 'feedback'
+                        ? Smile
+                        : activity.kind === 'glossary'
+                          ? BookA
+                          : activity.kind === 'sticky_notes'
+                            ? StickyNote
+                            : activity.kind === 'wiki'
+                              ? BookText
+                              : activity.resource?.resource_type === 'url'
+                                ? Link2
+                                : FileText
 
   return (
     <span

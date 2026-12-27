@@ -111,6 +111,38 @@ const LazyAttendanceActivityView = lazy(async () => {
   return { default: Component }
 })
 
+const LazyFeedbackActivityView = lazy(async () => {
+  const module = await import('../components/FeedbackView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.FeedbackView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
+const LazyGlossaryActivityView = lazy(async () => {
+  const module = await import('../components/GlossaryView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.GlossaryView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
+const LazyStickyNotesActivityView = lazy(async () => {
+  const module = await import('../components/StickyNotesView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.StickyNotesView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
+const LazyWikiActivityView = lazy(async () => {
+  const module = await import('../components/WikiView.tsx')
+  const Component: ComponentType<ActivityRegistryViewProps> = ({ activity }) => (
+    <module.WikiView courseId={activity.course_id} activityId={activity.id} />
+  )
+  return { default: Component }
+})
+
 const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistryViewProps>>> = {
   page: LazyActivityContentView,
   resource: LazyActivityContentView,
@@ -122,6 +154,10 @@ const VIEW_BY_KIND: Readonly<Record<ActivityKind, ComponentType<ActivityRegistry
   forum: LazyForumActivityView,
   choice: LazyChoiceActivityView,
   attendance: LazyAttendanceActivityView,
+  feedback: LazyFeedbackActivityView,
+  glossary: LazyGlossaryActivityView,
+  sticky_notes: LazyStickyNotesActivityView,
+  wiki: LazyWikiActivityView,
 }
 
 /**

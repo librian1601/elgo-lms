@@ -403,6 +403,50 @@ type Enrollment struct {
 	CohortSyncID *uuid.UUID `json:"cohort_sync_id"`
 }
 
+type FeedbackAnswer struct {
+	ID           uuid.UUID `json:"id"`
+	SubmissionID uuid.UUID `json:"submission_id"`
+	QuestionID   uuid.UUID `json:"question_id"`
+	Value        []byte    `json:"value"`
+}
+
+type FeedbackQuestion struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	Position   int32     `json:"position"`
+	Kind       string    `json:"kind"`
+	Prompt     string    `json:"prompt"`
+	Required   bool      `json:"required"`
+	Options    []byte    `json:"options"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type FeedbackRespondent struct {
+	ActivityID uuid.UUID `json:"activity_id"`
+	UserID     uuid.UUID `json:"user_id"`
+}
+
+type FeedbackSetting struct {
+	ActivityID            uuid.UUID  `json:"activity_id"`
+	Anonymous             bool       `json:"anonymous"`
+	AllowMultiple         bool       `json:"allow_multiple"`
+	ShowSummaryToStudents bool       `json:"show_summary_to_students"`
+	OpenAt                *time.Time `json:"open_at"`
+	CloseAt               *time.Time `json:"close_at"`
+	Metadata              []byte     `json:"metadata"`
+	CreatedAt             time.Time  `json:"created_at"`
+	UpdatedAt             time.Time  `json:"updated_at"`
+}
+
+type FeedbackSubmission struct {
+	ID          uuid.UUID  `json:"id"`
+	ActivityID  uuid.UUID  `json:"activity_id"`
+	UserID      *uuid.UUID `json:"user_id"`
+	SubmittedAt time.Time  `json:"submitted_at"`
+}
+
 type ForumPost struct {
 	ID           uuid.UUID  `json:"id"`
 	ThreadID     uuid.UUID  `json:"thread_id"`
@@ -430,6 +474,32 @@ type ForumThread struct {
 	UpdatedAt      time.Time  `json:"updated_at"`
 	DeletedAt      *time.Time `json:"deleted_at"`
 	GroupID        *uuid.UUID `json:"group_id"`
+}
+
+type GlossaryEntry struct {
+	ID             uuid.UUID  `json:"id"`
+	ActivityID     uuid.UUID  `json:"activity_id"`
+	AuthorID       uuid.UUID  `json:"author_id"`
+	Concept        string     `json:"concept"`
+	DefinitionHtml string     `json:"definition_html"`
+	DefinitionText string     `json:"definition_text"`
+	Aliases        []string   `json:"aliases"`
+	Status         string     `json:"status"`
+	ApprovedBy     *uuid.UUID `json:"approved_by"`
+	ApprovedAt     *time.Time `json:"approved_at"`
+	Metadata       []byte     `json:"metadata"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+type GlossarySetting struct {
+	ActivityID             uuid.UUID `json:"activity_id"`
+	RequireApproval        bool      `json:"require_approval"`
+	AllowStudentEntries    bool      `json:"allow_student_entries"`
+	AllowDuplicateConcepts bool      `json:"allow_duplicate_concepts"`
+	Metadata               []byte    `json:"metadata"`
+	CreatedAt              time.Time `json:"created_at"`
+	UpdatedAt              time.Time `json:"updated_at"`
 }
 
 type GradeCategory struct {
@@ -730,6 +800,46 @@ type SmtpSetting struct {
 	UpdatedAt         time.Time `json:"updated_at"`
 }
 
+type StickyNote struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	ColumnID   uuid.UUID `json:"column_id"`
+	AuthorID   uuid.UUID `json:"author_id"`
+	Body       string    `json:"body"`
+	Position   int32     `json:"position"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type StickyNoteColumn struct {
+	ID         uuid.UUID `json:"id"`
+	ActivityID uuid.UUID `json:"activity_id"`
+	Title      string    `json:"title"`
+	Position   int32     `json:"position"`
+	Tone       string    `json:"tone"`
+	Metadata   []byte    `json:"metadata"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type StickyNoteVote struct {
+	NoteID    uuid.UUID `json:"note_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type StickyNotesSetting struct {
+	ActivityID       uuid.UUID `json:"activity_id"`
+	AllowVotes       bool      `json:"allow_votes"`
+	AnonymousAuthors bool      `json:"anonymous_authors"`
+	MaxNotesPerUser  *int32    `json:"max_notes_per_user"`
+	Locked           bool      `json:"locked"`
+	Metadata         []byte    `json:"metadata"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
 type TrashSetting struct {
 	ID                 bool       `json:"id"`
 	TrashRetentionDays int32      `json:"trash_retention_days"`
@@ -809,4 +919,38 @@ type UserStarredActivityModule struct {
 	UserID     uuid.UUID `json:"user_id"`
 	ModuleType string    `json:"module_type"`
 	CreatedAt  time.Time `json:"created_at"`
+}
+
+type WikiPage struct {
+	ID                   uuid.UUID `json:"id"`
+	ActivityID           uuid.UUID `json:"activity_id"`
+	Slug                 string    `json:"slug"`
+	Title                string    `json:"title"`
+	IsHome               bool      `json:"is_home"`
+	CurrentVersionNumber int32     `json:"current_version_number"`
+	Locked               bool      `json:"locked"`
+	CreatedBy            uuid.UUID `json:"created_by"`
+	Metadata             []byte    `json:"metadata"`
+	CreatedAt            time.Time `json:"created_at"`
+	UpdatedAt            time.Time `json:"updated_at"`
+}
+
+type WikiPageVersion struct {
+	ID            uuid.UUID `json:"id"`
+	PageID        uuid.UUID `json:"page_id"`
+	VersionNumber int32     `json:"version_number"`
+	ContentHtml   string    `json:"content_html"`
+	EditSummary   string    `json:"edit_summary"`
+	AuthorID      uuid.UUID `json:"author_id"`
+	Metadata      []byte    `json:"metadata"`
+	CreatedAt     time.Time `json:"created_at"`
+}
+
+type WikiSetting struct {
+	ActivityID     uuid.UUID `json:"activity_id"`
+	FirstPageTitle string    `json:"first_page_title"`
+	Locked         bool      `json:"locked"`
+	Metadata       []byte    `json:"metadata"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
 }

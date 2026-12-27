@@ -67,6 +67,12 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/forums/{id}/threads", echo)
 	limited.Post("/api/v1/forum-threads/{id}/posts", echo)
 	limited.Post("/api/v1/attendance/sessions/{sessionId}/self-mark", echo)
+	limited.Post("/api/v1/feedback/{activityId}/submissions", echo)
+	limited.Post("/api/v1/glossaries/{activityId}/entries", echo)
+	limited.Post("/api/v1/sticky-notes/{activityId}/notes", echo)
+	limited.Post("/api/v1/sticky-notes/{activityId}/notes/{noteId}/vote", echo)
+	limited.Post("/api/v1/wikis/{activityId}/pages", echo)
+	limited.Put("/api/v1/wikis/{activityId}/pages/{pageId}", echo)
 	return router
 }
 
@@ -334,6 +340,77 @@ func TestRateLimitAttendanceSelfMark(t *testing.T) {
 	if rec := post(t, handler, otherSessionPath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("other session self-mark = %d", rec.Code)
 	}
+}
+
+func TestRateLimitFeedbackSubmit(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // FeedbackSubmit = 1/min per user + feedback
+	activityID := uuid.New()
+	handler := limitedRouter(limits, uuid.New())
+
+	path := func(id string) string { return "/api/v1/feedback/" + id + "/submissions" }
+	if rec := post(t, handler, path(activityID.String()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("first response = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, path(strings.ToUpper(activityID.String())), "198.51.100.7:4000", `{}`))
+
+	// Another feedback, and another participant, have buckets of their own.
+	if rec := post(t, handler, path(uuid.NewString()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other feedback = %d", rec.Code)
+	}
+	if rec := post(t, limitedRouter(limits, uuid.New()), path(activityID.String()), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("other participant = %d", rec.Code)
+	}
+}
+
+func TestRateLimitGlossaryEntries(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // GlossaryWrite = 2/min per user
+	handler := limitedRouter(limits, uuid.New())
+
+	path := func() string { return "/api/v1/glossaries/" + uuid.NewString() + "/entries" }
+	for range 2 {
+		if rec := post(t, handler, path(), "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("new entry = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, path(), "198.51.100.7:4000", `{}`))
+}
+
+func TestRateLimitStickyNotesAndWiki(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(0, 1) // StickyNoteWrite = 2/min, StickyNoteVote = 4/min, WikiWrite = 2/min
+	handler := limitedRouter(limits, uuid.New())
+
+	notePath := "/api/v1/sticky-notes/" + uuid.NewString() + "/notes"
+	for range 2 {
+		if rec := post(t, handler, notePath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("new sticky note = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, notePath, "198.51.100.7:4000", `{}`))
+
+	votePath := "/api/v1/sticky-notes/" + uuid.NewString() + "/notes/" + uuid.NewString() + "/vote"
+	for range 4 {
+		if rec := post(t, handler, votePath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+			t.Fatalf("sticky note vote = %d", rec.Code)
+		}
+	}
+	assertRateLimited(t, post(t, handler, votePath, "198.51.100.7:4000", `{}`))
+
+	wikiCreatePath := "/api/v1/wikis/" + uuid.NewString() + "/pages"
+	wikiUpdatePath := "/api/v1/wikis/" + uuid.NewString() + "/pages/" + uuid.NewString()
+	if rec := post(t, handler, wikiCreatePath, "198.51.100.7:4000", `{}`); rec.Code != http.StatusOK {
+		t.Fatalf("wiki page create = %d", rec.Code)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, wikiUpdatePath, strings.NewReader(`{}`))
+	req.RemoteAddr = "198.51.100.7:4000"
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("wiki page update = %d", rec.Code)
+	}
+	assertRateLimited(t, post(t, handler, wikiCreatePath, "198.51.100.7:4000", `{}`))
 }
 
 func TestRateLimitRegistration(t *testing.T) {
