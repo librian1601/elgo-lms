@@ -23,6 +23,7 @@ export type ActivityModuleKey =
   | 'workshop'
   | 'database'
   | 'imscp'
+  | 'scorm'
 
 export type ActivityToneToken =
   | 'assignment'
@@ -43,6 +44,7 @@ export type ActivityToneToken =
   | 'workshop'
   | 'database'
   | 'imscp'
+  | 'scorm'
 
 export interface ModuleRegistryMeta {
   readonly type: ActivityModuleKey
@@ -81,8 +83,8 @@ export function buildModuleCreateRoute(
 }
 
 /**
- * Frontend Activity Registry metadata for all 19 active modules
- * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database + Wave 4A: imscp).
+ * Frontend Activity Registry metadata for all 20 active modules
+ * (Core 5 + Wave 1A + Wave 1B + Wave 2A: feedback, glossary + Wave 2B: sticky_notes, wiki + Wave 3: lesson, workshop, database + Wave 4: imscp, scorm).
  */
 export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, ModuleRegistryMeta>> = {
   assignment: {
@@ -285,6 +287,17 @@ export const FRONTEND_MODULE_REGISTRY: Readonly<Record<ActivityModuleKey, Module
     available: true,
     buildCreateRoute: (courseId, sectionId) =>
       buildModuleCreateRoute(courseId, sectionId, 'imscp'),
+  },
+  scorm: {
+    type: 'scorm',
+    tone: 'scorm',
+    nameKey: 'activity.module.scorm.name',
+    summaryKey: 'activity.module.scorm.description',
+    infoKey: 'activity.module.scorm.info',
+    tipsKey: 'activity.module.scorm.tips',
+    available: true,
+    buildCreateRoute: (courseId, sectionId) =>
+      buildModuleCreateRoute(courseId, sectionId, 'scorm'),
   },
 }
 

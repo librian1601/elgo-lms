@@ -33,6 +33,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/stickynotes"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/system"
@@ -237,6 +238,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	workshopRepository := workshop.NewRepository(pool, api.NewWorkshopActivityWriter(activityRepository))
 	databaseRepository := database.NewRepository(pool, api.NewDatabaseActivityWriter(activityRepository))
 	imscpRepository := imscp.NewRepository(pool, api.NewImscpActivityWriter(activityRepository))
+	scormRepository := scorm.NewRepository(pool, api.NewScormActivityWriter(activityRepository))
 	attendanceRepository := attendance.NewRepository(pool, api.NewAttendanceActivityWriter(activityRepository))
 	courseRepository := course.NewRepository(pool, iamRepository, activityRepository)
 	// Adding an activity asks the course module whether its section is live.
@@ -390,6 +392,17 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:    bus,
 		Logger:       logger,
 	})
+	scormService := scorm.NewService(scorm.Dependencies{
+		Store:        scormRepository,
+		Activities:   api.NewScormActivities(activityService),
+		CourseLimits: api.NewCourseSections(courseRepository),
+		Enrolments:   api.NewEnrolments(courseRepository),
+		Directory:    api.NewScormDirectory(iamService),
+		Files:        files,
+		Signer:       packageSigner,
+		Publisher:    bus,
+		Logger:       logger,
+	})
 	attendanceService := attendance.NewService(attendance.Dependencies{
 		Store:      attendanceRepository,
 		Activities: api.NewAttendanceActivities(activityService),
@@ -425,12 +438,13 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	})
 	activityService.SetPrerequisiteGuard(completionService)
 	completionService.Subscribe(bus)
-	// An assignment, quiz or lesson restored from the recycle bin announces its grades
-	// again, for the gradebook dropped its column on deletion.
+	// A graded activity restored from the recycle bin announces its grades again,
+	// for the gradebook dropped its column on deletion.
 	assignmentService.Subscribe(bus)
 	quizService.Subscribe(bus)
 	lessonService.Subscribe(bus)
 	workshopService.Subscribe(bus)
+	scormService.Subscribe(bus)
 
 	exams := quiz.NewLive(quizService)
 	hub.SetHooks(exams.Hooks())
@@ -515,6 +529,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			workshopRepository,
 			databaseRepository,
 			imscpRepository,
+			scormRepository,
 			themeService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
@@ -540,6 +555,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Workshops:   workshopRepository,
 		Databases:   databaseRepository,
 		Imscp:       imscpRepository,
+		Scorm:       scormRepository,
 		Questions:   quizRepository,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
@@ -626,6 +642,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		workshop.NewHandler(workshopService, logger),
 		database.NewHandler(databaseService, logger),
 		imscp.NewHandler(imscpService, logger),
+		scorm.NewHandler(scormService, logger),
 		completion.NewHandler(completionService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
@@ -636,7 +653,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	api.MountForumSocket(router, forumSocket)
 	api.MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
 		Signer:         packageSigner,
-		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService},
+		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService},
 		Files:          files,
 		FrontendOrigin: cfg.FrontendOrigin,
 		Logger:         logger,

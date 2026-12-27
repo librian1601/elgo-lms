@@ -62,9 +62,11 @@ type xmlManifest struct {
 	Metadata      xmlMetadata      `xml:"metadata"`
 	Organizations xmlOrganizations `xml:"organizations"`
 	Resources     xmlResources     `xml:"resources"`
+	Attrs         []xml.Attr       `xml:",any,attr"`
 }
 
 type xmlMetadata struct {
+	SchemaVersion string `xml:"schemaversion"`
 	// IMS Metadata 1.2 uses langstring, LOM uses string.
 	LangStrings []string `xml:"lom>general>title>langstring"`
 	Strings     []string `xml:"lom>general>title>string"`
@@ -88,6 +90,7 @@ type xmlItem struct {
 	Parameters    string    `xml:"parameters,attr"`
 	Title         string    `xml:"title"`
 	Items         []xmlItem `xml:"item"`
+	xmlSCO
 }
 
 type xmlResources struct {
@@ -100,6 +103,8 @@ type xmlResource struct {
 	Base       string    `xml:"http://www.w3.org/XML/1998/namespace base,attr"`
 	Href       string    `xml:"href,attr"`
 	Files      []xmlFile `xml:"file"`
+	// Attrs holds the SCORM type, whose spelling depends on the version.
+	Attrs []xml.Attr `xml:",any,attr"`
 }
 
 type xmlFile struct {
@@ -109,32 +114,9 @@ type xmlFile struct {
 // Read parses the manifest of an archive and checks that everything it refers
 // to is in the archive.
 func Read(archive *pkgzip.Archive) (Manifest, error) {
-	file, found := archive.Lookup(FileName)
-	if !found {
-		return Manifest{}, pkgzip.Err(pkgzip.CodeManifestMissing, "needs "+FileName+" at its root")
-	}
-	raw, err := file.ReadFile(pkgzip.MaxXMLBytes)
+	_, manifest, b, err := parse(archive)
 	if err != nil {
 		return Manifest{}, err
-	}
-	var document xmlManifest
-	if err = pkgzip.DecodeXML(raw, &document); err != nil {
-		return Manifest{}, err
-	}
-
-	b := builder{archive: archive, resources: make(map[string]target), ids: make(map[string]struct{})}
-	if err = b.addResources(document); err != nil {
-		return Manifest{}, err
-	}
-	organization, found := document.Organizations.pick()
-	manifest := Manifest{Title: title(append(document.Metadata.LangStrings, document.Metadata.Strings...)...)}
-	if found {
-		if manifest.Items, err = b.items(organization.Items, 1); err != nil {
-			return Manifest{}, err
-		}
-		if own := title(organization.Title); own != "" {
-			manifest.Title = own
-		}
 	}
 	pages := Pages(manifest.Items)
 	if len(pages) == 0 {
@@ -147,6 +129,39 @@ func Read(archive *pkgzip.Archive) (Manifest, error) {
 	}
 	manifest.Entry = pages[0].Href
 	return manifest, nil
+}
+
+// parse reads the manifest with the items of its default organization.
+func parse(archive *pkgzip.Archive) (xmlManifest, Manifest, *builder, error) {
+	file, found := archive.Lookup(FileName)
+	if !found {
+		return xmlManifest{}, Manifest{}, nil, pkgzip.Err(pkgzip.CodeManifestMissing, "needs "+FileName+" at its root")
+	}
+	raw, err := file.ReadFile(pkgzip.MaxXMLBytes)
+	if err != nil {
+		return xmlManifest{}, Manifest{}, nil, err
+	}
+	var document xmlManifest
+	if err = pkgzip.DecodeXML(raw, &document); err != nil {
+		return xmlManifest{}, Manifest{}, nil, err
+	}
+
+	b := &builder{
+		archive: archive, resources: make(map[string]target), ids: make(map[string]struct{}), scos: make(map[string]SCO),
+	}
+	if err = b.addResources(document); err != nil {
+		return xmlManifest{}, Manifest{}, nil, err
+	}
+	manifest := Manifest{Title: title(append(document.Metadata.LangStrings, document.Metadata.Strings...)...)}
+	if organization, exists := document.Organizations.pick(); exists {
+		if manifest.Items, err = b.items(organization.Items, 1); err != nil {
+			return xmlManifest{}, Manifest{}, nil, err
+		}
+		if own := title(organization.Title); own != "" {
+			manifest.Title = own
+		}
+	}
+	return document, manifest, b, nil
 }
 
 // pick returns the default organization, or the first if none is named.
@@ -167,6 +182,7 @@ type target struct {
 	file     pkgzip.File
 	query    string
 	fragment string
+	sco      bool
 }
 
 func (t target) href(parameters string) (string, error) {
@@ -205,7 +221,9 @@ type builder struct {
 	resources map[string]target
 	order     []string
 	ids       map[string]struct{}
-	count     int
+	// scos holds what the items that open an SCO say about it, by Item.ID.
+	scos  map[string]SCO
+	count int
 }
 
 func (b *builder) addResources(document xmlManifest) error {
@@ -221,6 +239,7 @@ func (b *builder) addResources(document xmlManifest) error {
 				return pkgzip.Err(pkgzip.CodeBrokenReference, "the manifest opens a file type that cannot be shown: "+page.file.Path)
 			}
 		}
+		page.sco = resource.isSCO() && pkgzip.IsDocument(page.file.ContentType)
 		for _, file := range resource.Files {
 			if _, err := b.resolve(base, file.Href); err != nil {
 				return err
@@ -296,6 +315,7 @@ func (b *builder) items(source []xmlItem, depth int) ([]Item, error) {
 			continue
 		}
 		item := Item{Title: title(raw.Title), Items: children}
+		sco := false
 		if raw.IdentifierRef != "" {
 			page, found := b.resources[raw.IdentifierRef]
 			if !found {
@@ -307,6 +327,7 @@ func (b *builder) items(source []xmlItem, depth int) ([]Item, error) {
 			if item.Title == "" && item.Href != "" {
 				item.Title = title(path.Base(page.file.Path))
 			}
+			sco = page.sco
 		}
 		if item.Href == "" && len(children) == 0 {
 			continue // a heading of nothing
@@ -314,6 +335,9 @@ func (b *builder) items(source []xmlItem, depth int) ([]Item, error) {
 		item.ID = b.uniqueID(raw.Identifier)
 		if item.Title == "" {
 			item.Title = item.ID
+		}
+		if sco {
+			b.scos[item.ID] = raw.describe()
 		}
 		items = append(items, item)
 	}

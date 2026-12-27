@@ -1,7 +1,10 @@
+import type { Ref } from 'react'
+
 export interface PackageFrameProps {
   readonly src: string
   readonly title: string
   readonly onLoad?: () => void
+  readonly ref?: Ref<HTMLIFrameElement>
 }
 
 /**
@@ -9,12 +12,13 @@ export interface PackageFrameProps {
  * origin: they reach neither the application, nor its storage and cookies.
  * Never add `allow-same-origin` here; the server repeats this sandbox.
  */
-export function PackageFrame({ src, title, onLoad }: PackageFrameProps) {
+export function PackageFrame({ src, title, onLoad, ref }: PackageFrameProps) {
   return (
     <iframe
       // Remounted per address, so that turning pages leaves no history entries
       // that only the frame would go back through.
       key={src}
+      ref={ref}
       src={src}
       title={title}
       sandbox="allow-scripts allow-forms"

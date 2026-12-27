@@ -22,6 +22,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.kind.workshop': 'Workshop',
   'activity.kind.database': 'Database',
   'activity.kind.imscp': 'IMS content package',
+  'activity.kind.scorm': 'SCORM package',
   'activity.loadingList': 'Loading materials…',
   'activity.emptyTeacher': 'No materials, assignments, or quizzes in this section yet.',
   'activity.emptyStudent': 'No materials in this section yet.',
@@ -105,6 +106,9 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.optImscpLabel': 'IMS content package',
   'activity.create.optImscpHint':
     'Upload a .zip file with an imsmanifest.xml to read page by page.',
+  'activity.create.optScormLabel': 'SCORM package',
+  'activity.create.optScormHint':
+    'Upload an interactive SCORM 1.2 or 2004 module that records progress and scores.',
   'activity.create.submitFile': 'Upload file',
   'activity.create.submitUrl': 'Add link',
   'activity.create.submitPage': 'Add page',
@@ -124,6 +128,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.create.submitWorkshop': 'Create workshop',
   'activity.create.submitDatabase': 'Create database',
   'activity.create.submitImscp': 'Upload package',
+  'activity.create.submitScorm': 'Upload package',
 
   'activity.edit.titleMaterial': 'Edit material',
   'activity.edit.titleAssignment': 'Edit assignment',
@@ -138,6 +143,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.edit.titleWorkshop': 'Edit workshop',
   'activity.edit.titleDatabase': 'Edit database',
   'activity.edit.titleImscp': 'Edit IMS content package',
+  'activity.edit.titleScorm': 'Edit SCORM package',
   'activity.edit.loadingLatest': 'Loading latest content…',
   'activity.edit.forbidden': 'You do not have permission to edit this material.',
   'activity.edit.fileImmutable':
@@ -158,6 +164,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.delete.titleWorkshop': 'Delete workshop',
   'activity.delete.titleDatabase': 'Delete database',
   'activity.delete.titleImscp': 'Delete IMS content package',
+  'activity.delete.titleScorm': 'Delete SCORM package',
   'activity.delete.forbidden': 'You do not have permission to delete this material.',
   'activity.delete.bodyPrefix': 'Remove',
   'activity.delete.bodySuffix': 'from the syllabus?',
@@ -183,6 +190,8 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'All field definitions, participant entries, and uploaded files or images in this database will no longer be accessible.',
   'activity.delete.imscpNote':
     'All pages in the package and the reading progress of participants will no longer be accessible.',
+  'activity.delete.scormNote':
+    'The package, participants’ attempts, and their grades in the gradebook can no longer be accessed.',
 
   'activity.field.file': 'Material file',
   'activity.field.fileHint': 'Maximum 25 MB.',
@@ -483,6 +492,13 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
     'The IMS Content Package module shows material made in another tool and exported as an IMS Content Packaging .zip file. The table of contents comes from its imsmanifest.xml, and each participant continues where they stopped. Package content runs apart from the LMS: its scripts can neither read participant accounts nor contact other sites.',
   'activity.module.imscp.tips':
     'Good for reading modules from eXeLearning or another LMS. Keep images, styles and videos inside the package, because files from the internet are not loaded.',
+  'activity.module.scorm.name': 'SCORM Package',
+  'activity.module.scorm.description':
+    'Run interactive SCORM modules that record each participant’s progress, result, and score.',
+  'activity.module.scorm.info':
+    'The SCORM Package module runs interactive content in the SCORM 1.2 or SCORM 2004 standard, made with tools such as Articulate, iSpring, or eXeLearning. The last position, status, score, and time spent are saved for each attempt, and the score goes to the gradebook. The content runs apart from the LMS: its scripts cannot read participants’ accounts or contact other sites.',
+  'activity.module.scorm.tips':
+    'Good for simulations, mandatory training, and interactive quizzes. Export for LMS as SCORM 1.2 or 2004, include all media in the package, and try it first in the Player preview.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'This text and media area has no content yet.',
@@ -1861,6 +1877,141 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.imscp.factUploaded': 'Uploaded',
   'activity.imscp.contentSummary': '{pages} pages, {files} files, {size} unpacked',
 
+  // SCORM package
+  'activity.scorm.loading': 'Loading SCORM package…',
+  'activity.scorm.loadingForm': 'Loading SCORM settings…',
+  'activity.scorm.settingsLegend': 'SCORM package settings',
+  'activity.scorm.version': 'SCORM {version}',
+  'activity.scorm.fileLabel': 'SCORM package (.zip)',
+  'activity.scorm.fileHint':
+    'A SCORM 1.2 or 2004 .zip file that contains an imsmanifest.xml, up to {size}.',
+  'activity.scorm.replaceLabel': 'Replace package (.zip)',
+  'activity.scorm.replaceHint':
+    'Leave blank to keep the current package. Up to {size}. Finished attempts and their grades are kept; attempts under way continue only in modules that are also in the new package.',
+  'activity.scorm.currentPackage': 'Current package',
+  'activity.scorm.factVersion': 'Detected version',
+  'activity.scorm.factScos': 'Modules (SCOs)',
+  'activity.scorm.factFile': 'File',
+  'activity.scorm.factTitle': 'Title in the package',
+  'activity.scorm.factContent': 'Content',
+  'activity.scorm.factUploaded': 'Uploaded',
+  'activity.scorm.contentSummary': '{files} files, {size} unpacked',
+  'activity.scorm.maxScoreHint':
+    'Scores from the package are converted to a scale from 0 to this number.',
+  'activity.scorm.maxScoreEditHint': 'If changed, existing scores are recalculated.',
+  'activity.scorm.passingScoreLabel': 'Passing score (optional)',
+  'activity.scorm.passingScorePlaceholder': 'Set by the package',
+  'activity.scorm.passingScoreHint':
+    'If set, participants pass and complete the activity only with at least this score.',
+  'activity.scorm.maxAttemptsLabel': 'Attempt limit',
+  'activity.scorm.maxAttemptsHint': 'Leave blank to let participants repeat without a limit.',
+  'activity.scorm.gradingMethodLabel': 'Grading method',
+  'activity.scorm.gradingMethodHint':
+    'Decides which score goes to the gradebook when there are several attempts.',
+  'activity.scorm.grading_highest': 'Highest score',
+  'activity.scorm.grading_latest': 'Latest score',
+  'activity.scorm.grading_average': 'Average score',
+  'activity.scorm.gradingExplain_highest':
+    'Your final grade is the highest score of your attempts.',
+  'activity.scorm.gradingExplain_latest':
+    'Your final grade is the score of your latest graded attempt.',
+  'activity.scorm.gradingExplain_average':
+    'Your final grade is the average of all graded attempts.',
+  'activity.scorm.openAtLabel': 'Opens at (optional)',
+  'activity.scorm.closeAtLabel': 'Closes at (optional)',
+  'activity.scorm.window_open': 'Open',
+  'activity.scorm.window_not_open': 'Not open yet',
+  'activity.scorm.window_closed': 'Closed',
+  'activity.scorm.metaScos': 'modules: {count}',
+  'activity.scorm.metaScore': 'Up to {max}, {method}',
+  'activity.scorm.metaUnlimited': 'Unlimited attempts',
+  'activity.scorm.metaAttempts': 'Attempt limit: {count}',
+  'activity.scorm.opensAt': 'Opens {date}',
+  'activity.scorm.closesAt': 'Closes {date}',
+  'activity.scorm.overviewHeading': 'Your progress',
+  'activity.scorm.lastStatus': 'Latest attempt',
+  'activity.scorm.finalScore': 'Final grade',
+  'activity.scorm.passingScore': 'Passing score',
+  'activity.scorm.attemptsLeft': 'Attempts left',
+  'activity.scorm.unlimited': 'Unlimited',
+  'activity.scorm.leftOf': '{left} of {max}',
+  'activity.scorm.start': 'Start',
+  'activity.scorm.startAgain': 'Start a new attempt',
+  'activity.scorm.resume': 'Continue',
+  'activity.scorm.opening': 'Opening package…',
+  'activity.scorm.blocked_not_open': 'This package is not open yet.',
+  'activity.scorm.blocked_closed': 'This package is closed.',
+  'activity.scorm.blocked_exhausted': 'You have used all of your attempts.',
+  'activity.scorm.blocked_participants_only':
+    'Only participants of this course can take this package.',
+  'activity.scorm.errRateLimited':
+    'Too many attempts to open the package. Wait a moment, then try again.',
+  'activity.scorm.historyHeading': 'Attempt history',
+  'activity.scorm.stillOpen': 'Not finished yet',
+  'activity.scorm.progress_passed': 'Passed',
+  'activity.scorm.progress_failed': 'Not passed',
+  'activity.scorm.progress_completed': 'Completed',
+  'activity.scorm.progress_incomplete': 'In progress',
+  'activity.scorm.progress_not_attempted': 'Not started',
+  'activity.scorm.scoList': 'Modules',
+  'activity.scorm.fullscreen': 'Full screen',
+  'activity.scorm.exitFullscreen': 'Exit full screen',
+  'activity.scorm.endSession': 'End session',
+  'activity.scorm.endingSession': 'Saving session…',
+  'activity.scorm.closePreview': 'Close preview',
+  'activity.scorm.saveIdle': 'Progress is saved automatically',
+  'activity.scorm.saving': 'Saving…',
+  'activity.scorm.saved': 'Saved',
+  'activity.scorm.saveRetrying': 'Not saved yet, trying again…',
+  'activity.scorm.saveRejected': 'Some data from this module was not accepted.',
+  'activity.scorm.saveStopped_completed': 'The attempt is finished and saved',
+  'activity.scorm.saveStopped_closed': 'The package is closed, progress is no longer saved',
+  'activity.scorm.saveStopped_refused': 'Progress cannot be saved. Open this activity again.',
+  'activity.scorm.previewNotice': 'Preview: progress and scores are not saved',
+  'activity.scorm.assetNotice': 'This page does not record a score',
+  'activity.scorm.unsavedTitle': 'Your last changes are not saved',
+  'activity.scorm.unsavedBody': 'Check your internet connection, then try saving again.',
+  'activity.scorm.refusedBody':
+    'The server no longer accepts this session, for example because the package has closed. What was saved before is kept.',
+  'activity.scorm.retrySave': 'Try saving again',
+  'activity.scorm.stay': 'Stay here',
+  'activity.scorm.leaveUnsaved': 'Leave without saving',
+  'activity.scorm.attemptDoneTitle': 'This attempt is finished',
+  'activity.scorm.scoreOf': 'Score {score} of {max}',
+  'activity.scorm.viewResult': 'View summary',
+  'activity.scorm.scoEnded': 'This module has ended and its result was sent.',
+  'activity.scorm.openNext': 'Continue to {title}',
+  'activity.scorm.expiring':
+    'New pages of this package can be opened until {time}. Reopen it to go on; your progress is saved first.',
+  'activity.scorm.reopen': 'Reopen',
+  'activity.scorm.tabsAria': 'SCORM package sections',
+  'activity.scorm.tabPreview': 'Player preview',
+  'activity.scorm.tabAttempts': 'Participant report ({count})',
+  'activity.scorm.previewHeading': 'Player preview',
+  'activity.scorm.previewDesc':
+    'Open the package the way participants see it. Progress and scores in the preview are not saved.',
+  'activity.scorm.openPreview': 'Open preview',
+  'activity.scorm.attemptsHeading': 'Participant report',
+  'activity.scorm.attemptsDesc':
+    'Scores are on a scale from 0 to {max}. The final grade uses the {method} and goes to the gradebook.',
+  'activity.scorm.attemptsLoading': 'Loading report…',
+  'activity.scorm.attemptsEmpty': 'No participant has taken this package yet.',
+  'activity.scorm.statParticipants': 'Participants',
+  'activity.scorm.statAttempts': 'Attempts',
+  'activity.scorm.statCompleted': 'Completed attempts',
+  'activity.scorm.colParticipant': 'Participant',
+  'activity.scorm.colAttempt': 'Attempt',
+  'activity.scorm.colStatus': 'Status',
+  'activity.scorm.colCompletion': 'Completion',
+  'activity.scorm.colSuccess': 'Result',
+  'activity.scorm.colScore': 'Score',
+  'activity.scorm.colFinal': 'Final grade',
+  'activity.scorm.colTime': 'Time spent',
+  'activity.scorm.colLastAccess': 'Last access',
+  'activity.scorm.exportCsv': 'Download CSV',
+  'activity.scorm.exportingCsv': 'Preparing CSV…',
+  'activity.scorm.exportForbidden': 'You do not have permission to download this report.',
+
   // Refused content packages (IMS, and the package formats after it)
   'activity.package.errInvalidZip':
     'The package is not an intact .zip file. Export it again and retry.',
@@ -1880,4 +2031,7 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.package.errBrokenReference':
     'The imsmanifest.xml refers to a file that is not in the package or cannot be shown.',
   'activity.package.errNoEntry': 'The package has no page to open.',
+  'activity.package.errNotScorm':
+    'This is not a SCORM 1.2 or 2004 package. Export it again as SCORM.',
+  'activity.package.errNoSco': 'The package has no SCORM module (SCO) with an HTML page to run.',
 }

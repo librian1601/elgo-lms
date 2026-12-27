@@ -29,6 +29,7 @@ import { useForumQuery } from '../forum/useForumQueries.ts'
 import { useGlossaryQuery } from '../glossary/useGlossaryQueries.ts'
 import { useImscpQuery } from '../imscp/useImscpQueries.ts'
 import { useLessonQuery } from '../lesson/useLessonQueries.ts'
+import { useScormQuery } from '../scorm/useScormQueries.ts'
 import { useStickyNotesQuery } from '../stickynotes/useStickyNotesQueries.ts'
 import { useWikiQuery } from '../wiki/useWikiQueries.ts'
 import { useWorkshopQuery } from '../workshop/useWorkshopQueries.ts'
@@ -50,6 +51,7 @@ import {
   draftFromGlossary,
   draftFromImscp,
   draftFromLesson,
+  draftFromScorm,
   draftFromStickyNotes,
   draftFromWiki,
   draftFromWorkshop,
@@ -107,6 +109,9 @@ function editTitleKey(activity: Pick<Activity, 'kind'>) {
   }
   if (activity.kind === 'imscp') {
     return 'activity.edit.titleImscp'
+  }
+  if (activity.kind === 'scorm') {
+    return 'activity.edit.titleScorm'
   }
   return 'activity.edit.titleMaterial'
 }
@@ -213,7 +218,9 @@ function ActivityEditForm({
       }
       submitLabel={t('common.saveChanges')}
       pendingLabel={
-        draft.type === 'imscp' && draft.file !== null ? t('activity.create.uploading') : undefined
+        (draft.type === 'imscp' || draft.type === 'scorm') && draft.file !== null
+          ? t('activity.create.uploading')
+          : undefined
       }
       errorByStatus={{ 403: t('activity.edit.forbidden') }}
       errorByCode={{ feedback_anonymity_locked: t('activity.feedback.errAnonymityLocked') }}
@@ -267,6 +274,7 @@ function ActivityEditor({
   const isWorkshop = activity.kind === 'workshop'
   const isDatabase = activity.kind === 'database'
   const isImscp = activity.kind === 'imscp'
+  const isScorm = activity.kind === 'scorm'
   const detail = useActivityQuery(activity.id)
   const assignment = useAssignmentQuery(activity.id, isAssignment)
   const forum = useForumQuery(activity.id, isForum)
@@ -279,6 +287,7 @@ function ActivityEditor({
   const workshop = useWorkshopQuery(activity.id, isWorkshop)
   const database = useDatabaseQuery(activity.id, isDatabase)
   const imscp = useImscpQuery(activity.id, isImscp)
+  const scorm = useScormQuery(activity.id, isScorm)
   const completionQuery = useCourseCompletionQuery(activity.course_id, completionEnabled)
   const query = isAssignment
     ? assignment
@@ -302,7 +311,9 @@ function ActivityEditor({
                       ? database
                       : isImscp
                         ? imscp
-                        : detail
+                        : isScorm
+                          ? scorm
+                          : detail
   // Taken once, from a read made now, so that an old cached copy is never saved
   // back. Later refetches, failed ones included, leave the open form alone.
   const [initial, setInitial] = useState<ActivityDraft | null>(null)
@@ -334,6 +345,8 @@ function ActivityEditor({
       nextDraft = draftFromDatabase(database.data)
     } else if (isImscp && imscp.data !== undefined) {
       nextDraft = draftFromImscp(imscp.data)
+    } else if (isScorm && scorm.data !== undefined) {
+      nextDraft = draftFromScorm(scorm.data)
     } else if (query === detail && detail.data !== undefined) {
       nextDraft = draftFromActivity(detail.data)
     }

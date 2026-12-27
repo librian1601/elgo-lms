@@ -20,6 +20,7 @@ export const activitiesIdMessages = {
   'activity.kind.workshop': 'Lokakarya',
   'activity.kind.database': 'Basis Data',
   'activity.kind.imscp': 'Paket Konten IMS',
+  'activity.kind.scorm': 'Paket SCORM',
   'activity.loadingList': 'Memuat materi…',
   'activity.emptyTeacher': 'Belum ada materi, tugas, atau kuis di bagian ini.',
   'activity.emptyStudent': 'Belum ada materi di bagian ini.',
@@ -102,6 +103,9 @@ export const activitiesIdMessages = {
   'activity.create.optImscpLabel': 'Paket Konten IMS',
   'activity.create.optImscpHint':
     'Unggah berkas .zip berisi imsmanifest.xml untuk dibaca halaman demi halaman.',
+  'activity.create.optScormLabel': 'Paket SCORM',
+  'activity.create.optScormHint':
+    'Unggah modul interaktif SCORM 1.2 atau 2004 yang mencatat progres dan nilai.',
   'activity.create.submitFile': 'Unggah file',
   'activity.create.submitUrl': 'Tambah tautan',
   'activity.create.submitPage': 'Tambah halaman',
@@ -121,6 +125,7 @@ export const activitiesIdMessages = {
   'activity.create.submitWorkshop': 'Buat lokakarya',
   'activity.create.submitDatabase': 'Buat basis data',
   'activity.create.submitImscp': 'Unggah paket',
+  'activity.create.submitScorm': 'Unggah paket',
 
   'activity.edit.titleMaterial': 'Edit materi',
   'activity.edit.titleAssignment': 'Edit tugas',
@@ -135,6 +140,7 @@ export const activitiesIdMessages = {
   'activity.edit.titleWorkshop': 'Edit lokakarya',
   'activity.edit.titleDatabase': 'Edit basis data',
   'activity.edit.titleImscp': 'Edit paket konten IMS',
+  'activity.edit.titleScorm': 'Edit paket SCORM',
   'activity.edit.loadingLatest': 'Memuat isi terbaru…',
   'activity.edit.forbidden': 'Anda tidak berwenang mengubah materi ini.',
   'activity.edit.fileImmutable':
@@ -155,6 +161,7 @@ export const activitiesIdMessages = {
   'activity.delete.titleWorkshop': 'Hapus lokakarya',
   'activity.delete.titleDatabase': 'Hapus basis data',
   'activity.delete.titleImscp': 'Hapus paket konten IMS',
+  'activity.delete.titleScorm': 'Hapus paket SCORM',
   'activity.delete.forbidden': 'Anda tidak berwenang menghapus materi ini.',
   'activity.delete.bodyPrefix': 'Hapus',
   'activity.delete.bodySuffix': 'dari silabus?',
@@ -180,6 +187,8 @@ export const activitiesIdMessages = {
     'Seluruh definisi kolom, entri peserta, beserta berkas dan gambar di dalam basis data ini tidak dapat lagi dibuka.',
   'activity.delete.imscpNote':
     'Semua halaman di dalam paket dan catatan progres baca peserta tidak dapat diakses lagi.',
+  'activity.delete.scormNote':
+    'Paket, percobaan peserta, dan nilainya di Buku Nilai tidak dapat diakses lagi.',
 
   'activity.field.file': 'File materi',
   'activity.field.fileHint': 'Maksimal 25 MB.',
@@ -480,6 +489,13 @@ export const activitiesIdMessages = {
     'Modul Paket Konten IMS menampilkan materi yang dibuat di alat lain dan diekspor sebagai berkas .zip berstandar IMS Content Packaging. Daftar isi dibaca dari imsmanifest.xml, dan posisi baca setiap peserta disimpan. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun menghubungi situs lain.',
   'activity.module.imscp.tips':
     'Cocok untuk modul bacaan dari eXeLearning atau LMS lain. Pastikan gambar, gaya, dan video ikut berada di dalam paket, karena berkas dari internet tidak dimuat.',
+  'activity.module.scorm.name': 'Paket SCORM',
+  'activity.module.scorm.description':
+    'Jalankan modul interaktif SCORM yang mencatat progres, status kelulusan, dan nilai peserta.',
+  'activity.module.scorm.info':
+    'Modul Paket SCORM menjalankan materi interaktif berstandar SCORM 1.2 atau SCORM 2004 yang dibuat di alat seperti Articulate, iSpring, atau eXeLearning. Posisi terakhir, status, nilai, dan waktu belajar disimpan per percobaan, lalu nilainya masuk ke Buku Nilai. Isi paket berjalan terpisah dari LMS: skripnya tidak dapat membaca akun peserta maupun menghubungi situs lain.',
+  'activity.module.scorm.tips':
+    'Cocok untuk simulasi, pelatihan wajib, dan kuis interaktif. Ekspor untuk LMS sebagai SCORM 1.2 atau 2004, sertakan semua media di dalam paket, lalu coba dulu lewat Pratinjau pemutar.',
 
   // Text & Media Inline
   'activity.textMedia.empty': 'Area teks & media ini belum berisi konten.',
@@ -1861,6 +1877,140 @@ export const activitiesIdMessages = {
   'activity.imscp.factUploaded': 'Diunggah',
   'activity.imscp.contentSummary': '{pages} halaman, {files} berkas, {size} setelah diekstrak',
 
+  // SCORM package
+  'activity.scorm.loading': 'Memuat paket SCORM…',
+  'activity.scorm.loadingForm': 'Memuat pengaturan SCORM…',
+  'activity.scorm.settingsLegend': 'Pengaturan paket SCORM',
+  'activity.scorm.version': 'SCORM {version}',
+  'activity.scorm.fileLabel': 'Paket SCORM (.zip)',
+  'activity.scorm.fileHint':
+    'Berkas .zip SCORM 1.2 atau 2004 dengan imsmanifest.xml di dalamnya, maksimal {size}.',
+  'activity.scorm.replaceLabel': 'Ganti paket (.zip)',
+  'activity.scorm.replaceHint':
+    'Kosongkan untuk tetap memakai paket saat ini. Maksimal {size}. Percobaan yang sudah selesai dan nilainya tetap tersimpan; percobaan yang sedang berjalan dilanjutkan hanya untuk modul yang juga ada di paket baru.',
+  'activity.scorm.currentPackage': 'Paket saat ini',
+  'activity.scorm.factVersion': 'Versi terdeteksi',
+  'activity.scorm.factScos': 'Jumlah modul (SCO)',
+  'activity.scorm.factFile': 'Berkas',
+  'activity.scorm.factTitle': 'Judul di dalam paket',
+  'activity.scorm.factContent': 'Isi',
+  'activity.scorm.factUploaded': 'Diunggah',
+  'activity.scorm.contentSummary': '{files} berkas, {size} setelah diekstrak',
+  'activity.scorm.maxScoreHint': 'Skor dari paket diubah ke skala 0 sampai angka ini.',
+  'activity.scorm.maxScoreEditHint': 'Bila diubah, nilai yang sudah ada dihitung ulang.',
+  'activity.scorm.passingScoreLabel': 'Nilai lulus (opsional)',
+  'activity.scorm.passingScorePlaceholder': 'Ditentukan paket',
+  'activity.scorm.passingScoreHint':
+    'Bila diisi, peserta lulus dan aktivitas selesai hanya jika mencapai nilai ini.',
+  'activity.scorm.maxAttemptsLabel': 'Batas percobaan',
+  'activity.scorm.maxAttemptsHint': 'Kosongkan agar peserta dapat mengulang tanpa batas.',
+  'activity.scorm.gradingMethodLabel': 'Metode penilaian',
+  'activity.scorm.gradingMethodHint':
+    'Menentukan nilai yang masuk ke Buku Nilai bila ada beberapa percobaan.',
+  'activity.scorm.grading_highest': 'Nilai tertinggi',
+  'activity.scorm.grading_latest': 'Nilai terakhir',
+  'activity.scorm.grading_average': 'Nilai rata-rata',
+  'activity.scorm.gradingExplain_highest':
+    'Nilai akhir diambil dari percobaan dengan nilai tertinggi.',
+  'activity.scorm.gradingExplain_latest':
+    'Nilai akhir diambil dari percobaan terakhir yang bernilai.',
+  'activity.scorm.gradingExplain_average':
+    'Nilai akhir adalah rata-rata dari semua percobaan yang bernilai.',
+  'activity.scorm.openAtLabel': 'Dibuka mulai (opsional)',
+  'activity.scorm.closeAtLabel': 'Ditutup pada (opsional)',
+  'activity.scorm.window_open': 'Dibuka',
+  'activity.scorm.window_not_open': 'Belum dibuka',
+  'activity.scorm.window_closed': 'Sudah ditutup',
+  'activity.scorm.metaScos': '{count} modul',
+  'activity.scorm.metaScore': 'Maksimal {max}, {method}',
+  'activity.scorm.metaUnlimited': 'Percobaan tanpa batas',
+  'activity.scorm.metaAttempts': 'Maksimal {count} percobaan',
+  'activity.scorm.opensAt': 'Dibuka {date}',
+  'activity.scorm.closesAt': 'Ditutup {date}',
+  'activity.scorm.overviewHeading': 'Progres Anda',
+  'activity.scorm.lastStatus': 'Status percobaan terakhir',
+  'activity.scorm.finalScore': 'Nilai akhir',
+  'activity.scorm.passingScore': 'Nilai lulus',
+  'activity.scorm.attemptsLeft': 'Sisa kesempatan',
+  'activity.scorm.unlimited': 'Tanpa batas',
+  'activity.scorm.leftOf': '{left} dari {max}',
+  'activity.scorm.start': 'Mulai',
+  'activity.scorm.startAgain': 'Mulai percobaan baru',
+  'activity.scorm.resume': 'Lanjutkan',
+  'activity.scorm.opening': 'Membuka paket…',
+  'activity.scorm.blocked_not_open': 'Paket ini belum dibuka.',
+  'activity.scorm.blocked_closed': 'Paket ini sudah ditutup.',
+  'activity.scorm.blocked_exhausted': 'Semua kesempatan percobaan sudah terpakai.',
+  'activity.scorm.blocked_participants_only':
+    'Hanya peserta kelas yang dapat mengerjakan paket ini.',
+  'activity.scorm.errRateLimited':
+    'Terlalu banyak percobaan membuka paket. Tunggu sebentar lalu coba lagi.',
+  'activity.scorm.historyHeading': 'Riwayat percobaan',
+  'activity.scorm.stillOpen': 'Belum diakhiri',
+  'activity.scorm.progress_passed': 'Lulus',
+  'activity.scorm.progress_failed': 'Tidak lulus',
+  'activity.scorm.progress_completed': 'Selesai',
+  'activity.scorm.progress_incomplete': 'Belum selesai',
+  'activity.scorm.progress_not_attempted': 'Belum dikerjakan',
+  'activity.scorm.scoList': 'Modul',
+  'activity.scorm.fullscreen': 'Layar penuh',
+  'activity.scorm.exitFullscreen': 'Keluar dari layar penuh',
+  'activity.scorm.endSession': 'Selesaikan sesi',
+  'activity.scorm.endingSession': 'Menyimpan sesi…',
+  'activity.scorm.closePreview': 'Tutup pratinjau',
+  'activity.scorm.saveIdle': 'Progres disimpan otomatis',
+  'activity.scorm.saving': 'Menyimpan…',
+  'activity.scorm.saved': 'Tersimpan',
+  'activity.scorm.saveRetrying': 'Belum tersimpan, mencoba lagi…',
+  'activity.scorm.saveRejected': 'Sebagian data dari modul ini ditolak.',
+  'activity.scorm.saveStopped_completed': 'Percobaan sudah selesai dan tersimpan',
+  'activity.scorm.saveStopped_closed': 'Paket sudah ditutup, progres tidak disimpan lagi',
+  'activity.scorm.saveStopped_refused': 'Progres tidak dapat disimpan. Buka ulang aktivitas ini.',
+  'activity.scorm.previewNotice': 'Pratinjau: progres dan nilai tidak disimpan',
+  'activity.scorm.assetNotice': 'Halaman ini tidak mencatat nilai',
+  'activity.scorm.unsavedTitle': 'Perubahan terakhir belum tersimpan',
+  'activity.scorm.unsavedBody': 'Periksa koneksi internet Anda, lalu coba simpan lagi.',
+  'activity.scorm.refusedBody':
+    'Server tidak lagi menerima sesi ini, misalnya karena paket sudah ditutup. Yang tersimpan sebelumnya tetap ada.',
+  'activity.scorm.retrySave': 'Coba simpan lagi',
+  'activity.scorm.stay': 'Tetap di sini',
+  'activity.scorm.leaveUnsaved': 'Keluar tanpa menyimpan',
+  'activity.scorm.attemptDoneTitle': 'Percobaan ini sudah selesai',
+  'activity.scorm.scoreOf': 'Nilai {score} dari {max}',
+  'activity.scorm.viewResult': 'Lihat ringkasan',
+  'activity.scorm.scoEnded': 'Modul ini sudah diakhiri dan hasilnya dikirim.',
+  'activity.scorm.openNext': 'Lanjut ke {title}',
+  'activity.scorm.expiring':
+    'Halaman baru di paket ini dapat dibuka sampai {time}. Buka ulang untuk melanjutkan; progres Anda disimpan lebih dulu.',
+  'activity.scorm.reopen': 'Buka ulang',
+  'activity.scorm.tabsAria': 'Bagian paket SCORM',
+  'activity.scorm.tabPreview': 'Pratinjau pemutar',
+  'activity.scorm.tabAttempts': 'Laporan peserta ({count})',
+  'activity.scorm.previewHeading': 'Pratinjau pemutar',
+  'activity.scorm.previewDesc':
+    'Buka paket seperti yang dilihat peserta. Progres dan nilai selama pratinjau tidak disimpan.',
+  'activity.scorm.openPreview': 'Buka pratinjau',
+  'activity.scorm.attemptsHeading': 'Laporan peserta',
+  'activity.scorm.attemptsDesc':
+    'Nilai pada skala 0 sampai {max}. Nilai akhir memakai {method} dan masuk ke Buku Nilai.',
+  'activity.scorm.attemptsLoading': 'Memuat laporan…',
+  'activity.scorm.attemptsEmpty': 'Belum ada peserta yang mengerjakan paket ini.',
+  'activity.scorm.statParticipants': 'Peserta mengerjakan',
+  'activity.scorm.statAttempts': 'Jumlah percobaan',
+  'activity.scorm.statCompleted': 'Percobaan selesai',
+  'activity.scorm.colParticipant': 'Peserta',
+  'activity.scorm.colAttempt': 'Percobaan',
+  'activity.scorm.colStatus': 'Status',
+  'activity.scorm.colCompletion': 'Penyelesaian',
+  'activity.scorm.colSuccess': 'Kelulusan',
+  'activity.scorm.colScore': 'Nilai',
+  'activity.scorm.colFinal': 'Nilai akhir',
+  'activity.scorm.colTime': 'Waktu belajar',
+  'activity.scorm.colLastAccess': 'Akses terakhir',
+  'activity.scorm.exportCsv': 'Unduh CSV',
+  'activity.scorm.exportingCsv': 'Menyiapkan CSV…',
+  'activity.scorm.exportForbidden': 'Anda tidak berwenang mengunduh laporan ini.',
+
   // Refused content packages (IMS, and the package formats after it)
   'activity.package.errInvalidZip':
     'Paket bukan berkas .zip yang utuh. Ekspor ulang, lalu coba lagi.',
@@ -1879,6 +2029,10 @@ export const activitiesIdMessages = {
   'activity.package.errBrokenReference':
     'imsmanifest.xml merujuk ke berkas yang tidak ada di paket atau tidak dapat ditampilkan.',
   'activity.package.errNoEntry': 'Paket tidak memiliki halaman yang dapat dibuka.',
+  'activity.package.errNotScorm':
+    'Paket ini bukan paket SCORM 1.2 atau 2004. Ekspor ulang dengan pilihan SCORM.',
+  'activity.package.errNoSco':
+    'Paket tidak berisi modul SCORM (SCO) dengan halaman HTML yang dapat dijalankan.',
 } as const
 
 export type ActivitiesTranslationKey = keyof typeof activitiesIdMessages

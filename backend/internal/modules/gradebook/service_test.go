@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
@@ -507,6 +508,48 @@ func TestSubscriberFollowsLessons(t *testing.T) {
 	publish(activity.ActivityDeleted{Change: activity.Change{ActivityID: lessonID, Kind: "lesson"}})
 	if _, err := f.store.FindSourceItem(t.Context(), SourceLesson, lessonID); !errors.Is(err, apperr.ErrNotFound) {
 		t.Errorf("item of a deleted lesson: err = %v", err)
+	}
+}
+
+func TestSubscriberFollowsScormPackages(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	bus := eventbus.New(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	t.Cleanup(f.service.Subscribe(bus))
+	packageID := f.newActivity()
+	publish := func(event eventbus.Event) {
+		t.Helper()
+		if err := bus.Publish(t.Context(), event); err != nil {
+			t.Fatalf("publish %s: %v", event.EventName(), err)
+		}
+	}
+	graded := func(score, maxScore float64, gradedAt time.Time) scorm.ScormGraded {
+		return scorm.ScormGraded{
+			CourseID: f.course, ActivityID: packageID, AttemptID: uuid.New(), UserID: f.student,
+			Title: "Paket", Score: score, MaxScore: maxScore, GradedAt: gradedAt,
+		}
+	}
+
+	publish(scorm.ScormCreated{CourseID: f.course, ActivityID: packageID, Title: "Paket", MaxScore: 100})
+	publish(graded(90, 100, at(1)))
+	publish(graded(55, 100, at(3)))
+	publish(graded(70, 100, at(2))) // overtaken by the one before
+	item := f.itemOf(t, SourceScorm, packageID)
+	if item.MaxScore != 100 || item.Title != "Paket" {
+		t.Errorf("item of a new package = %+v", item)
+	}
+	wantScore(t, "latest aggregate", f.rawScore(t, item.ID, f.student), 55)
+
+	publish(graded(5.5, 10, at(4)))
+	publish(scorm.ScormUpdated{CourseID: f.course, ActivityID: packageID, Title: "Paket B", PreviousMaxScore: 100, MaxScore: 10})
+	if item = f.itemOf(t, SourceScorm, packageID); item.MaxScore != 10 || item.Title != "Paket B" {
+		t.Errorf("item after the change = %+v", item)
+	}
+	wantScore(t, "score on the new scale", f.rawScore(t, item.ID, f.student), 5.5)
+
+	publish(activity.ActivityDeleted{Change: activity.Change{ActivityID: packageID, Kind: "scorm"}})
+	if _, err := f.store.FindSourceItem(t.Context(), SourceScorm, packageID); !errors.Is(err, apperr.ErrNotFound) {
+		t.Errorf("item of a deleted package: err = %v", err)
 	}
 }
 

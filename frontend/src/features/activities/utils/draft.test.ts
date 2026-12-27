@@ -43,6 +43,7 @@ const TYPES = Object.keys({
   workshop: true,
   database: true,
   imscp: true,
+  scorm: true,
 } satisfies Record<DraftType, true>) as readonly DraftType[]
 
 /** A draft with only what its type requires; every optional field is blank. */
@@ -52,7 +53,7 @@ function blankDraft(type: DraftType, changes: Partial<ActivityDraft> = {}): Acti
     type,
     title: 'Pecahan',
     ...(type === 'file' ? { file: new File(['isi'], 'materi.txt') } : {}),
-    ...(type === 'imscp' ? { file: new File(['isi'], 'paket.zip') } : {}),
+    ...(type === 'imscp' || type === 'scorm' ? { file: new File(['isi'], 'paket.zip') } : {}),
     ...(type === 'choice'
       ? {
           choiceOptions: [
@@ -337,5 +338,60 @@ describe('IMS content package', () => {
       () => toActivityChange('a1', { ...original, file: zip }, original, 'id', 2),
       rejectsField('file', /maksimal/),
     )
+  })
+})
+
+describe('SCORM package', () => {
+  const zip = new File(['isi'], 'paket.zip')
+
+  it('sends its settings, with null for what is left blank', () => {
+    const body = newBody(
+      blankDraft('scorm', {
+        scormMaxScore: '50',
+        scormMaxAttempts: '3',
+        scormGradingMethod: 'average',
+        scormPassingScore: '37,5',
+        file: zip,
+      }),
+    )
+    assert.deepEqual(body, {
+      title: 'Pecahan',
+      summary: '',
+      is_visible: true,
+      max_score: 50,
+      max_attempts: 3,
+      grading_method: 'average',
+      passing_score: 37.5,
+      open_at: null,
+      close_at: null,
+      file: zip,
+    })
+    const blank = newBody(blankDraft('scorm'))
+    assert.equal(blank['max_attempts'], null)
+    assert.equal(blank['passing_score'], null)
+  })
+
+  it('rejects each wrong setting at its own field', () => {
+    const create = (changes: Partial<ActivityDraft>) => () =>
+      toNewActivity(blankDraft('scorm', changes), 'id')
+    assert.throws(create({ scormMaxScore: 'banyak' }), rejectsField('max_score'))
+    assert.throws(create({ scormMaxAttempts: '0' }), rejectsField('max_attempts'))
+    assert.throws(create({ scormPassingScore: '101' }), rejectsField('passing_score'))
+    assert.throws(
+      create({ scormOpenAt: '2026-12-27T10:00', scormCloseAt: '2026-12-27T09:00' }),
+      rejectsField('close_at', /lebih lambat/),
+    )
+    assert.throws(create({ file: null }), rejectsField('file', /Pilih paket/))
+    assert.throws(create({ file: new File(['isi'], 'paket.rar') }), rejectsField('file', /\.zip/))
+  })
+
+  it('leaves the package and unchanged times alone when editing', () => {
+    const original = blankDraft('scorm', { file: null, scormOpenAt: '2026-12-27T10:00' })
+    const unchanged = changeBody({ ...original, title: 'Baru' }, original)
+    assert.equal('file' in unchanged, false)
+    assert.equal('open_at' in unchanged, false)
+    const cleared = changeBody({ ...original, scormOpenAt: '', file: zip }, original)
+    assert.equal(cleared['open_at'], null)
+    assert.equal(cleared['file'], zip)
   })
 })

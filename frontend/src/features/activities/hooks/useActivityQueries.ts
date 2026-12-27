@@ -39,6 +39,9 @@ import { databaseKeys } from '../database/useDatabaseQueries.ts'
 import { createImscp, updateImscp } from '../imscp/api.ts'
 import type { ImscpChange, NewImscp } from '../imscp/types.ts'
 import { imscpKeys } from '../imscp/useImscpQueries.ts'
+import { createScorm, updateScorm } from '../scorm/api.ts'
+import type { NewScorm, ScormChange } from '../scorm/types.ts'
+import { scormKeys } from '../scorm/useScormQueries.ts'
 import type {
   Activity,
   ActivityList,
@@ -171,6 +174,7 @@ export type NewActivityInput =
   | { readonly type: 'workshop'; readonly body: CreateWorkshopRequest }
   | { readonly type: 'database'; readonly body: CreateDatabaseRequest }
   | { readonly type: 'imscp'; readonly body: NewImscp }
+  | { readonly type: 'scorm'; readonly body: NewScorm }
 
 export type ActivityChange =
   | { readonly type: 'activity'; readonly id: string; readonly body: UpdateActivityRequest }
@@ -186,6 +190,7 @@ export type ActivityChange =
   | { readonly type: 'workshop'; readonly id: string; readonly body: UpdateWorkshopRequest }
   | { readonly type: 'database'; readonly id: string; readonly body: UpdateDatabaseRequest }
   | { readonly type: 'imscp'; readonly id: string; readonly body: ImscpChange }
+  | { readonly type: 'scorm'; readonly id: string; readonly body: ScormChange }
 
 export function useActivityMutations(courseId: string) {
   const client = useQueryClient()
@@ -230,6 +235,8 @@ export function useActivityMutations(courseId: string) {
             return (await createDatabase(courseId, sectionId, input.body)).activity.id
           case 'imscp':
             return (await createImscp(courseId, sectionId, input.body)).activity.id
+          case 'scorm':
+            return (await createScorm(courseId, sectionId, input.body)).activity.id
           case 'json':
             return (await api.createActivity(courseId, sectionId, input.body)).id
         }
@@ -266,6 +273,8 @@ export function useActivityMutations(courseId: string) {
           await updateDatabase(change.id, change.body)
         } else if (change.type === 'imscp') {
           await updateImscp(change.id, change.body)
+        } else if (change.type === 'scorm') {
+          await updateScorm(change.id, change.body)
         } else {
           await api.updateActivity(change.id, change.body)
         }
@@ -288,6 +297,7 @@ export function useActivityMutations(courseId: string) {
           client.invalidateQueries({ queryKey: workshopKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: databaseKeys.activity(change.id) }),
           client.invalidateQueries({ queryKey: imscpKeys.activity(change.id) }),
+          client.invalidateQueries({ queryKey: scormKeys.activity(change.id) }),
         ]),
     }),
     // The deleted activity's own queries are left alone: they would answer 404.

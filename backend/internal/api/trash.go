@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 )
@@ -102,6 +103,11 @@ type TrashImscp interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]imscp.ScopeFile, error)
 }
 
+// TrashScorm is the part of the scorm module the recycle bin needs.
+type TrashScorm interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]scorm.ScopeFile, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -123,6 +129,7 @@ type TrashModules struct {
 	Workshops   TrashWorkshops
 	Databases   TrashDatabases
 	Imscp       TrashImscp
+	Scorm       TrashScorm
 	Questions   TrashQuestionBank
 }
 
@@ -160,6 +167,9 @@ func NewTrashFileSources(m TrashModules) []trash.FileSource {
 	}
 	if m.Imscp != nil {
 		sources = append(sources, imscpFiles{packages: m.Imscp})
+	}
+	if m.Scorm != nil {
+		sources = append(sources, scormFiles{packages: m.Scorm})
 	}
 	return sources
 }
@@ -544,6 +554,21 @@ func (s imscpFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]
 	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
 	if err != nil {
 		return nil, fmt.Errorf("api.imscpFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.File.Key, Size: f.File.Size, ActivityID: f.ActivityID}
+	}
+	return files, nil
+}
+
+type scormFiles struct{ packages TrashScorm }
+
+// Files reports packages by activity only, like imscpFiles.
+func (s scormFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.scormFiles: %w", err)
 	}
 	files := make([]trash.StoredFile, len(found))
 	for i, f := range found {

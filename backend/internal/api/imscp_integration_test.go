@@ -50,8 +50,13 @@ func imscpPath(activityID uuid.UUID, rest ...string) string {
 	return "/api/v1/imscp/" + activityID.String() + strings.Join(append([]string{""}, rest...), "/")
 }
 
-// patchImscp sends a multipart update; a nil archive leaves the package alone.
 func (it *integration) patchImscp(t *testing.T, token string, activityID uuid.UUID, fields map[string]string, archive []byte) reply {
+	t.Helper()
+	return it.patchPackage(t, token, imscpPath(activityID), fields, archive)
+}
+
+// patchPackage sends a multipart update; a nil archive leaves the package alone.
+func (it *integration) patchPackage(t *testing.T, token, path string, fields map[string]string, archive []byte) reply {
 	t.Helper()
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
@@ -70,7 +75,7 @@ func (it *integration) patchImscp(t *testing.T, token string, activityID uuid.UU
 	if err := errors.Join(append(errs, writer.Close())...); err != nil {
 		t.Fatalf("form: %v", err)
 	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch, it.server.URL+imscpPath(activityID), &body)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPatch, it.server.URL+path, &body)
 	if err != nil {
 		t.Fatalf("request: %v", err)
 	}

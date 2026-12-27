@@ -34,7 +34,7 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	list := decode[generated.ActivityModuleList](t, it.expect(t, http.StatusOK, call{
 		method: http.MethodGet, path: "/api/v1/activity-modules", token: teacher.token,
 	}))
-	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki", "lesson", "workshop", "database", "imscp"}
+	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki", "lesson", "workshop", "database", "imscp", "scorm"}
 	gotOrder := make([]string, len(list.Items))
 	for i, m := range list.Items {
 		gotOrder[i] = m.Type
@@ -71,7 +71,7 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	}
 
 	// Unknown / not-yet-shipped module types are rejected with 404 on PUT and DELETE.
-	for _, bad := range []string{"scorm", "h5p", "does_not_exist"} {
+	for _, bad := range []string{"h5p", "does_not_exist"} {
 		it.expect(t, http.StatusNotFound, call{
 			method: http.MethodPut, path: activityModuleStarPath(bad), token: teacher.token,
 		})
@@ -183,7 +183,7 @@ func TestIntegrationActivityRepositoryCreateInTxRejectsUnregisteredKind(t *testi
 		ID:        uuid.Must(uuid.NewV7()),
 		CourseID:  uuid.New(),
 		SectionID: uuid.New(),
-		Kind:      "scorm",
+		Kind:      "h5p",
 		Title:     "Unregistered kind",
 		CreatedBy: uuid.New(),
 	})

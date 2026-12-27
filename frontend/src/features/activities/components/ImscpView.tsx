@@ -6,13 +6,14 @@ import {
   Maximize,
   Minimize,
 } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { API_BASE_URL } from '../../../api/types.ts'
 import { Button, cn } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../../core/plugins/index.ts'
 import { ErrorNotice } from '../../courses/components/Feedback.tsx'
 import { toFormError } from '../../courses/utils/format.ts'
+import { useFullscreen } from '../hooks/useFullscreen.ts'
 import { useNow } from '../hooks/useNow.ts'
 import {
   countVisited,
@@ -95,31 +96,6 @@ function TocList({ rows, activeId, visited, onSelect }: TocListProps) {
       })}
     </ol>
   )
-}
-
-/** Whether the element fills the screen, and a way to change that. */
-function useFullscreen(target: React.RefObject<HTMLElement | null>) {
-  const [active, setActive] = useState(false)
-  useEffect(() => {
-    const update = () =>
-      setActive(document.fullscreenElement !== null && document.fullscreenElement === target.current)
-    document.addEventListener('fullscreenchange', update)
-    return () => document.removeEventListener('fullscreenchange', update)
-  }, [target])
-
-  const toggle = async () => {
-    try {
-      if (document.fullscreenElement === null) {
-        await target.current?.requestFullscreen()
-      } else {
-        await document.exitFullscreen()
-      }
-    } catch {
-      // The browser said no; the page stays readable as it is.
-    }
-  }
-  // Safari on iPhone has no fullscreen for elements.
-  return { active, supported: document.fullscreenEnabled, toggle }
 }
 
 function PackagePlayer({ detail }: { readonly detail: ImscpDetail }) {
