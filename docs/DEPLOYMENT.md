@@ -138,6 +138,15 @@ Expose `elgo-lms` over HTTPS before running the Web Installer so your Setup Toke
    - `client_max_body_size 30m;` (aligned with the backend's 25 MiB per-file limit + multipart framing overhead).
    - WebSocket upgrades on `/api/v1/ws/` (`/api/v1/ws/quiz-attempts/{attemptId}`) with 1-hour read/send timeouts (`proxy_read_timeout 3600s;`) and `proxy_buffering off;` for live exams.
 
+### Uploaded Content Packages (`/pkg/`)
+
+Pages of IMS content packages are served by the backend at `/pkg/<token>/...`, outside `/api/v1/`. The templates in `deploy/` forward every path, so they need no change. With your own proxy configuration:
+
+- Forward `/pkg/` to the backend, also when the web interface is served from elsewhere.
+- Do not add or replace `Content-Security-Policy`, `X-Frame-Options`, `Cross-Origin-Resource-Policy` or `Access-Control-Allow-Origin` on this path. `X-Frame-Options: DENY` keeps the player empty, and a weaker policy removes its protection.
+- The token in the path opens the package for up to 2 hours. `elgo-lms` hides it in its own access log; leave these paths out of the proxy's log too, or protect that log.
+- With several nodes, every node needs the same `JWT_SECRET` (and `STORAGE_SIGNING_SECRET`, if set), or a token of one node fails on the next.
+
 ---
 
 ## 4. Complete the Web Installer (`/install`)

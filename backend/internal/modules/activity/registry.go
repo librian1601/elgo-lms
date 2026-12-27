@@ -22,7 +22,7 @@ const (
 // defaultModules. Wave 1A (M6B-03) adds text_media, folder, and book; Wave 1B
 // (M6B-04) adds forum, choice, and attendance; Wave 2A (M7-01) adds feedback and
 // glossary; Wave 2B (M7-01) adds sticky_notes and wiki; Wave 3 (M7-02) adds
-// lesson, workshop, and database.
+// lesson, workshop, and database; Wave 4A (M7-03) adds imscp.
 const (
 	ModuleTypeAssignment  = "assignment"
 	ModuleTypeQuiz        = "quiz"
@@ -42,6 +42,7 @@ const (
 	ModuleTypeLesson      = "lesson"
 	ModuleTypeWorkshop    = "workshop"
 	ModuleTypeDatabase    = "database"
+	ModuleTypeImscp       = "imscp"
 )
 
 // ModuleDefinition describes one registered activity or resource module.
@@ -365,6 +366,17 @@ var defaultModules = []ModuleDefinition{
 		NameKey:            "activity.module.database.name",
 		DescriptionKey:     "activity.module.database.description",
 		TipsKey:            "activity.module.database.tips",
+		RequiredCapability: CapActivityManage,
+		Available:          true,
+	},
+	{
+		Type:               ModuleTypeImscp,
+		Kind:               KindImscp,
+		Category:           ModuleCategoryResource,
+		DefaultOrder:       190,
+		NameKey:            "activity.module.imscp.name",
+		DescriptionKey:     "activity.module.imscp.description",
+		TipsKey:            "activity.module.imscp.tips",
 		RequiredCapability: CapActivityManage,
 		Available:          true,
 	},

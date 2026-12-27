@@ -12,6 +12,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Package,
   Route,
   Scale,
   Smile,
@@ -47,6 +48,7 @@ const TINT_CLASSES: Readonly<Record<ActivityKind, string>> = {
   lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
   workshop: 'bg-activity-workshop-bg text-activity-workshop-fg',
   database: 'bg-activity-database-bg text-activity-database-fg',
+  imscp: 'bg-activity-imscp-bg text-activity-imscp-fg',
 }
 
 const BOX_SIZE_CLASSES: Readonly<Record<ActivityIconSize, string>> = {
@@ -94,9 +96,11 @@ export function ActivityKindIcon({ activity, size = 'md', className }: ActivityK
                                   ? Scale
                                   : activity.kind === 'database'
                                     ? Database
-                                    : activity.resource?.resource_type === 'url'
-                                      ? Link2
-                                      : FileText
+                                    : activity.kind === 'imscp'
+                                      ? Package
+                                      : activity.resource?.resource_type === 'url'
+                                        ? Link2
+                                        : FileText
 
   return (
     <span

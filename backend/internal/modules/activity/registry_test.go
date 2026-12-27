@@ -37,6 +37,7 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeLesson,
 		ModuleTypeWorkshop,
 		ModuleTypeDatabase,
+		ModuleTypeImscp,
 	}
 	gotTypes := make([]string, len(got))
 	for i, m := range got {
@@ -71,6 +72,7 @@ func TestDefaultRegistry(t *testing.T) {
 		ModuleTypeLesson:      ModuleCategoryActivity,
 		ModuleTypeWorkshop:    ModuleCategoryActivity,
 		ModuleTypeDatabase:    ModuleCategoryActivity,
+		ModuleTypeImscp:       ModuleCategoryResource,
 	}
 	for _, m := range got {
 		if want := wantCategories[m.Type]; m.Category != want {
@@ -87,7 +89,7 @@ func TestDefaultRegistry(t *testing.T) {
 		t.Fatalf("Available() exposed internal slice to caller mutation")
 	}
 
-	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook, KindForum, KindChoice, KindAttendance, KindFeedback, KindGlossary, KindStickyNotes, KindWiki, KindLesson, KindWorkshop, KindDatabase} {
+	for _, kind := range []string{KindAssignment, KindQuiz, KindResource, KindPage, KindTextMedia, KindFolder, KindBook, KindForum, KindChoice, KindAttendance, KindFeedback, KindGlossary, KindStickyNotes, KindWiki, KindLesson, KindWorkshop, KindDatabase, KindImscp} {
 		if !reg.IsKindAvailable(kind) {
 			t.Errorf("IsKindAvailable(%q) = false, want true", kind)
 		}
@@ -210,8 +212,8 @@ func TestServiceActivityModulesAndStars(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListActivityModules(userA): %v", err)
 	}
-	if len(listA) != 18 {
-		t.Fatalf("len(listA) = %d, want 18 (unavailable scorm must be excluded)", len(listA))
+	if len(listA) != 19 {
+		t.Fatalf("len(listA) = %d, want 19 (unavailable scorm must be excluded)", len(listA))
 	}
 	for _, m := range listA {
 		wantStar := m.Type == ModuleTypeQuiz || m.Type == ModuleTypeURL

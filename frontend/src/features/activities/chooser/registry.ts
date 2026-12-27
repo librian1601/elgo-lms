@@ -12,6 +12,7 @@ import {
   Link2,
   ListChecks,
   MessagesSquare,
+  Package,
   Route,
   Scale,
   Smile,
@@ -39,6 +40,7 @@ export const MODULE_TONE_CLASSES: Readonly<Record<ActivityToneToken, string>> = 
   lesson: 'bg-activity-lesson-bg text-activity-lesson-fg',
   workshop: 'bg-activity-workshop-bg text-activity-workshop-fg',
   database: 'bg-activity-database-bg text-activity-database-fg',
+  imscp: 'bg-activity-imscp-bg text-activity-imscp-fg',
 }
 
 export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
@@ -60,4 +62,5 @@ export const MODULE_ICONS: Readonly<Record<ActivityModuleKey, LucideIcon>> = {
   lesson: Route,
   workshop: Scale,
   database: Database,
+  imscp: Package,
 }

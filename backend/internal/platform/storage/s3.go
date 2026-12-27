@@ -145,7 +145,10 @@ type S3Store struct {
 	now       func() time.Time
 }
 
-var _ Store = (*S3Store)(nil)
+var (
+	_ Store       = (*S3Store)(nil)
+	_ RangeOpener = (*S3Store)(nil)
+)
 
 // NewS3 validates opts and creates an S3-compatible Store. It does not perform
 // network calls; call Probe to verify bucket reachability and permissions.
@@ -364,6 +367,29 @@ func (s *S3Store) Open(ctx context.Context, key string) (io.ReadCloser, ObjectIn
 		ContentType: ct,
 		ModifiedAt:  modified,
 	}, nil
+}
+
+// OpenRange implements RangeOpener.
+func (s *S3Store) OpenRange(ctx context.Context, key string, offset int64) (io.ReadCloser, error) {
+	if err := ValidateKey(key); err != nil {
+		return nil, err
+	}
+	if offset < 0 {
+		return nil, apperr.Invalid("offset", "must not be negative")
+	}
+	fullKey := s.objectKey(key)
+	input := &s3.GetObjectInput{Bucket: &s.bucket, Key: &fullKey}
+	if offset > 0 {
+		input.Range = aws.String(fmt.Sprintf("bytes=%d-", offset))
+	}
+	out, err := s.client.GetObject(ctx, input)
+	if err != nil {
+		if isS3NotFound(err) {
+			return nil, fmt.Errorf("storage.OpenRange: %w", apperr.ErrNotFound)
+		}
+		return nil, fmt.Errorf("storage.OpenRange: %w", err)
+	}
+	return out.Body, nil
 }
 
 // Delete implements Store. Deleting a missing object succeeds.

@@ -172,7 +172,7 @@ func TestWrapKeepsAPIPaths(t *testing.T) {
 
 	for _, target := range []string{
 		"/api/v1/install/status", "/api/v1/install/complete", "/api", "/api/", "/api/v2/anything",
-		"/ws", "/ws/quiz-attempts/1", "/install/../api/v1/install/status",
+		"/ws", "/ws/quiz-attempts/1", "/pkg/token/index.html", "/install/../api/v1/install/status",
 		"/healthz", "/readyz", "/metrics",
 	} {
 		rec := serve(t, h, http.MethodGet, target, nil)
@@ -192,7 +192,7 @@ func TestWrapKeepsAPIPaths(t *testing.T) {
 	}
 
 	// Names that merely start like the API are pages.
-	for _, target := range []string{"/install", "/apiary", "/wsdl", "/"} {
+	for _, target := range []string{"/install", "/apiary", "/wsdl", "/pkgs", "/"} {
 		rec := serve(t, h, http.MethodGet, target, nil)
 		if rec.Code != http.StatusOK || rec.Body.String() != testIndex {
 			t.Errorf("%s = %d %q, want index.html", target, rec.Code, rec.Body.String())

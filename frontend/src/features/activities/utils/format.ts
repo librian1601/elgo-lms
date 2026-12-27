@@ -67,6 +67,8 @@ export function activityKindLabel(
         return 'Workshop'
       case 'database':
         return 'Database'
+      case 'imscp':
+        return 'IMS content package'
     }
   }
   switch (activity.kind) {
@@ -104,6 +106,8 @@ export function activityKindLabel(
       return 'Lokakarya'
     case 'database':
       return 'Basis data'
+    case 'imscp':
+      return 'Paket konten IMS'
   }
 }
 

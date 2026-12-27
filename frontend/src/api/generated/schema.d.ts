@@ -5147,6 +5147,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/sections/{sectionId}/imscp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create an IMS Content Package activity
+         * @description Requires `activity:manage` on the course. `file` is a ZIP file with `imsmanifest.xml` at its root, no larger than the `max_upload_bytes` of the course. Packages with unsafe paths, links, executables, excessive content, a DOCTYPE in the manifest or references to files they do not contain are refused with a `package_*` code.
+         */
+        post: operations["createImscp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        /** Get a content package, its table of contents and the caller's progress */
+        get: operations["getImscp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a content package activity
+         * @description Requires `activity:manage`. Omitted fields are left unchanged. A `file` replaces the package with a new revision: launch tokens of the previous one stop working, and progress is kept for items whose identifier is still in the table of contents.
+         */
+        patch: operations["updateImscp"];
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a launch token for the package
+         * @description Checks that the caller may read the activity, prerequisites included, and returns a signed address that serves the files of the current revision for a limited time, without cookies or an Authorization header.
+         */
+        post: operations["launchImscp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imscp/{activityId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record that the caller opened an item */
+        post: operations["recordImscpProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/announcements": {
         parameters: {
             query?: never;
@@ -6648,7 +6735,7 @@ export interface components {
             items: components["schemas"]["ActivityModule"][];
         };
         /** @enum {string} */
-        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database";
+        ActivityKind: "resource" | "page" | "assignment" | "quiz" | "text_media" | "folder" | "book" | "forum" | "choice" | "attendance" | "feedback" | "glossary" | "sticky_notes" | "wiki" | "lesson" | "workshop" | "database" | "imscp";
         /**
          * @description `general` forums take discussions from participants; `announcements` forums take them from `activity:manage` only.
          * @enum {string}
@@ -10420,6 +10507,95 @@ export interface components {
             payload: string;
         } & {
             [key: string]: string;
+        };
+        CreateImscpRequest: {
+            title: string;
+            summary?: string;
+            /** @default true */
+            is_visible: boolean;
+            /**
+             * Format: binary
+             * @description ZIP file of the package.
+             */
+            file: string;
+        };
+        UpdateImscpRequest: {
+            title?: string;
+            summary?: string;
+            is_visible?: boolean;
+            /**
+             * Format: binary
+             * @description ZIP file that replaces the package.
+             */
+            file?: string;
+        };
+        ImscpDetail: {
+            activity: components["schemas"]["Activity"];
+            package: components["schemas"]["ImscpPackage"];
+            toc: components["schemas"]["PackageTocItem"][];
+            progress: components["schemas"]["ImscpProgress"];
+            can_manage: boolean;
+            /**
+             * Format: int64
+             * @description Largest package the course accepts.
+             */
+            max_upload_bytes: number;
+        };
+        ImscpPackage: {
+            /**
+             * Format: uuid
+             * @description Changes whenever the package is replaced.
+             */
+            revision_id: string;
+            filename: string;
+            /**
+             * Format: int64
+             * @description Size of the uploaded ZIP file.
+             */
+            size: number;
+            file_count: number;
+            /** Format: int64 */
+            total_extracted_bytes: number;
+            /** @description Items of the table of contents that open a page. */
+            page_count: number;
+            manifest_title: string;
+            default_entry_path: string;
+            /** Format: date-time */
+            uploaded_at: string;
+        };
+        PackageTocItem: {
+            id: string;
+            title: string;
+            /** @description Escaped address relative to the `base_path` of a launch, or null for a heading. */
+            href: string | null;
+            items: components["schemas"]["PackageTocItem"][];
+        };
+        PackageLaunch: {
+            token: string;
+            /**
+             * @description Address on the API server below which the package is served, ending in a slash.
+             * @example /pkg/BWltc2NwAZ/
+             */
+            base_path: string;
+            /** Format: uuid */
+            revision_id: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RecordImscpProgressRequest: {
+            /** @description Item of the table of contents that opens a page. */
+            item_id: string;
+        };
+        ImscpProgress: {
+            /**
+             * Format: uuid
+             * @description Revision of the package the progress refers to.
+             */
+            revision_id: string;
+            last_item_id: string | null;
+            visited_item_ids: string[];
+            /** @description Every page of the table of contents was opened. */
+            completed: boolean;
         };
     };
     responses: {
@@ -19612,6 +19788,155 @@ export interface operations {
                     "application/json": components["schemas"]["DatabaseEntry"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    createImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: string;
+                sectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateImscpRequest"];
+            };
+        };
+        responses: {
+            /** @description Activity created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UpdateImscpRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated content package */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    launchImscp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Launch token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageLaunch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    recordImscpProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                activityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordImscpProgressRequest"];
+            };
+        };
+        responses: {
+            /** @description Progress of the caller */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImscpProgress"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

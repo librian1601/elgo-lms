@@ -30,11 +30,11 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodPut, path: activityModuleStarPath("quiz")})
 	it.expect(t, http.StatusUnauthorized, call{method: http.MethodDelete, path: activityModuleStarPath("quiz")})
 
-	// Initial list contains exactly the 18 active modules in deterministic order.
+	// Initial list contains exactly the 19 active modules in deterministic order.
 	list := decode[generated.ActivityModuleList](t, it.expect(t, http.StatusOK, call{
 		method: http.MethodGet, path: "/api/v1/activity-modules", token: teacher.token,
 	}))
-	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki", "lesson", "workshop", "database"}
+	wantOrder := []string{"assignment", "quiz", "file", "page", "url", "text_media", "folder", "book", "forum", "choice", "attendance", "feedback", "glossary", "sticky_notes", "wiki", "lesson", "workshop", "database", "imscp"}
 	gotOrder := make([]string, len(list.Items))
 	for i, m := range list.Items {
 		gotOrder[i] = m.Type
@@ -65,7 +65,8 @@ func TestIntegrationActivityModulesAndStars(t *testing.T) {
 		list.Items[14].Category != generated.ActivityModuleCategoryActivity ||
 		list.Items[15].Category != generated.ActivityModuleCategoryActivity ||
 		list.Items[16].Category != generated.ActivityModuleCategoryActivity ||
-		list.Items[17].Category != generated.ActivityModuleCategoryActivity {
+		list.Items[17].Category != generated.ActivityModuleCategoryActivity ||
+		list.Items[18].Category != generated.ActivityModuleCategoryResource {
 		t.Fatalf("unexpected module categories: %+v", list.Items)
 	}
 

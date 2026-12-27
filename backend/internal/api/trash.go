@@ -18,6 +18,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
 )
@@ -96,6 +97,11 @@ type TrashDatabases interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs, authorIDs []uuid.UUID) ([]database.StoredFile, error)
 }
 
+// TrashImscp is the part of the imscp module the recycle bin needs.
+type TrashImscp interface {
+	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]imscp.ScopeFile, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -116,6 +122,7 @@ type TrashModules struct {
 	Submissions TrashSubmissions
 	Workshops   TrashWorkshops
 	Databases   TrashDatabases
+	Imscp       TrashImscp
 	Questions   TrashQuestionBank
 }
 
@@ -150,6 +157,9 @@ func NewTrashFileSources(m TrashModules) []trash.FileSource {
 	}
 	if m.Databases != nil {
 		sources = append(sources, databaseFiles{databases: m.Databases})
+	}
+	if m.Imscp != nil {
+		sources = append(sources, imscpFiles{packages: m.Imscp})
 	}
 	return sources
 }
@@ -522,6 +532,22 @@ func (s databaseFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) 
 	files := make([]trash.StoredFile, len(found))
 	for i, f := range found {
 		files[i] = trash.StoredFile{Key: f.Key, Size: f.Size, ActivityID: f.ActivityID, UserID: f.AuthorID}
+	}
+	return files, nil
+}
+
+type imscpFiles struct{ packages TrashImscp }
+
+// Files reports packages by activity only: they belong to the course, not to
+// the teacher who uploaded them.
+func (s imscpFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	found, err := s.packages.ScopeFiles(ctx, tx, scope.ActivityIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.imscpFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(found))
+	for i, f := range found {
+		files[i] = trash.StoredFile{Key: f.File.Key, Size: f.File.Size, ActivityID: f.ActivityID}
 	}
 	return files, nil
 }

@@ -57,6 +57,11 @@ tags:
     description: Multi-phase peer-assessment workshops with rubric criteria, peer allocation, and dual submission/assessment grades.
   - name: Databases
     description: Structured course databases with instructor-defined dynamic fields, search/filter/sort, optional approval, file/image uploads, and CSV export.
+  - name: IMS Content Packages
+    description: >-
+      IMS Content Packages uploaded as ZIP files, their table of contents, launch
+      tokens and reading progress. The files themselves are served outside this
+      API, at `GET /pkg/{token}/{path}`, for a sandboxed frame.
   - name: Questions
     description: Question banks of courses
   - name: Quizzes
@@ -11970,6 +11975,203 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/sections/{sectionId}/imscp:
+    parameters:
+      - name: courseId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: sectionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: createImscp
+      summary: Create an IMS Content Package activity
+      description: >-
+        Requires `activity:manage` on the course. `file` is a ZIP file with
+        `imsmanifest.xml` at its root, no larger than the `max_upload_bytes` of
+        the course. Packages with unsafe paths, links, executables, excessive
+        content, a DOCTYPE in the manifest or references to files they do not
+        contain are refused with a `package_*` code.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreateImscpRequest"
+      responses:
+        "201":
+          description: Activity created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - IMS Content Packages
+      operationId: getImscp
+      summary: Get a content package, its table of contents and the caller's progress
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Content package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    patch:
+      tags:
+        - IMS Content Packages
+      operationId: updateImscp
+      summary: Change a content package activity
+      description: >-
+        Requires `activity:manage`. Omitted fields are left unchanged. A `file`
+        replaces the package with a new revision: launch tokens of the previous
+        one stop working, and progress is kept for items whose identifier is
+        still in the table of contents.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateImscpRequest"
+      responses:
+        "200":
+          description: Updated content package
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}/launch:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: launchImscp
+      summary: Issue a launch token for the package
+      description: >-
+        Checks that the caller may read the activity, prerequisites included, and
+        returns a signed address that serves the files of the current revision
+        for a limited time, without cookies or an Authorization header.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Launch token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageLaunch"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/imscp/{activityId}/progress:
+    parameters:
+      - name: activityId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - IMS Content Packages
+      operationId: recordImscpProgress
+      summary: Record that the caller opened an item
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordImscpProgressRequest"
+      responses:
+        "200":
+          description: Progress of the caller
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImscpProgress"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/portal/announcements:
     get:
       tags:
@@ -15707,6 +15909,7 @@ components:
         - lesson
         - workshop
         - database
+        - imscp
       x-enum-varnames:
         - ActivityKindResource
         - ActivityKindPage
@@ -15725,6 +15928,7 @@ components:
         - ActivityKindLesson
         - ActivityKindWorkshop
         - ActivityKindDatabase
+        - ActivityKindImscp
 
     ForumType:
       type: string
@@ -25045,3 +25249,191 @@ components:
         type: string
         format: binary
         description: Optional uploaded file/image parts keyed as `file_<fieldId>`.
+
+    CreateImscpRequest:
+      type: object
+      required:
+        - title
+        - file
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+          default: true
+        file:
+          type: string
+          format: binary
+          description: ZIP file of the package.
+
+    UpdateImscpRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 10000
+        is_visible:
+          type: boolean
+        file:
+          type: string
+          format: binary
+          description: ZIP file that replaces the package.
+
+    ImscpDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - package
+        - toc
+        - progress
+        - can_manage
+        - max_upload_bytes
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        package:
+          $ref: "#/components/schemas/ImscpPackage"
+        toc:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageTocItem"
+        progress:
+          $ref: "#/components/schemas/ImscpProgress"
+        can_manage:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          description: Largest package the course accepts.
+
+    ImscpPackage:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - filename
+        - size
+        - file_count
+        - total_extracted_bytes
+        - page_count
+        - manifest_title
+        - default_entry_path
+        - uploaded_at
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Changes whenever the package is replaced.
+        filename:
+          type: string
+        size:
+          type: integer
+          format: int64
+          description: Size of the uploaded ZIP file.
+        file_count:
+          type: integer
+        total_extracted_bytes:
+          type: integer
+          format: int64
+        page_count:
+          type: integer
+          description: Items of the table of contents that open a page.
+        manifest_title:
+          type: string
+        default_entry_path:
+          type: string
+        uploaded_at:
+          type: string
+          format: date-time
+
+    PackageTocItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - title
+        - href
+        - items
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        href:
+          type: string
+          nullable: true
+          description: >-
+            Escaped address relative to the `base_path` of a launch, or null for
+            a heading.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageTocItem"
+
+    PackageLaunch:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - base_path
+        - revision_id
+        - expires_at
+      properties:
+        token:
+          type: string
+        base_path:
+          type: string
+          description: Address on the API server below which the package is served, ending in a slash.
+          example: /pkg/BWltc2NwAZ/
+        revision_id:
+          type: string
+          format: uuid
+        expires_at:
+          type: string
+          format: date-time
+
+    RecordImscpProgressRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - item_id
+      properties:
+        item_id:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Item of the table of contents that opens a page.
+
+    ImscpProgress:
+      type: object
+      additionalProperties: false
+      required:
+        - revision_id
+        - last_item_id
+        - visited_item_ids
+        - completed
+      properties:
+        revision_id:
+          type: string
+          format: uuid
+          description: Revision of the package the progress refers to.
+        last_item_id:
+          type: string
+          nullable: true
+        visited_item_ids:
+          type: array
+          items:
+            type: string
+        completed:
+          type: boolean
+          description: Every page of the table of contents was opened.

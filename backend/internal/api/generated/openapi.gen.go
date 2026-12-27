@@ -31,6 +31,7 @@ const (
 	ActivityKindFolder      ActivityKind = "folder"
 	ActivityKindForum       ActivityKind = "forum"
 	ActivityKindGlossary    ActivityKind = "glossary"
+	ActivityKindImscp       ActivityKind = "imscp"
 	ActivityKindLesson      ActivityKind = "lesson"
 	ActivityKindPage        ActivityKind = "page"
 	ActivityKindQuiz        ActivityKind = "quiz"
@@ -61,6 +62,8 @@ func (e ActivityKind) Valid() bool {
 	case ActivityKindForum:
 		return true
 	case ActivityKindGlossary:
+		return true
+	case ActivityKindImscp:
 		return true
 	case ActivityKindLesson:
 		return true
@@ -3322,6 +3325,15 @@ type CreateGradeItemRequest struct {
 	Weight *float64 `json:"weight,omitempty"`
 }
 
+// CreateImscpRequest defines model for CreateImscpRequest.
+type CreateImscpRequest struct {
+	// File ZIP file of the package.
+	File      openapi_types.File `json:"file"`
+	IsVisible *bool              `json:"is_visible,omitempty"`
+	Summary   *string            `json:"summary,omitempty"`
+	Title     string             `json:"title"`
+}
+
 // CreateLessonRequest `grading_method` is `highest` when omitted.
 type CreateLessonRequest struct {
 	AllowReview *bool                        `json:"allow_review,omitempty"`
@@ -4302,6 +4314,48 @@ type HealthResponse struct {
 // HealthStatus Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 type HealthStatus string
 
+// ImscpDetail defines model for ImscpDetail.
+type ImscpDetail struct {
+	Activity  Activity `json:"activity"`
+	CanManage bool     `json:"can_manage"`
+
+	// MaxUploadBytes Largest package the course accepts.
+	MaxUploadBytes int64            `json:"max_upload_bytes"`
+	Package        ImscpPackage     `json:"package"`
+	Progress       ImscpProgress    `json:"progress"`
+	Toc            []PackageTocItem `json:"toc"`
+}
+
+// ImscpPackage defines model for ImscpPackage.
+type ImscpPackage struct {
+	DefaultEntryPath string `json:"default_entry_path"`
+	FileCount        int    `json:"file_count"`
+	Filename         string `json:"filename"`
+	ManifestTitle    string `json:"manifest_title"`
+
+	// PageCount Items of the table of contents that open a page.
+	PageCount int `json:"page_count"`
+
+	// RevisionId Changes whenever the package is replaced.
+	RevisionId openapi_types.UUID `json:"revision_id"`
+
+	// Size Size of the uploaded ZIP file.
+	Size                int64     `json:"size"`
+	TotalExtractedBytes int64     `json:"total_extracted_bytes"`
+	UploadedAt          time.Time `json:"uploaded_at"`
+}
+
+// ImscpProgress defines model for ImscpProgress.
+type ImscpProgress struct {
+	// Completed Every page of the table of contents was opened.
+	Completed  bool                      `json:"completed"`
+	LastItemId nullable.Nullable[string] `json:"last_item_id"`
+
+	// RevisionId Revision of the package the progress refers to.
+	RevisionId     openapi_types.UUID `json:"revision_id"`
+	VisitedItemIds []string           `json:"visited_item_ids"`
+}
+
 // InterestList defines model for InterestList.
 type InterestList struct {
 	Items []string `json:"items"`
@@ -4712,6 +4766,26 @@ type OverrideWorkshopAssessmentGradeRequest struct {
 type OverrideWorkshopSubmissionGradeRequest struct {
 	OverrideGrade   nullable.Nullable[float64] `json:"override_grade,omitempty"`
 	TeacherFeedback nullable.Nullable[string]  `json:"teacher_feedback,omitempty"`
+}
+
+// PackageLaunch defines model for PackageLaunch.
+type PackageLaunch struct {
+	// BasePath Address on the API server below which the package is served, ending in a slash.
+	//
+	// Example: /pkg/BWltc2NwAZ/
+	BasePath   string             `json:"base_path"`
+	ExpiresAt  time.Time          `json:"expires_at"`
+	RevisionId openapi_types.UUID `json:"revision_id"`
+	Token      string             `json:"token"`
+}
+
+// PackageTocItem defines model for PackageTocItem.
+type PackageTocItem struct {
+	// Href Escaped address relative to the `base_path` of a launch, or null for a heading.
+	Href  nullable.Nullable[string] `json:"href"`
+	Id    string                    `json:"id"`
+	Items []PackageTocItem          `json:"items"`
+	Title string                    `json:"title"`
 }
 
 // Participant defines model for Participant.
@@ -5337,6 +5411,12 @@ type RealtimeTicket struct {
 	Path         string   `json:"path"`
 	Subprotocols []string `json:"subprotocols"`
 	Ticket       string   `json:"ticket"`
+}
+
+// RecordImscpProgressRequest defines model for RecordImscpProgressRequest.
+type RecordImscpProgressRequest struct {
+	// ItemId Item of the table of contents that opens a page.
+	ItemId string `json:"item_id"`
 }
 
 // RegisterRequest defines model for RegisterRequest.
@@ -6273,6 +6353,15 @@ type UpdateGradeItemRequest struct {
 	// Title Manual items only.
 	Title  *string  `json:"title,omitempty"`
 	Weight *float64 `json:"weight,omitempty"`
+}
+
+// UpdateImscpRequest defines model for UpdateImscpRequest.
+type UpdateImscpRequest struct {
+	// File ZIP file that replaces the package.
+	File      *openapi_types.File `json:"file,omitempty"`
+	IsVisible *bool               `json:"is_visible,omitempty"`
+	Summary   *string             `json:"summary,omitempty"`
+	Title     *string             `json:"title,omitempty"`
 }
 
 // UpdateLessonRequest Omitted fields are left unchanged. `max_attempts`, `open_at` and `close_at` are cleared with null.
@@ -7710,6 +7799,9 @@ type CreateForumJSONRequestBody = CreateForumRequest
 // CreateGlossaryJSONRequestBody defines body for CreateGlossary for application/json ContentType.
 type CreateGlossaryJSONRequestBody = CreateGlossaryRequest
 
+// CreateImscpMultipartRequestBody defines body for CreateImscp for multipart/form-data ContentType.
+type CreateImscpMultipartRequestBody = CreateImscpRequest
+
 // CreateLessonJSONRequestBody defines body for CreateLesson for application/json ContentType.
 type CreateLessonJSONRequestBody = CreateLessonRequest
 
@@ -7811,6 +7903,12 @@ type UpdateGradeItemJSONRequestBody = UpdateGradeItemRequest
 
 // SetGradeEntryJSONRequestBody defines body for SetGradeEntry for application/json ContentType.
 type SetGradeEntryJSONRequestBody = SetGradeEntryRequest
+
+// UpdateImscpMultipartRequestBody defines body for UpdateImscp for multipart/form-data ContentType.
+type UpdateImscpMultipartRequestBody = UpdateImscpRequest
+
+// RecordImscpProgressJSONRequestBody defines body for RecordImscpProgress for application/json ContentType.
+type RecordImscpProgressJSONRequestBody = RecordImscpProgressRequest
 
 // UpdateLessonJSONRequestBody defines body for UpdateLesson for application/json ContentType.
 type UpdateLessonJSONRequestBody = UpdateLessonRequest
@@ -8462,6 +8560,9 @@ type ServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
+	// CreateImscp Create an IMS Content Package activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
+	CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
 	// CreateLesson Add a lesson
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
 	CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID)
@@ -8669,6 +8770,18 @@ type ServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetImscp Get a content package, its table of contents and the caller's progress
+	// (GET /api/v1/imscp/{activityId})
+	GetImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// UpdateImscp Change a content package activity
+	// (PATCH /api/v1/imscp/{activityId})
+	UpdateImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// LaunchImscp Issue a launch token for the package
+	// (POST /api/v1/imscp/{activityId}/launch)
+	LaunchImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
+	// RecordImscpProgress Record that the caller opened an item
+	// (POST /api/v1/imscp/{activityId}/progress)
+	RecordImscpProgress(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(w http.ResponseWriter, r *http.Request, params ListInterestsParams)
@@ -9862,6 +9975,12 @@ func (_ Unimplemented) CreateGlossary(w http.ResponseWriter, r *http.Request, co
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CreateImscp Create an IMS Content Package activity
+// (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
+func (_ Unimplemented) CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CreateLesson Add a lesson
 // (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
 func (_ Unimplemented) CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
@@ -10273,6 +10392,30 @@ func (_ Unimplemented) SetGradeEntry(w http.ResponseWriter, r *http.Request, ite
 // GetHealth Health check
 // (GET /api/v1/health)
 func (_ Unimplemented) GetHealth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetImscp Get a content package, its table of contents and the caller's progress
+// (GET /api/v1/imscp/{activityId})
+func (_ Unimplemented) GetImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateImscp Change a content package activity
+// (PATCH /api/v1/imscp/{activityId})
+func (_ Unimplemented) UpdateImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LaunchImscp Issue a launch token for the package
+// (POST /api/v1/imscp/{activityId}/launch)
+func (_ Unimplemented) LaunchImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordImscpProgress Record that the caller opened an item
+// (POST /api/v1/imscp/{activityId}/progress)
+func (_ Unimplemented) RecordImscpProgress(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15293,6 +15436,41 @@ func (siw *ServerInterfaceWrapper) CreateGlossary(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// CreateImscp operation middleware
+func (siw *ServerInterfaceWrapper) CreateImscp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "sectionId" -------------
+	var sectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sectionId", chi.URLParam(r, "sectionId"), &sectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImscp(w, r, courseId, sectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateLesson operation middleware
 func (siw *ServerInterfaceWrapper) CreateLesson(w http.ResponseWriter, r *http.Request) {
 
@@ -17603,6 +17781,110 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImscp operation middleware
+func (siw *ServerInterfaceWrapper) GetImscp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImscp(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateImscp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateImscp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateImscp(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LaunchImscp operation middleware
+func (siw *ServerInterfaceWrapper) LaunchImscp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LaunchImscp(w, r, activityId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordImscpProgress operation middleware
+func (siw *ServerInterfaceWrapper) RecordImscpProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "activityId" -------------
+	var activityId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "activityId", chi.URLParam(r, "activityId"), &activityId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "activityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordImscpProgress(w, r, activityId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22161,6 +22443,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/databases/{activityId}/entries/{entryId}/approve", wrapper.ApproveDatabaseEntry)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/sections/{sectionId}/imscp", wrapper.CreateImscp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/imscp/{activityId}", wrapper.GetImscp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/imscp/{activityId}", wrapper.UpdateImscp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/imscp/{activityId}/launch", wrapper.LaunchImscp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/imscp/{activityId}/progress", wrapper.RecordImscpProgress)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/portal/announcements", wrapper.ListPortalAnnouncements)
@@ -36518,6 +36815,136 @@ func (response CreateGlossarydefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type CreateImscpRequestObject struct {
+	CourseId  openapi_types.UUID `json:"courseId"`
+	SectionId openapi_types.UUID `json:"sectionId"`
+	Body      *multipart.Reader
+}
+
+type CreateImscpResponseObject interface {
+	VisitCreateImscpResponse(w http.ResponseWriter) error
+}
+
+type CreateImscp201JSONResponse ImscpDetail
+
+func (response CreateImscp201JSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscp400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImscp400ApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscp401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImscp401ApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscp403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImscp403ApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscp404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImscp404ApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscp429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImscp429ApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImscpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CreateImscpdefaultApplicationProblemPlusJSONResponse) VisitCreateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateLessonRequestObject struct {
 	CourseId  openapi_types.UUID `json:"courseId"`
 	SectionId openapi_types.UUID `json:"sectionId"`
@@ -43949,6 +44376,438 @@ func (response GetHealth503JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImscpRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type GetImscpResponseObject interface {
+	VisitGetImscpResponse(w http.ResponseWriter) error
+}
+
+type GetImscp200JSONResponse ImscpDetail
+
+func (response GetImscp200JSONResponse) VisitGetImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImscp401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetImscp401ApplicationProblemPlusJSONResponse) VisitGetImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImscp403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetImscp403ApplicationProblemPlusJSONResponse) VisitGetImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImscp404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetImscp404ApplicationProblemPlusJSONResponse) VisitGetImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImscpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetImscpdefaultApplicationProblemPlusJSONResponse) VisitGetImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscpRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *multipart.Reader
+}
+
+type UpdateImscpResponseObject interface {
+	VisitUpdateImscpResponse(w http.ResponseWriter) error
+}
+
+type UpdateImscp200JSONResponse ImscpDetail
+
+func (response UpdateImscp200JSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscp400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateImscp400ApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscp401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateImscp401ApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscp403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateImscp403ApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscp404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateImscp404ApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscp429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateImscp429ApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateImscpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateImscpdefaultApplicationProblemPlusJSONResponse) VisitUpdateImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscpRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+}
+
+type LaunchImscpResponseObject interface {
+	VisitLaunchImscpResponse(w http.ResponseWriter) error
+}
+
+type LaunchImscp200JSONResponse PackageLaunch
+
+func (response LaunchImscp200JSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscp401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchImscp401ApplicationProblemPlusJSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscp403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchImscp403ApplicationProblemPlusJSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscp404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchImscp404ApplicationProblemPlusJSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscp429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response LaunchImscp429ApplicationProblemPlusJSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LaunchImscpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response LaunchImscpdefaultApplicationProblemPlusJSONResponse) VisitLaunchImscpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgressRequestObject struct {
+	ActivityId openapi_types.UUID `json:"activityId"`
+	Body       *RecordImscpProgressJSONRequestBody
+}
+
+type RecordImscpProgressResponseObject interface {
+	VisitRecordImscpProgressResponse(w http.ResponseWriter) error
+}
+
+type RecordImscpProgress200JSONResponse ImscpProgress
+
+func (response RecordImscpProgress200JSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgress400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordImscpProgress400ApplicationProblemPlusJSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgress401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordImscpProgress401ApplicationProblemPlusJSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgress403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordImscpProgress403ApplicationProblemPlusJSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgress404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordImscpProgress404ApplicationProblemPlusJSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordImscpProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RecordImscpProgressdefaultApplicationProblemPlusJSONResponse) VisitRecordImscpProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -56997,6 +57856,9 @@ type StrictServerInterface interface {
 	// CreateGlossary Add a glossary
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/glossaries)
 	CreateGlossary(ctx context.Context, request CreateGlossaryRequestObject) (CreateGlossaryResponseObject, error)
+	// CreateImscp Create an IMS Content Package activity
+	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp)
+	CreateImscp(ctx context.Context, request CreateImscpRequestObject) (CreateImscpResponseObject, error)
 	// CreateLesson Add a lesson
 	// (POST /api/v1/courses/{courseId}/sections/{sectionId}/lessons)
 	CreateLesson(ctx context.Context, request CreateLessonRequestObject) (CreateLessonResponseObject, error)
@@ -57204,6 +58066,18 @@ type StrictServerInterface interface {
 	// GetHealth Health check
 	// (GET /api/v1/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetImscp Get a content package, its table of contents and the caller's progress
+	// (GET /api/v1/imscp/{activityId})
+	GetImscp(ctx context.Context, request GetImscpRequestObject) (GetImscpResponseObject, error)
+	// UpdateImscp Change a content package activity
+	// (PATCH /api/v1/imscp/{activityId})
+	UpdateImscp(ctx context.Context, request UpdateImscpRequestObject) (UpdateImscpResponseObject, error)
+	// LaunchImscp Issue a launch token for the package
+	// (POST /api/v1/imscp/{activityId}/launch)
+	LaunchImscp(ctx context.Context, request LaunchImscpRequestObject) (LaunchImscpResponseObject, error)
+	// RecordImscpProgress Record that the caller opened an item
+	// (POST /api/v1/imscp/{activityId}/progress)
+	RecordImscpProgress(ctx context.Context, request RecordImscpProgressRequestObject) (RecordImscpProgressResponseObject, error)
 	// ListInterests Suggest interests
 	// (GET /api/v1/interests)
 	ListInterests(ctx context.Context, request ListInterestsRequestObject) (ListInterestsResponseObject, error)
@@ -61688,6 +62562,40 @@ func (sh *strictHandler) CreateGlossary(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// CreateImscp operation middleware
+func (sh *strictHandler) CreateImscp(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
+	var request CreateImscpRequestObject
+
+	request.CourseId = courseId
+	request.SectionId = sectionId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateImscp(ctx, request.(CreateImscpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateImscp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateImscpResponseObject); ok {
+		if err := validResponse.VisitCreateImscpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CreateLesson operation middleware
 func (sh *strictHandler) CreateLesson(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID, sectionId openapi_types.UUID) {
 	var request CreateLessonRequestObject
@@ -63743,6 +64651,124 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImscp operation middleware
+func (sh *strictHandler) GetImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request GetImscpRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetImscp(ctx, request.(GetImscpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImscp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImscpResponseObject); ok {
+		if err := validResponse.VisitGetImscpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateImscp operation middleware
+func (sh *strictHandler) UpdateImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request UpdateImscpRequestObject
+
+	request.ActivityId = activityId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateImscp(ctx, request.(UpdateImscpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateImscp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateImscpResponseObject); ok {
+		if err := validResponse.VisitUpdateImscpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LaunchImscp operation middleware
+func (sh *strictHandler) LaunchImscp(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request LaunchImscpRequestObject
+
+	request.ActivityId = activityId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LaunchImscp(ctx, request.(LaunchImscpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LaunchImscp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LaunchImscpResponseObject); ok {
+		if err := validResponse.VisitLaunchImscpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordImscpProgress operation middleware
+func (sh *strictHandler) RecordImscpProgress(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
+	var request RecordImscpProgressRequestObject
+
+	request.ActivityId = activityId
+
+	var body RecordImscpProgressJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordImscpProgress(ctx, request.(RecordImscpProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordImscpProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordImscpProgressResponseObject); ok {
+		if err := validResponse.VisitRecordImscpProgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

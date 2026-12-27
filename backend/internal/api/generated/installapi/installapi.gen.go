@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/oapi-codegen/nullable"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -447,6 +448,15 @@ type InstallStorageSettings struct {
 
 // InstallThemePreset Curated palette, typography and radius of the institution theme.
 type InstallThemePreset string
+
+// PackageTocItem defines model for PackageTocItem.
+type PackageTocItem struct {
+	// Href Escaped address relative to the `base_path` of a launch, or null for a heading.
+	Href  nullable.Nullable[string] `json:"href"`
+	Id    string                    `json:"id"`
+	Items []PackageTocItem          `json:"items"`
+	Title string                    `json:"title"`
+}
 
 // ProblemDetail defines model for ProblemDetail.
 type ProblemDetail struct {

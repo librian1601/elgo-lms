@@ -159,6 +159,8 @@ type Querier interface {
 	CreateGlossaryEntry(ctx context.Context, arg CreateGlossaryEntryParams) (GlossaryEntry, error)
 	CreateGlossarySettings(ctx context.Context, arg CreateGlossarySettingsParams) (GlossarySetting, error)
 	CreateGradeCategory(ctx context.Context, arg CreateGradeCategoryParams) (CreateGradeCategoryRow, error)
+	// Queries for modules/imscp (M7-03 Wave 4A).
+	CreateImscpPackage(ctx context.Context, arg CreateImscpPackageParams) (CreateImscpPackageRow, error)
 	// Attempts --------------------------------------------------------------------
 	CreateLessonAttempt(ctx context.Context, arg CreateLessonAttemptParams) (LessonAttempt, error)
 	// Steps -----------------------------------------------------------------------
@@ -335,6 +337,10 @@ type Querier interface {
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
+	GetImscpPackage(ctx context.Context, activityID uuid.UUID) (GetImscpPackageRow, error)
+	// One file of a revision, only while that revision is the current one.
+	GetImscpPackageFile(ctx context.Context, arg GetImscpPackageFileParams) ([]byte, error)
+	GetImscpProgress(ctx context.Context, arg GetImscpProgressParams) (GetImscpProgressRow, error)
 	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error)
 	// Returns the newest graded_at among a user's stored source records for one
@@ -603,6 +609,8 @@ type Querier interface {
 	ListGradedUserAttempts(ctx context.Context, arg ListGradedUserAttemptsParams) ([]ListGradedUserAttemptsRow, error)
 	// Users who belong to at least one live group of the course.
 	ListGroupedUserIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// Files of every package, those of activities in the recycle bin included.
+	ListImscpPackageFiles(ctx context.Context) ([][]byte, error)
 	// Dynamic Language Packs (owned by modules/site)
 	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
 	ListLessonAttemptSteps(ctx context.Context, attemptID uuid.UUID) ([]LessonAttemptStep, error)
@@ -669,6 +677,7 @@ type Querier interface {
 	// The inline images of the courses, which belong to no activity.
 	ListScopeCourseMediaFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListScopeCourseMediaFilesRow, error)
 	ListScopeDatabaseFiles(ctx context.Context, arg ListScopeDatabaseFilesParams) ([]ListScopeDatabaseFilesRow, error)
+	ListScopeImscpFiles(ctx context.Context, activityIds []uuid.UUID) ([]ListScopeImscpFilesRow, error)
 	// Recycle bin -----------------------------------------------------------------
 	// For modules/trash: the submitted files that go when the assignments, or the
 	// accounts of their students, are purged (ON DELETE CASCADE).
@@ -783,6 +792,8 @@ type Querier interface {
 	// Keeps max_score still while a score on its scale is written.
 	LockGradeItemForShare(ctx context.Context, id uuid.UUID) (LockGradeItemForShareRow, error)
 	LockGradeItemForUpdate(ctx context.Context, id uuid.UUID) (LockGradeItemForUpdateRow, error)
+	// Serializes replacements of the package, and progress against them.
+	LockImscpPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
 	// Serializes the creation of the first administrator, across servers sharing
 	// the database, until the transaction ends. The key spells "elgo-ins".
 	LockInstallation(ctx context.Context) error
@@ -850,6 +861,8 @@ type Querier interface {
 	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
 	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
 	NextDatabaseFieldPosition(ctx context.Context, activityID uuid.UUID) (int32, error)
+	// After a replacement: forgets the pages that the new package does not have.
+	PruneImscpProgress(ctx context.Context, arg PruneImscpProgressParams) error
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -881,6 +894,7 @@ type Querier interface {
 	QuizHasAttempts(ctx context.Context, quizID uuid.UUID) (bool, error)
 	ReassignCohortSyncEnrollment(ctx context.Context, arg ReassignCohortSyncEnrollmentParams) (ReassignCohortSyncEnrollmentRow, error)
 	ReassignQuestionCategoryQuestions(ctx context.Context, arg ReassignQuestionCategoryQuestionsParams) (int64, error)
+	RecordImscpVisit(ctx context.Context, arg RecordImscpVisitParams) (RecordImscpVisitRow, error)
 	// Recounts the live replies of a thread after one was added or removed. The
 	// caller holds the lock of the thread.
 	RefreshForumThreadStats(ctx context.Context, id uuid.UUID) error
@@ -913,6 +927,7 @@ type Querier interface {
 	// Puts per_page slots on each page in the quiz's order; 0 puts all on page 1.
 	RepaginateQuizQuestions(ctx context.Context, arg RepaginateQuizQuestionsParams) (int64, error)
 	ReparentQuestionCategoryChildren(ctx context.Context, arg ReparentQuestionCategoryChildrenParams) (int64, error)
+	ReplaceImscpPackage(ctx context.Context, arg ReplaceImscpPackageParams) (ReplaceImscpPackageRow, error)
 	// A graded submission is never overwritten.
 	ReplaceSubmission(ctx context.Context, arg ReplaceSubmissionParams) (ReplaceSubmissionRow, error)
 	// Keeps the percentages of the item's scores when its max_score changes. Call
@@ -964,6 +979,8 @@ type Querier interface {
 	SetWikiPageLocked(ctx context.Context, arg SetWikiPageLockedParams) (WikiPage, error)
 	// Submissions run side by side, but not while the form changes.
 	ShareFeedbackSettings(ctx context.Context, activityID uuid.UUID) (FeedbackSetting, error)
+	// Keeps the table of contents from changing until progress on it is saved.
+	ShareImscpPackageToc(ctx context.Context, activityID uuid.UUID) (ShareImscpPackageTocRow, error)
 	// Steps are recorded side by side, but not while the lesson changes.
 	ShareLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	// For modules/activity, in the transaction that adds an activity: waits for a

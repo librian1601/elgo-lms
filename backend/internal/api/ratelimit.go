@@ -44,6 +44,9 @@ const (
 	workshopAssessmentWriteRoute = "PUT /api/v1/workshops/{activityId}/assessments/{assessmentId}" // #nosec G101 -- a route, not a credential
 	databaseEntryCreateRoute     = "POST /api/v1/databases/{activityId}/entries"
 	databaseEntryUpdateRoute     = "PUT /api/v1/databases/{activityId}/entries/{entryId}"
+	imscpCreateRoute             = "POST /api/v1/courses/{courseId}/sections/{sectionId}/imscp"
+	imscpUpdateRoute             = "PATCH /api/v1/imscp/{activityId}"
+	imscpLaunchRoute             = "POST /api/v1/imscp/{activityId}/launch"
 	registerRoute                = "POST /api/v1/auth/register"
 	resendVerificationRoute      = "POST /api/v1/auth/resend-verification"
 	oauthStartRoute              = "GET /api/v1/auth/oauth/google/start"
@@ -86,7 +89,11 @@ type RateLimits struct {
 	WorkshopSubmissionWrite ratelimit.Rule
 	WorkshopAssessmentWrite ratelimit.Rule
 	DatabaseEntryWrite      ratelimit.Rule
-	Register                ratelimit.Rule
+	// PackageUpload and PackageLaunch count per user, for every kind of
+	// interactive content package together.
+	PackageUpload ratelimit.Rule
+	PackageLaunch ratelimit.Rule
+	Register      ratelimit.Rule
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
 	ResendTo ratelimit.Rule
@@ -98,8 +105,8 @@ type RateLimits struct {
 // NewRateLimits limits logins per client address and login name, password
 // changes per user like logins, self enrolments, attendance self-mark PIN
 // attempts, feedback responses and starts of a lesson per user and target, and
-// candidate directory searches, forum writes, new glossary entries and the steps
-// taken in lessons per user, to the attempts per minute given or a multiple of
+// candidate directory searches, forum writes, new glossary entries, the steps
+// taken in lessons, and uploads and launches of content packages per user, to the attempts per minute given or a multiple of
 // them; 0 turns one of them off.
 // Registrations are limited per client address like logins, and requests for
 // another verification email to half of that, and to a few per recipient.
@@ -133,6 +140,8 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		WorkshopSubmissionWrite: ratelimit.PerMinute("workshop_submission_write", enrolmentsPerMinute),
 		WorkshopAssessmentWrite: ratelimit.PerMinute("workshop_assessment_write", enrolmentsPerMinute*2),
 		DatabaseEntryWrite:      ratelimit.PerMinute("database_entry_write", enrolmentsPerMinute*2),
+		PackageUpload:           ratelimit.PerMinute("package_upload", enrolmentsPerMinute),
+		PackageLaunch:           ratelimit.PerMinute("package_launch", enrolmentsPerMinute*4),
 		Register:                ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:                  ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:                resendTo,
@@ -308,6 +317,18 @@ func (l RateLimits) check(r *http.Request) error {
 			return nil
 		}
 		return l.Limiter.Allow(r.Context(), l.DatabaseEntryWrite, userID.String())
+	case imscpCreateRoute, imscpUpdateRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.PackageUpload, userID.String())
+	case imscpLaunchRoute:
+		userID, signedIn := authctx.UserID(r.Context())
+		if !signedIn {
+			return nil
+		}
+		return l.Limiter.Allow(r.Context(), l.PackageLaunch, userID.String())
 	default:
 		return nil
 	}
