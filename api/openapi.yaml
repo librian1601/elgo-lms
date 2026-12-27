@@ -17279,6 +17279,695 @@ components:
       properties:
         id:
           type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        is_home:
+          type: boolean
+        current_version_number:
+          type: integer
+        locked:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Wiki:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - first_page_title
+        - locked
+        - page_count
+        - home_page_id
+        - can_create_page
+        - can_manage
+        - pages
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        first_page_title:
+          type: string
+        locked:
+          type: boolean
+        page_count:
+          type: integer
+        home_page_id:
+          type: string
+          format: uuid
+        can_create_page:
+          type: boolean
+        can_manage:
+          type: boolean
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WikiPageSummary"
+
+    CreateWikiRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        first_page_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          default: Home
+        locked:
+          type: boolean
+          default: false
+
+    UpdateWikiRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        first_page_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        locked:
+          type: boolean
+
+    WikiPage:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - activity_id
+        - slug
+        - title
+        - is_home
+        - current_version_number
+        - locked
+        - content_html
+        - edit_summary
+        - can_edit
+        - can_lock
+        - can_delete
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        activity_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        is_home:
+          type: boolean
+        current_version_number:
+          type: integer
+        locked:
+          type: boolean
+        content_html:
+          type: string
+          description: Sanitized rich text of the current version.
+        edit_summary:
+          type: string
+        author:
+          description: Author of the latest version; absent when the account no longer exists.
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        can_edit:
+          type: boolean
+        can_lock:
+          type: boolean
+        can_delete:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CreateWikiPageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - content_html
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          maxLength: 120
+        content_html:
+          type: string
+          maxLength: 200000
+        edit_summary:
+          type: string
+          maxLength: 300
+
+    UpdateWikiPageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - content_html
+        - expected_version
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html:
+          type: string
+          maxLength: 200000
+        edit_summary:
+          type: string
+          maxLength: 300
+        expected_version:
+          type: integer
+          minimum: 1
+
+    SetWikiPageLockRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - locked
+      properties:
+        locked:
+          type: boolean
+
+    WikiPageVersionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - page_id
+        - version_number
+        - edit_summary
+        - content_length
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        page_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        edit_summary:
+          type: string
+        content_length:
+          type: integer
+        author:
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        created_at:
+          type: string
+          format: date-time
+
+    WikiPageVersionList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WikiPageVersionSummary"
+
+    WikiPageVersionDetail:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - page_id
+        - version_number
+        - content_html
+        - edit_summary
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        page_id:
+          type: string
+          format: uuid
+        version_number:
+          type: integer
+        content_html:
+          type: string
+        edit_summary:
+          type: string
+        author:
+          allOf:
+            - $ref: "#/components/schemas/WikiAuthor"
+        created_at:
+          type: string
+          format: date-time
+
+    RevertWikiPageRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        expected_version:
+          type: integer
+          minimum: 1
+        edit_summary:
+          type: string
+          maxLength: 300
+
+    LessonGradingMethod:
+      type: string
+      description: >-
+        Which completed attempts make up the grade of a participant.
+      enum:
+        - highest
+        - latest
+        - average
+      x-enum-varnames:
+        - LessonGradingHighest
+        - LessonGradingLatest
+        - LessonGradingAverage
+
+    LessonPageKind:
+      type: string
+      description: >-
+        Pages to read, and pages that ask something.
+      enum:
+        - content
+        - question
+      x-enum-varnames:
+        - LessonPageKindContent
+        - LessonPageKindQuestion
+
+    LessonQuestionType:
+      type: string
+      description: >-
+        How a question page is answered: one of several choices, one of two, or
+        a short typed answer.
+      enum:
+        - mcq
+        - true_false
+        - short_text
+      x-enum-varnames:
+        - LessonQuestionMcq
+        - LessonQuestionTrueFalse
+        - LessonQuestionShortText
+
+    LessonJumpType:
+      type: string
+      description: >-
+        Where a branch leads.
+      enum:
+        - next_page
+        - previous_page
+        - this_page
+        - end_of_lesson
+        - specific_page
+      x-enum-varnames:
+        - LessonJumpNextPage
+        - LessonJumpPreviousPage
+        - LessonJumpThisPage
+        - LessonJumpEndOfLesson
+        - LessonJumpSpecificPage
+
+    LessonAttemptStatus:
+      type: string
+      description: >-
+        State of an attempt.
+      enum:
+        - in_progress
+        - completed
+      x-enum-varnames:
+        - LessonAttemptInProgress
+        - LessonAttemptCompleted
+
+    LessonAttempt:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - attempt_number
+        - status
+        - step_count
+        - earned_points
+        - max_points
+        - score
+        - started_at
+        - completed_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        attempt_number:
+          type: integer
+          minimum: 1
+        status:
+          $ref: "#/components/schemas/LessonAttemptStatus"
+        step_count:
+          type: integer
+          minimum: 0
+        earned_points:
+          type: number
+          format: double
+        max_points:
+          type: number
+          format: double
+          description: >-
+            What the question pages of this attempt could earn so far.
+        score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            On the scale of `max_score`; null until the attempt is completed.
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    Lesson:
+      type: object
+      additionalProperties: false
+      required:
+        - activity
+        - max_score
+        - max_attempts
+        - allow_review
+        - grading_method
+        - open_at
+        - close_at
+        - page_count
+        - is_open
+        - can_manage
+        - can_start
+        - attempts_left
+        - final_score
+        - attempts
+      properties:
+        activity:
+          $ref: "#/components/schemas/Activity"
+        max_score:
+          type: number
+          format: double
+        max_attempts:
+          type: integer
+          nullable: true
+          description: Null allows any number of attempts.
+        allow_review:
+          type: boolean
+          description: >-
+            Whether participants may look back at the steps of a completed
+            attempt.
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+        page_count:
+          type: integer
+          minimum: 0
+        is_open:
+          type: boolean
+        can_manage:
+          type: boolean
+        can_start:
+          type: boolean
+          description: Whether the caller can start or resume an attempt now.
+        attempts_left:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Null when attempts are not limited.
+        open_attempt_id:
+          type: string
+          format: uuid
+          description: The attempt under way; absent without one.
+        final_score:
+          type: number
+          format: double
+          nullable: true
+          description: >-
+            The grade of the caller by `grading_method`; null before the first
+            completed attempt.
+        attempts:
+          type: array
+          description: The caller's own attempts, in order.
+          items:
+            $ref: "#/components/schemas/LessonAttempt"
+        attempt_count:
+          type: integer
+          minimum: 0
+          description: Attempts of all participants. Only for `activity:manage`.
+
+    CreateLessonRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        `grading_method` is `highest` when omitted.
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+          default: true
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+          default: 100
+        max_attempts:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        allow_review:
+          type: boolean
+          default: true
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    UpdateLessonRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        Omitted fields are left unchanged. `max_attempts`, `open_at` and
+        `close_at` are cleared with null.
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        summary:
+          type: string
+          maxLength: 2000
+        is_visible:
+          type: boolean
+        max_score:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999.99
+        max_attempts:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 1000
+        allow_review:
+          type: boolean
+        grading_method:
+          $ref: "#/components/schemas/LessonGradingMethod"
+        open_at:
+          type: string
+          format: date-time
+          nullable: true
+        close_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    LessonBranch:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - position
+        - label
+        - answer_text
+        - response_html
+        - is_correct
+        - score
+        - jump_type
+        - jump_target_page_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        label:
+          type: string
+          description: The button of a content page or the choice of a question.
+        answer_text:
+          type: string
+          nullable: true
+          description: >-
+            For `short_text`: the accepted answer, compared without regard to
+            case and surrounding spaces; null matches any other answer.
+        response_html:
+          type: string
+          description: Sanitized feedback shown after the branch was chosen.
+        is_correct:
+          type: boolean
+        score:
+          type: number
+          format: double
+        jump_type:
+          $ref: "#/components/schemas/LessonJumpType"
+        jump_target_page_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            Set for `specific_page`. When its target is gone, the branch leads
+            to the next page.
+
+    LessonPage:
+      type: object
+      additionalProperties: false
+      description: >-
+        A page as `activity:manage` sees it. `question_type` is set for
+        `question` pages.
+      required:
+        - id
+        - position
+        - kind
+        - title
+        - body_html
+        - branches
+        - answer_count
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 0
+        kind:
+          $ref: "#/components/schemas/LessonPageKind"
+        question_type:
+          $ref: "#/components/schemas/LessonQuestionType"
+        title:
+          type: string
+        body_html:
+          type: string
+          description: Sanitized HTML.
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonBranch"
+        answer_count:
+          type: integer
+          minimum: 0
+          description: Steps participants have taken on this page.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LessonPageList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonPage"
+
+    LessonBranchInput:
+      type: object
+      additionalProperties: false
+      description: >-
+        `answer_text` is for `short_text` questions, which need no `label`;
+        every other branch needs one. `is_correct` and `score` are for question
+        pages, `jump_target_page_id` for `specific_page`.
+      required:
+        - jump_type
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Of the branch to keep; omitted for a new one.
+        label:
+          type: string
+          maxLength: 500
+        answer_text:
+          type: string
           maxLength: 500
           nullable: true
         response_html:

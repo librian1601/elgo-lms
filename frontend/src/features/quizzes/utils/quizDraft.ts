@@ -1,5 +1,10 @@
 import type { SiteLocale } from '../../../core/i18n/index.ts'
-import { invalidField, parseDecimal, toLocalInput } from '../../activities/utils/format.ts'
+import {
+  invalidField,
+  localInputToIso,
+  parseDecimal,
+  toLocalInput,
+} from '../../activities/utils/format.ts'
 import type {
   CreateQuizRequest,
   ExamMode,
@@ -68,8 +73,6 @@ export function settingsFromQuiz(quiz: QuizDetail): QuizSettingsDraft {
     mixSections: quiz.mix_sections,
   }
 }
-
-const toIso = (local: string): string => new Date(local).toISOString()
 
 function parseTimeLimit(input: string, locale?: SiteLocale): number | null {
   if (input.trim() === '') {
@@ -154,17 +157,22 @@ export function toCreateQuiz(
     show_results_mode: draft.showResultsMode,
     max_score: parseMaxScore(draft.maxScore, locale),
     ...(timeLimit !== null ? { time_limit_seconds: timeLimit } : {}),
-    ...(draft.openAt !== '' ? { open_at: toIso(draft.openAt) } : {}),
-    ...(draft.closeAt !== '' ? { close_at: toIso(draft.closeAt) } : {}),
+    ...(draft.openAt !== '' ? { open_at: localInputToIso(draft.openAt, 'open_at', locale) } : {}),
+    ...(draft.closeAt !== '' ? { close_at: localInputToIso(draft.closeAt, 'close_at', locale) } : {}),
   }
 }
 
 /** Undefined leaves a time unchanged, so that its seconds survive an edit. */
-function changedTime(next: string, original: string): string | null | undefined {
+function changedTime(
+  next: string,
+  original: string,
+  field: string,
+  locale?: SiteLocale,
+): string | null | undefined {
   if (next === original) {
     return undefined
   }
-  return next === '' ? null : toIso(next)
+  return next === '' ? null : localInputToIso(next, field, locale)
 }
 
 /**
@@ -179,8 +187,8 @@ export function toUpdateQuiz(
   locale?: SiteLocale,
 ): UpdateQuizRequest {
   checkWindow(draft, locale)
-  const openAt = changedTime(draft.openAt, original.openAt)
-  const closeAt = changedTime(draft.closeAt, original.closeAt)
+  const openAt = changedTime(draft.openAt, original.openAt, 'open_at', locale)
+  const closeAt = changedTime(draft.closeAt, original.closeAt, 'close_at', locale)
   const timeLimit =
     draft.timeLimitMinutes === original.timeLimitMinutes
       ? undefined

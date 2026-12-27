@@ -75,7 +75,8 @@ export class ApiError extends Error {
 const DEFAULT_API_BASE_URL = 'http://localhost:8080'
 
 function resolveApiBaseUrl(): string {
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
+  // Vite defines `env`; the unit tests run in plain Node, where it is missing.
+  const configured = import.meta.env?.VITE_API_BASE_URL?.trim()
   const baseUrl = configured && configured.length > 0 ? configured : DEFAULT_API_BASE_URL
   return baseUrl.replace(/\/+$/, '')
 }
