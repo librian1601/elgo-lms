@@ -33,17 +33,18 @@ const (
 
 // Options configure an Engine.
 type Options struct {
-	StreamKey     string
-	DLQStreamKey  string
-	GroupName     string
-	ConsumerName  string
-	Concurrency   int
-	BaseBackoff   time.Duration
-	MaxBackoff    time.Duration
-	ReadBlock     time.Duration
-	ClaimIdle     time.Duration
-	ClaimInterval time.Duration
-	Enabled       bool
+	StreamKey          string
+	DLQStreamKey       string
+	GroupName          string
+	ConsumerName       string
+	Concurrency        int
+	BaseBackoff        time.Duration
+	MaxBackoff         time.Duration
+	ReadBlock          time.Duration
+	ClaimIdle          time.Duration
+	ClaimInterval      time.Duration
+	LeaseRenewInterval time.Duration
+	Enabled            bool
 }
 
 type periodicTask struct {
@@ -113,6 +114,7 @@ func New(store Store, redisClient *redis.Client, logger *slog.Logger, opts Optio
 	if opts.ClaimInterval <= 0 {
 		opts.ClaimInterval = defaultClaimInterval
 	}
+	opts.LeaseRenewInterval = resolveLeaseRenewInterval(opts.ClaimIdle, opts.LeaseRenewInterval)
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
@@ -202,7 +204,7 @@ func (e *Engine) Enqueue(ctx context.Context, opts EnqueueOptions) (Job, error) 
 	}
 	if err = e.pushStream(ctx, created.ID); err != nil {
 		// Record failure cleanly if Redis is unreachable at enqueue time.
-		if _, markErr := e.store.MarkFailed(ctx, created.ID, "failed to push job to Redis stream: "+err.Error()); markErr != nil {
+		if _, markErr := e.store.MarkFailed(ctx, created.ID, 0, "failed to push job to Redis stream: "+err.Error()); markErr != nil {
 			e.logger.WarnContext(ctx, "mark job failed after stream error", slog.Any("error", markErr))
 		}
 		return Job{}, fmt.Errorf("worker.Enqueue: %w", err)
@@ -308,17 +310,38 @@ func (e *Engine) Stop(ctx context.Context) error {
 	return stopErr
 }
 
+func (e *Engine) availableSlots() int {
+	return cap(e.sem) - len(e.sem)
+}
+
+func (e *Engine) waitSlotAvailable(ctx context.Context) bool {
+	if e.availableSlots() > 0 {
+		return true
+	}
+	select {
+	case e.sem <- struct{}{}:
+		<-e.sem
+		return true
+	case <-ctx.Done():
+		return false
+	}
+}
+
 func (e *Engine) readLoop(ctx context.Context) {
 	defer e.loopWG.Done()
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		if !e.waitSlotAvailable(ctx) {
+			return
+		}
+		count := max(1, e.availableSlots())
 		streams, err := e.redis.XReadGroup(ctx, &goredis.XReadGroupArgs{
 			Group:    e.opts.GroupName,
 			Consumer: e.opts.ConsumerName,
 			Streams:  []string{e.opts.StreamKey, ">"},
-			Count:    int64(e.opts.Concurrency),
+			Count:    int64(count),
 			Block:    e.opts.ReadBlock,
 		}).Result()
 		if err != nil {
@@ -366,13 +389,17 @@ func (e *Engine) reclaimPending(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		avail := e.availableSlots()
+		if avail <= 0 {
+			return
+		}
 		msgs, nextStart, err := e.redis.XAutoClaim(ctx, &goredis.XAutoClaimArgs{
 			Stream:   e.opts.StreamKey,
 			Group:    e.opts.GroupName,
 			Consumer: e.opts.ConsumerName,
 			MinIdle:  e.opts.ClaimIdle,
 			Start:    start,
-			Count:    int64(e.opts.Concurrency),
+			Count:    int64(avail),
 		}).Result()
 		if err != nil {
 			if !errors.Is(err, goredis.Nil) && ctx.Err() == nil {
@@ -446,25 +473,45 @@ func (e *Engine) processMessage(workCtx, shutdownCtx context.Context, msg goredi
 	rawID, ok := msg.Values["job_id"].(string)
 	if !ok {
 		e.logger.Warn("worker dropping stream message without string job_id", slog.String("msg_id", msg.ID))
-		e.ack(workCtx, msg.ID)
+		e.ackRaw(workCtx, msg.ID)
 		return
 	}
 	jobID, err := uuid.Parse(rawID)
 	if err != nil {
 		e.logger.Warn("worker dropping malformed stream message", slog.String("msg_id", msg.ID))
-		e.ack(workCtx, msg.ID)
+		e.ackRaw(workCtx, msg.ID)
 		return
 	}
 
-	job, err := e.store.MarkRunning(workCtx, jobID)
+	lease, acquired, err := e.acquireJobLease(workCtx, jobID, msg.ID)
+	if err != nil {
+		e.logger.Warn("worker failed to acquire job lease",
+			slog.String("job_id", jobID.String()), slog.String("msg_id", msg.ID), slog.Any("error", err))
+		return
+	}
+	if !acquired {
+		// Another active worker still owns the lease for this job; leave the
+		// PEL entry untouched rather than executing concurrently.
+		e.logger.Debug("worker skipping delivery while job lease is held",
+			slog.String("job_id", jobID.String()), slog.String("msg_id", msg.ID))
+		return
+	}
+
+	jobCtx, stopLease := lease.startHeartbeat(workCtx)
+	defer stopLease()
+
+	job, err := e.store.MarkRunning(jobCtx, jobID)
 	if err != nil {
 		if errors.Is(err, apperr.ErrNotFound) {
-			// Already completed/failed or unknown job; ack cleanly.
-			e.ack(workCtx, msg.ID)
+			// Already completed/failed or unknown job; ack cleanly under fence.
+			stopLease()
+			e.fencedAck(workCtx, lease)
 			return
 		}
 		e.logger.Warn("worker failed to mark job running",
 			slog.String("job_id", jobID.String()), slog.Any("error", err))
+		stopLease()
+		e.releaseLease(workCtx, lease)
 		return
 	}
 
@@ -472,62 +519,160 @@ func (e *Engine) processMessage(workCtx, shutdownCtx context.Context, msg goredi
 	handler, ok := e.handlers[job.JobType]
 	e.mu.RUnlock()
 	if !ok {
-		e.failToDLQ(workCtx, job, msg.ID, "no handler registered for job type "+job.JobType)
+		e.failToDLQ(workCtx, lease, stopLease, job, "no handler registered for job type "+job.JobType)
 		return
 	}
 
-	result, runErr := handler(workCtx, job)
+	result, runErr := handler(jobCtx, job)
+	if lease.Lost() || errors.Is(context.Cause(jobCtx), ErrLeaseLost) {
+		e.logger.Warn("worker skipping state transition after losing job lease",
+			slog.String("job_id", job.ID.String()), slog.String("msg_id", msg.ID))
+		return
+	}
+
 	if runErr == nil {
-		if _, markErr := e.store.MarkCompleted(workCtx, job.ID, result); markErr != nil {
+		if !e.confirmLease(workCtx, lease) {
+			return
+		}
+		if _, markErr := e.store.MarkCompleted(workCtx, job.ID, job.Attempts, result); markErr != nil {
+			if errors.Is(markErr, apperr.ErrNotFound) {
+				e.logger.Warn("worker skipped stale completion after ownership changed",
+					slog.String("job_id", job.ID.String()), slog.Int("attempt", int(job.Attempts)))
+				return
+			}
 			e.logger.Error("worker failed to mark job completed",
 				slog.String("job_id", job.ID.String()), slog.Any("error", markErr))
 			return
 		}
-		e.ack(workCtx, msg.ID)
+		stopLease()
+		e.fencedAck(workCtx, lease)
 		return
 	}
 
 	if job.Attempts < job.MaxAttempts {
-		if _, markErr := e.store.MarkRetry(workCtx, job.ID, runErr.Error()); markErr != nil {
-			e.logger.Error("worker failed to mark job for retry",
-				slog.String("job_id", job.ID.String()), slog.Any("error", markErr))
-		}
-		backoff := e.backoffDuration(job.Attempts)
-		sleepCtx(shutdownCtx, backoff)
-		if pushErr := e.pushStream(workCtx, job.ID); pushErr != nil {
-			e.logger.Error("worker failed to re-enqueue retry",
-				slog.String("job_id", job.ID.String()), slog.Any("error", pushErr))
+		if !e.confirmLease(workCtx, lease) {
 			return
 		}
-		e.ack(workCtx, msg.ID)
+		if _, markErr := e.store.MarkRetry(workCtx, job.ID, job.Attempts, runErr.Error()); markErr != nil {
+			if errors.Is(markErr, apperr.ErrNotFound) {
+				e.logger.Warn("worker skipped stale retry after ownership changed",
+					slog.String("job_id", job.ID.String()), slog.Int("attempt", int(job.Attempts)))
+				return
+			}
+			e.logger.Error("worker failed to mark job for retry",
+				slog.String("job_id", job.ID.String()), slog.Any("error", markErr))
+			return
+		}
+		backoff := e.backoffDuration(job.Attempts)
+		sleepRetry(shutdownCtx, jobCtx, backoff)
+		if lease.Lost() || errors.Is(context.Cause(jobCtx), ErrLeaseLost) {
+			e.logger.Warn("worker aborting retry requeue after losing job lease",
+				slog.String("job_id", job.ID.String()), slog.String("msg_id", msg.ID))
+			return
+		}
+		stopLease()
+		e.fencedRequeueAndAck(workCtx, lease)
 		return
 	}
 
-	e.failToDLQ(workCtx, job, msg.ID, runErr.Error())
+	e.failToDLQ(workCtx, lease, stopLease, job, runErr.Error())
 }
 
-func (e *Engine) failToDLQ(ctx context.Context, job Job, msgID, errMsg string) {
-	if _, err := e.store.MarkFailed(ctx, job.ID, errMsg); err != nil {
+func (e *Engine) confirmLease(ctx context.Context, lease *jobLease) bool {
+	if lease.Lost() {
+		return false
+	}
+	owned, err := lease.Renew(ctx)
+	if err != nil {
+		e.logger.Warn("worker could not confirm job lease before state commit",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID), slog.Any("error", err))
+		return false
+	}
+	if !owned {
+		e.logger.Warn("worker lost job lease before state commit",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID))
+		return false
+	}
+	return true
+}
+
+func (e *Engine) failToDLQ(ctx context.Context, lease *jobLease, stopLease func(), job Job, errMsg string) {
+	if !e.confirmLease(ctx, lease) {
+		return
+	}
+	if _, err := e.store.MarkFailed(ctx, job.ID, job.Attempts, errMsg); err != nil {
+		if errors.Is(err, apperr.ErrNotFound) {
+			e.logger.Warn("worker skipped stale failure after ownership changed",
+				slog.String("job_id", job.ID.String()), slog.Int("attempt", int(job.Attempts)))
+			return
+		}
 		e.logger.Error("worker failed to mark job failed",
 			slog.String("job_id", job.ID.String()), slog.Any("error", err))
+		return
 	}
-	if err := e.redis.XAdd(ctx, &goredis.XAddArgs{
-		Stream: e.opts.DLQStreamKey,
-		Values: map[string]any{
-			"job_id":   job.ID.String(),
-			"job_type": job.JobType,
-			"error":    errMsg,
-		},
-	}).Err(); err != nil {
-		e.logger.Warn("worker failed to publish dead-letter entry",
-			slog.String("job_id", job.ID.String()), slog.Any("error", err))
-	}
-	e.ack(ctx, msgID)
+	stopLease()
+	e.fencedFailToDLQ(ctx, lease, job.JobType, errMsg)
 }
 
-func (e *Engine) ack(ctx context.Context, msgID string) {
+func (e *Engine) ackRaw(ctx context.Context, msgID string) {
 	if err := e.redis.XAck(ctx, e.opts.StreamKey, e.opts.GroupName, msgID).Err(); err != nil {
 		e.logger.Warn("worker XACK failed", slog.String("msg_id", msgID), slog.Any("error", err))
+	}
+}
+
+func (e *Engine) fencedAck(ctx context.Context, lease *jobLease) {
+	acked, err := lease.Ack(ctx)
+	if err != nil {
+		e.logger.Warn("worker fenced XACK failed",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID), slog.Any("error", err))
+		return
+	}
+	if !acked {
+		e.logger.Warn("worker skipped XACK after losing job lease",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID))
+	}
+}
+
+func (e *Engine) fencedRequeueAndAck(ctx context.Context, lease *jobLease) {
+	ok, err := lease.RequeueAndAck(ctx)
+	if err != nil {
+		e.logger.Error("worker failed to fenced requeue retry",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID), slog.Any("error", err))
+		return
+	}
+	if !ok {
+		e.logger.Warn("worker skipped retry requeue after losing job lease",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID))
+	}
+}
+
+func (e *Engine) fencedFailToDLQ(ctx context.Context, lease *jobLease, jobType, errMsg string) {
+	ok, err := lease.FailToDLQ(ctx, jobType, errMsg)
+	if err != nil {
+		e.logger.Warn("worker failed to publish dead-letter entry",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID), slog.Any("error", err))
+		return
+	}
+	if !ok {
+		e.logger.Warn("worker skipped dead-letter publish after losing job lease",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID))
+	}
+}
+
+func (e *Engine) releaseLease(ctx context.Context, lease *jobLease) {
+	if _, err := lease.Release(ctx); err != nil {
+		e.logger.Warn("worker failed to release job lease",
+			slog.String("job_id", lease.jobID.String()), slog.String("msg_id", lease.msgID), slog.Any("error", err))
+	}
+}
+
+func sleepRetry(shutdownCtx, jobCtx context.Context, d time.Duration) {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-shutdownCtx.Done():
+	case <-jobCtx.Done():
+	case <-timer.C:
 	}
 }
 

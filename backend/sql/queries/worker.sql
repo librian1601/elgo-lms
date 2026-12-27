@@ -35,6 +35,8 @@ SET status = 'completed',
     finished_at = NOW(),
     updated_at = NOW()
 WHERE id = @id
+  AND status = 'running'
+  AND attempts = @attempts
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at;
 
@@ -44,6 +46,8 @@ SET status = 'queued',
     error_message = @error_message,
     updated_at = NOW()
 WHERE id = @id
+  AND status = 'running'
+  AND attempts = @attempts
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at;
 
@@ -54,6 +58,11 @@ SET status = 'failed',
     finished_at = NOW(),
     updated_at = NOW()
 WHERE id = @id
+  AND attempts = @attempts
+  AND (
+      (@attempts = 0 AND status = 'queued')
+      OR (@attempts > 0 AND status = 'running')
+  )
 RETURNING id, job_type, status, payload, result, error_message, attempts, max_attempts,
           created_by, started_at, finished_at, metadata, created_at, updated_at;
 
