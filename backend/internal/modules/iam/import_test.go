@@ -4,16 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
 
 func validationCode(err error) string {
@@ -633,5 +636,94 @@ func TestUserImportCohortValidationAndAssignment(t *testing.T) {
 	}
 	if len(cohorts.added[forbiddenID]) != 0 {
 		t.Errorf("forbidden cohort unexpectedly received members: %v", cohorts.added[forbiddenID])
+	}
+}
+
+type fakeImportBlobStore struct {
+	blobs   map[string]string
+	deleted []string
+}
+
+func (f *fakeImportBlobStore) SetBlob(_ context.Context, key, value string, _ time.Duration) error {
+	if f.blobs == nil {
+		f.blobs = make(map[string]string)
+	}
+	f.blobs[key] = value
+	return nil
+}
+
+func (f *fakeImportBlobStore) GetBlob(ctx context.Context, key string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	v, ok := f.blobs[key]
+	if !ok {
+		return "", apperr.ErrNotFound
+	}
+	return v, nil
+}
+
+func (f *fakeImportBlobStore) DeleteBlob(_ context.Context, key string) error {
+	delete(f.blobs, key)
+	f.deleted = append(f.deleted, key)
+	return nil
+}
+
+type noopAsyncEnqueuer struct{}
+
+func (noopAsyncEnqueuer) Enqueue(_ context.Context, _ worker.EnqueueOptions) (worker.Job, error) {
+	return worker.Job{}, nil
+}
+
+func TestHandleAsyncUserImportPreservesBlobOnLeaseLoss(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	blobs := &fakeImportBlobStore{}
+	const secret = "unit-test-import-secret-32-bytes!"
+	f.service.SetAsyncImport(noopAsyncEnqueuer{}, blobs, secret)
+
+	csvBody := strings.Join([]string{
+		"username,firstname,lastname,email,password,role",
+		"leaseuser,Lease,User,leaseuser@example.com,Password123!,student",
+	}, "\n")
+	encrypted, err := encryptImportBlob(secret, []byte(csvBody))
+	if err != nil {
+		t.Fatalf("encryptImportBlob: %v", err)
+	}
+	const blobKey = "elgo:import-blob:lease-test"
+	if err = blobs.SetBlob(t.Context(), blobKey, encrypted, time.Minute); err != nil {
+		t.Fatalf("SetBlob: %v", err)
+	}
+	payloadBytes, err := json.Marshal(asyncImportPayload{ActorID: f.adminID, BlobKey: blobKey})
+	if err != nil {
+		t.Fatalf("marshal payload: %v", err)
+	}
+	job := worker.Job{ID: uuid.New(), JobType: worker.JobTypeIAMUserImport, Payload: payloadBytes}
+
+	// 1. When cancelled due to ErrLeaseLost, HandleAsyncUserImportJob must
+	// abort and keep the encrypted blob intact for the replacement worker.
+	lostCtx, cancelLost := context.WithCancelCause(t.Context())
+	cancelLost(worker.ErrLeaseLost)
+	if _, runErr := f.service.HandleAsyncUserImportJob(lostCtx, job); runErr == nil {
+		t.Fatal("expected error when job context was cancelled by ErrLeaseLost")
+	}
+	if _, ok := blobs.blobs[blobKey]; !ok {
+		t.Fatal("ephemeral import blob was deleted despite ErrLeaseLost")
+	}
+
+	// 2. Replacement worker executes with a live context and purges the blob on completion.
+	resBytes, err := f.service.HandleAsyncUserImportJob(t.Context(), job)
+	if err != nil {
+		t.Fatalf("replacement HandleAsyncUserImportJob: %v", err)
+	}
+	var res AsyncImportResult
+	if err = json.Unmarshal(resBytes, &res); err != nil {
+		t.Fatalf("unmarshal result: %v", err)
+	}
+	if res.CreatedRows != 1 {
+		t.Fatalf("CreatedRows = %d, want 1", res.CreatedRows)
+	}
+	if _, ok := blobs.blobs[blobKey]; ok {
+		t.Fatal("ephemeral import blob was not purged after successful execution")
 	}
 }
