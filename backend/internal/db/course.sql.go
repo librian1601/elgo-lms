@@ -314,6 +314,22 @@ func (q *Queries) CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (i
 	return count, err
 }
 
+const courseCodeExists = `-- name: CourseCodeExists :one
+SELECT EXISTS (
+    SELECT 1
+    FROM courses
+    WHERE UPPER(code) = UPPER($1::text)
+      AND deleted_at IS NULL
+)
+`
+
+func (q *Queries) CourseCodeExists(ctx context.Context, code string) (bool, error) {
+	row := q.db.QueryRow(ctx, courseCodeExists, code)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const courseIdentityTaken = `-- name: CourseIdentityTaken :one
 SELECT
     EXISTS (

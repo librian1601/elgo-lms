@@ -1,5 +1,5 @@
-import { Plus, Search } from 'lucide-react'
-import { useMemo } from 'react'
+import { Plus, Search, Upload } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, Input, Select, buttonClassName } from '../../../components/ui/index.ts'
@@ -9,7 +9,7 @@ import { CourseCardGrid } from '../components/CourseCardGrid.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { Pagination } from '../components/Pagination.tsx'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
-import { useCanCreateCourse } from '../hooks/useCoursePermissions.ts'
+import { useCanCreateCourse, useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { usePageParam, useSearchParamInput, useUpdateParams } from '../hooks/useUrlState.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
@@ -18,10 +18,16 @@ import { COURSE_CREATE_ROUTE } from '../utils/routes.ts'
 
 const PAGE_SIZE = 18
 
+const RestoreCourseDialog = lazy(async () => {
+  const module = await import('../components/RestoreCourseDialog.tsx')
+  return { default: module.RestoreCourseDialog }
+})
+
 export function CourseCatalogPage() {
   const { t, locale, formatNumber } = useI18n()
   const isSignedIn = useAuthStore((state) => state.status === 'authenticated')
   const canCreate = useCanCreateCourse()
+  const [restoreOpen, setRestoreOpen] = useState(false)
   const [params] = useSearchParams()
   const updateParams = useUpdateParams()
   const [page, setPage] = usePageParam()
@@ -39,6 +45,7 @@ export function CourseCatalogPage() {
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
     [categoriesQuery.data],
   )
+  const creatableCategories = useCreatableCategories(categories)
 
   const statusOptions = useMemo(
     () => [
@@ -75,10 +82,16 @@ export function CourseCatalogPage() {
           </p>
         </div>
         {canCreate && (
-          <Link to={COURSE_CREATE_ROUTE} state={returnTo} className={buttonClassName('primary')}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t('myCourses.createCourse')}</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => setRestoreOpen(true)}>
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>{t('course.transfer.restoreAction')}</span>
+            </Button>
+            <Link to={COURSE_CREATE_ROUTE} state={returnTo} className={buttonClassName('primary')}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t('myCourses.createCourse')}</span>
+            </Link>
+          </div>
         )}
       </header>
 
@@ -190,6 +203,16 @@ export function CourseCatalogPage() {
             onPageChange={setPage}
           />
         </>
+      )}
+
+      {restoreOpen && canCreate && (
+        <Suspense fallback={null}>
+          <RestoreCourseDialog
+            categories={creatableCategories}
+            defaultCategoryId={categoryId || undefined}
+            onClose={() => setRestoreOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   )

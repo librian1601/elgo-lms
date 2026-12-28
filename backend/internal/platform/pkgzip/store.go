@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -131,4 +132,79 @@ func Remove(ctx context.Context, files storage.Store, keys []string) error {
 	close(queue)
 	workers.Wait()
 	return errors.Join(failures...)
+}
+
+// CopyStoredFiles copies every object in source to new numbered keys below
+// prefix in files. On error it returns the keys already scheduled/written so
+// callers can clean up every partially written object.
+func CopyStoredFiles(ctx context.Context, files storage.Store, source StoredFiles, prefix string) (StoredFiles, []string, error) {
+	paths := make([]string, 0, len(source))
+	for p := range source {
+		paths = append(paths, p)
+	}
+	slices.Sort(paths)
+
+	type copyJob struct {
+		srcKey string
+		dst    StoredFile
+	}
+	copied := make(StoredFiles, len(paths))
+	jobs := make([]copyJob, 0, len(paths))
+	keys := make([]string, 0, len(paths))
+	for i, relPath := range paths {
+		src := source[relPath]
+		dstKey := fmt.Sprintf("%s/%05d%s", prefix, i+1, strings.ToLower(path.Ext(relPath)))
+		dst := StoredFile{Key: dstKey, Size: src.Size, ContentType: src.ContentType}
+		copied[relPath] = dst
+		keys = append(keys, dstKey)
+		jobs = append(jobs, copyJob{srcKey: src.Key, dst: dst})
+	}
+	if len(jobs) == 0 {
+		return copied, nil, nil
+	}
+
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	queue := make(chan copyJob)
+	var workers sync.WaitGroup
+	for range min(storeWorkers, len(jobs)) {
+		workers.Go(func() {
+			for job := range queue {
+				if err := copyOneObject(ctx, files, job.srcKey, job.dst); err != nil {
+					cancel(err)
+				}
+			}
+		})
+	}
+feed:
+	for _, job := range jobs {
+		select {
+		case queue <- job:
+		case <-ctx.Done():
+			break feed
+		}
+	}
+	close(queue)
+	workers.Wait()
+	if err := context.Cause(ctx); err != nil {
+		return nil, keys, fmt.Errorf("pkgzip.CopyStoredFiles: %w", err)
+	}
+	return copied, keys, nil
+}
+
+func copyOneObject(ctx context.Context, files storage.Store, srcKey string, dst StoredFile) (err error) {
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	rc, info, err := files.Open(ctx, srcKey)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rc.Close()) }()
+	size := dst.Size
+	if info.Size > 0 {
+		size = info.Size
+	}
+	_, err = files.Put(ctx, dst.Key, rc, size, dst.ContentType)
+	return err
 }

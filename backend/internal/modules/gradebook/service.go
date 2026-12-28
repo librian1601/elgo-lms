@@ -55,6 +55,10 @@ type Querier interface {
 	// DeleteUserSources deletes all stored source records of one user for one
 	// item; call it under LockEntrySlot before inserting a replaced aggregate.
 	DeleteUserSources(ctx context.Context, itemID, userID uuid.UUID) error
+	// ClearUserRawScore clears raw_score and source_graded_at for one user on an
+	// item and deletes the grade_entries row when no teacher override/feedback
+	// remains. Call it under LockEntrySlot.
+	ClearUserRawScore(ctx context.Context, itemID, userID uuid.UUID) error
 	// RecordSource stores a graded record unless its stored grade is newer, and
 	// reports whether it did.
 	RecordSource(ctx context.Context, record SourceRecord) (bool, error)
@@ -614,13 +618,15 @@ func (s *Service) RecordGrade(ctx context.Context, grade Grade) error {
 			return txErr
 		}
 		if grade.ReplaceSources {
-			latest, hasLatest, latestErr := q.LatestUserSourceTime(ctx, item.ID, grade.UserID)
-			if latestErr != nil {
-				return latestErr
-			}
-			if hasLatest && latest.After(grade.GradedAt) {
-				outdated = true
-				return nil
+			if !grade.ForceReplace {
+				latest, hasLatest, latestErr := q.LatestUserSourceTime(ctx, item.ID, grade.UserID)
+				if latestErr != nil {
+					return latestErr
+				}
+				if hasLatest && latest.After(grade.GradedAt) {
+					outdated = true
+					return nil
+				}
 			}
 			if delErr := q.DeleteUserSources(ctx, item.ID, grade.UserID); delErr != nil {
 				return delErr
@@ -652,6 +658,38 @@ func (s *Service) RecordGrade(ctx context.Context, grade Grade) error {
 	if outdated {
 		s.logger.DebugContext(ctx, "outdated grade is ignored",
 			slog.String("item_id", item.ID.String()), slog.String("record_id", grade.RecordID.String()))
+	}
+	return nil
+}
+
+// ClearUserSourceGrade removes all source records for userID on sourceID's
+// grade item and clears the derived raw score (deleting the entry row entirely
+// when no manual teacher override or feedback exists).
+func (s *Service) ClearUserSourceGrade(ctx context.Context, sourceType string, activityID, userID uuid.UUID) error {
+	item, err := s.store.FindSourceItem(ctx, sourceType, activityID)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("gradebook.ClearUserSourceGrade: %w", err)
+	}
+	err = s.store.InTx(ctx, func(q Querier) error {
+		if _, txErr := q.LockItemForShare(ctx, item.ID); txErr != nil {
+			return txErr
+		}
+		if txErr := q.LockEntrySlot(ctx, item.ID, userID); txErr != nil {
+			return txErr
+		}
+		if txErr := q.DeleteUserSources(ctx, item.ID, userID); txErr != nil {
+			return txErr
+		}
+		return q.ClearUserRawScore(ctx, item.ID, userID)
+	})
+	if errors.Is(err, apperr.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("gradebook.ClearUserSourceGrade: %w", err)
 	}
 	return nil
 }

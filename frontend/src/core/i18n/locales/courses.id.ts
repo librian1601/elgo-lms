@@ -388,6 +388,91 @@ export const coursesIdMessages = {
   'course.participants.notFoundBody':
     'Pengguna ini tidak lagi terdaftar di kelas. Kembali ke daftar peserta untuk melihat data terbaru.',
 
+  // Course Clone & Portable Backup/Restore (.elgo)
+  'course.transfer.sectionTitle': 'Duplikasi & Cadangan Kelas',
+  'course.transfer.sectionDesc':
+    'Duplikat struktur kelas ke kelas baru tanpa data peserta, atau ekspor arsip portabel .elgo untuk arsip maupun pemulihan di server elgo-lms lain.',
+  'course.transfer.cloneAction': 'Duplikat Kelas',
+  'course.transfer.cloneDialogTitle': 'Duplikat Kelas',
+  'course.transfer.cloneDialogDesc':
+    'Salin bagian, seluruh aktivitas, media kelas, bank soal, dan aturan penyelesaian ke kelas baru. Data peserta, nilai, percobaan kuis, dan submisi tidak ikut disalin.',
+  'course.transfer.cloneTitleLabel': 'Judul kelas baru',
+  'course.transfer.cloneShortNameLabel': 'Nama singkat baru',
+  'course.transfer.cloneCodeLabel': 'Kode kelas (opsional)',
+  'course.transfer.cloneCodeHint': 'Kosongkan untuk membentuk kode otomatis dari nama singkat.',
+  'course.transfer.cloneCategoryLabel': 'Kategori tujuan',
+  'course.transfer.cloneStatusLabel': 'Status awal',
+  'course.transfer.cloneVisibilityLabel': 'Visibilitas katalog',
+  'course.transfer.cloneSubmit': 'Duplikat Kelas',
+  'course.transfer.cloning': 'Menduplikasi kelas…',
+  'course.transfer.cloneCopySuffix': '(Salinan)',
+  'course.transfer.cloneForbidden':
+    'Anda tidak memiliki hak untuk menduplikasi kelas ini ke kategori tujuan.',
+  'course.transfer.cloneCodeTaken':
+    'Kode atau nama singkat kelas sudah dipakai. Gunakan nama singkat atau kode lain.',
+  'course.transfer.exportAction': 'Ekspor Cadangan (.elgo)',
+  'course.transfer.exporting': 'Menyiapkan cadangan…',
+  'course.transfer.exportSuccess': 'Arsip cadangan "{filename}" berhasil diunduh.',
+  'course.transfer.exportForbidden': 'Anda tidak berwenang mengekspor cadangan kelas ini.',
+  'course.transfer.restoreAction': 'Pulihkan dari .elgo',
+  'course.transfer.restoreDialogTitle': 'Pulihkan Kelas dari Cadangan (.elgo)',
+  'course.transfer.restoreDialogDesc':
+    'Unggah arsip .elgo untuk membuat kelas baru lengkap dengan bagian, aktivitas, media, dan bank soal. Seluruh berkas diperiksa keamanan dan disanitasi ulang otomatis.',
+  'course.transfer.restoreFileLabel': 'Berkas cadangan (.elgo)',
+  'course.transfer.restoreFileChoose': 'Pilih berkas .elgo',
+  'course.transfer.restoreFileHint':
+    'Hanya berkas .elgo (maks 100 MiB). Arsip yang tidak aman atau rusak akan ditolak.',
+  'course.transfer.restoreSelectedFile': 'Berkas dipilih: {name} ({size})',
+  'course.transfer.restoreCategoryLabel': 'Kategori tujuan',
+  'course.transfer.restoreTitleLabel': 'Judul kelas kustom (opsional)',
+  'course.transfer.restoreTitlePlaceholder': 'Gunakan judul dari arsip cadangan',
+  'course.transfer.restoreShortNameLabel': 'Nama singkat kustom (opsional)',
+  'course.transfer.restoreShortNamePlaceholder': 'Gunakan nama singkat dari arsip',
+  'course.transfer.restoreCodeLabel': 'Kode kelas kustom (opsional)',
+  'course.transfer.restoreCodePlaceholder': 'Otomatis atau sesuai arsip',
+  'course.transfer.restoreStatusLabel': 'Status awal',
+  'course.transfer.restoreVisibilityLabel': 'Visibilitas katalog',
+  'course.transfer.restoreSubmit': 'Pulihkan Kelas',
+  'course.transfer.restoring': 'Memulihkan kelas…',
+  'course.transfer.restoreForbidden':
+    'Anda tidak memiliki hak untuk membuat kelas di kategori tujuan.',
+  'course.transfer.restoreNoCategories':
+    'Anda belum memiliki kategori tujuan yang dapat dipakai untuk memulihkan kelas.',
+  'course.transfer.errTitleRequired': 'Judul kelas wajib diisi.',
+  'course.transfer.errTitleTooLong': 'Judul kelas maksimal 200 karakter.',
+  'course.transfer.errShortNameRequired': 'Nama singkat kelas wajib diisi.',
+  'course.transfer.errShortNameTooLong': 'Nama singkat kelas maksimal 100 karakter.',
+  'course.transfer.errCodeTooLong': 'Kode kelas maksimal 50 karakter.',
+  'course.transfer.errCategoryRequired': 'Pilih kategori tujuan terlebih dahulu.',
+  'course.transfer.errFileRequired': 'Pilih berkas cadangan .elgo terlebih dahulu.',
+  'course.transfer.errFileExtension': 'Hanya berkas berekstensi .elgo yang didukung.',
+  'course.transfer.errFileEmpty': 'Berkas cadangan kosong dan tidak dapat dipulihkan.',
+  'course.transfer.errFileTooLarge': 'Ukuran berkas melebihi batas maksimal 100 MiB.',
+  'course.transfer.errBackupInvalidArchive':
+    'Berkas bukan arsip cadangan .elgo (ZIP) yang valid atau arsip rusak.',
+  'course.transfer.errBackupTooLarge':
+    'Ukuran berkas cadangan melebihi batas keamanan (maks 100 MiB).',
+  'course.transfer.errBackupTooManyFiles':
+    'Arsip berisi terlalu banyak entri berkas (melebihi batas keamanan 2.000 berkas).',
+  'course.transfer.errBackupUnsafePath':
+    'Arsip ditolak demi keamanan karena memuat jalur berkas tidak aman (path traversal atau path absolut).',
+  'course.transfer.errBackupUnsafeEntry':
+    'Arsip ditolak demi keamanan karena memuat symlink atau jenis berkas tidak diizinkan.',
+  'course.transfer.errBackupExpandsTooMuch':
+    'Arsip ditolak demi keamanan karena rasio kompresi atau ukuran ekstraksi melebihi batas aman.',
+  'course.transfer.errBackupInvalidManifest':
+    'File manifest.json di dalam arsip tidak valid atau bukan format cadangan elgo-lms.',
+  'course.transfer.errBackupUnsupportedSchema':
+    'Versi skema cadangan .elgo ini belum didukung oleh server.',
+  'course.transfer.errBackupInvalidSchema':
+    'Struktur data di dalam arsip .elgo tidak valid atau rusak.',
+  'course.transfer.errBackupMissingAsset':
+    'Satu atau beberapa berkas aset yang dirujuk di dalam arsip tidak ditemukan.',
+  'course.transfer.errBackupInvalidMedia':
+    'Gambar sampul atau media kelas di dalam arsip ditolak karena bukan gambar PNG/JPEG/WebP yang aman (SVG ditolak).',
+  'course.transfer.errPackageUnsafe':
+    'Paket interaktif (IMS CP, SCORM, atau H5P) di dalam arsip gagal melewati pemeriksaan keamanan.',
+
   // Pagination & Common Form
   'pagination.navAria': 'Halaman daftar',
   'pagination.pageOf': 'Halaman {page} dari {total}',

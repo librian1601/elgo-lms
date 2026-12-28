@@ -111,6 +111,11 @@ type Querier interface {
 	DeleteUserPreviewAttempts(ctx context.Context, quizID, userID uuid.UUID, closedOnly bool) (int64, error)
 	// DeleteQuizPreviewAttempts removes every preview of a quiz.
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) error
+	// LockAttemptsForDelete locks real attempts of quizID matching ids in ID order.
+	LockAttemptsForDelete(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]AttemptDeleteTarget, error)
+	// DeleteAttemptsByIDs deletes quiz_responses, quiz_proctor_actions, and
+	// quiz_attempts for the given IDs within the active transaction.
+	DeleteAttemptsByIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) (int64, error)
 	CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error)
 	GetAttempt(ctx context.Context, id uuid.UUID) (Attempt, error)
 	// LockAttemptForShare lets answers be saved in parallel, but not while the
@@ -223,6 +228,7 @@ type Publisher interface {
 // Delivery is best effort: whatever it announces is already stored.
 type Signals interface {
 	ForceSubmit(ctx context.Context, room string, attemptID uuid.UUID, reason string) error
+	TerminateAttempt(ctx context.Context, quizID, attemptID uuid.UUID, reason string) error
 	TimerSync(ctx context.Context, room string, deadlineAt time.Time) error
 	Publish(ctx context.Context, room string, msg realtime.Message) error
 }

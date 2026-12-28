@@ -303,6 +303,24 @@ func (f *fakeStore) DeleteUserSources(_ context.Context, itemID, userID uuid.UUI
 	return nil
 }
 
+func (f *fakeStore) ClearUserRawScore(_ context.Context, itemID, userID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	key := [2]uuid.UUID{itemID, userID}
+	entry, ok := f.entries[key]
+	if !ok {
+		return nil
+	}
+	entry.RawScore = nil
+	entry.SourceGradedAt = nil
+	if entry.OverrideScore == nil && entry.Feedback == "" {
+		delete(f.entries, key)
+		return nil
+	}
+	f.entries[key] = entry
+	return nil
+}
+
 func (f *fakeStore) RecordSource(_ context.Context, record SourceRecord) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

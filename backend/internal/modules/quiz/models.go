@@ -108,7 +108,11 @@ const (
 	CodeRandomShortage            = "random_questions_insufficient"
 	CodePreviewInProgress         = "preview_in_progress"
 	CodeAttemptInProgress         = "attempt_in_progress"
+	CodeActiveAttemptsPresent     = "active_attempts_present"
 )
+
+// MaxBulkDeleteAttempts bounds the number of attempts deleted in one batch.
+const MaxBulkDeleteAttempts = 500
 
 const (
 	// Grace is how long after its deadline an attempt still accepts answers that
@@ -786,4 +790,22 @@ type ProctorActionOutcome struct {
 	Status      string
 	DeadlineAt  *time.Time
 	SubmittedAt *time.Time
+}
+
+// AttemptDeleteTarget is a locked real attempt slated for deletion.
+type AttemptDeleteTarget struct {
+	ID        uuid.UUID
+	QuizID    uuid.UUID
+	UserID    uuid.UUID
+	Number    int32
+	Status    string
+	IsPreview bool
+}
+
+// DeleteAttemptsResult reports the outcome of single or bulk attempt deletion.
+type DeleteAttemptsResult struct {
+	DeletedCount          int
+	DeletedIDs            []uuid.UUID
+	AffectedUserIDs       []uuid.UUID
+	TerminatedActiveCount int
 }

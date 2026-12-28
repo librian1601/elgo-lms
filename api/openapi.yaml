@@ -2350,6 +2350,47 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/restore:
+    post:
+      tags:
+        - Courses
+      operationId: restoreCourseBackup
+      summary: Restore a course from a portable .elgo backup archive
+      description: >-
+        Requires `course:create` on the target category. Accepts a multipart
+        upload containing a portable `.elgo` ZIP backup archive (at most
+        100 MiB) validated under strict ZIP, safe-raster, HTML sanitization,
+        and interactive content package security rules. Restores sections,
+        activities, question bank, media, and completion rules into a new
+        course with zero learner data, and enrols the caller as teacher.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RestoreCourseBackupRequest"
+      responses:
+        "201":
+          description: Course restored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{id}:
     parameters:
       - $ref: "#/components/parameters/CourseId"
@@ -2487,6 +2528,94 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Course"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/clone:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Courses
+      operationId: cloneCourse
+      summary: Clone a course without learner data
+      description: >-
+        Requires `course:edit` on the source course and `course:create` on the
+        target category. Duplicates course settings, cover image, active
+        sections, course media (rewriting media URLs), question bank categories
+        and questions, active activities and their configurations/assets, and
+        completion rules/prerequisites into a brand-new course. Copies zero
+        student enrolments, submissions, quiz attempts, grades, attendance
+        records, completion progress, or groups.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneCourseRequest"
+      responses:
+        "201":
+          description: Cloned course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{id}/backup:
+    parameters:
+      - $ref: "#/components/parameters/CourseId"
+    post:
+      tags:
+        - Courses
+      operationId: exportCourseBackup
+      summary: Export a course as a portable .elgo backup archive
+      description: >-
+        Requires `course:edit` on the source course. Streams a self-contained
+        `.elgo` ZIP archive containing `manifest.json`, `course.json`,
+        `question_bank.json`, `activities.json`, and `assets/` with zero
+        personal or learner data.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Portable .elgo backup archive
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -5725,6 +5854,109 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/attempts/bulk-delete:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Quiz attempts
+      operationId: bulkDeleteQuizAttempts
+      summary: Delete multiple quiz attempts atomically
+      description: >-
+        Requires `quiz:manage` or `quiz:grade` on the activity. Deletes up to
+        500 real attempts (and their responses and proctor actions) in one
+        audited transaction, then recalculates or clears each affected
+        participant's gradebook score and completion state via post-commit
+        events. Rejects with `409 active_attempts_present` if any selected
+        attempt is `in_progress` and `force_active` is false; when
+        `force_active` is true, terminates active realtime sessions cleanly.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkDeleteQuizAttemptsRequest"
+      responses:
+        "200":
+          description: Attempts deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteQuizAttemptsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/attempts/{attemptId}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: attemptId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      tags:
+        - Quiz attempts
+      operationId: deleteQuizAttempt
+      summary: Delete a single quiz attempt
+      description: >-
+        Requires `quiz:manage` or `quiz:grade` on the activity. Deletes one
+        real attempt (and its responses and proctor actions) atomically, then
+        recalculates or clears the participant's gradebook score and completion
+        state via post-commit events. Rejects with `409 active_attempts_present`
+        when the attempt is `in_progress` unless `force_active=true`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: force_active
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Attempt deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeleteQuizAttemptsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -16463,6 +16695,69 @@ components:
           nullable: true
           description: null removes the limit.
 
+    CloneCourseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - short_name
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        short_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: >-
+            Optional unique course code. Defaults to `short_name` (up to 50
+            characters) when omitted.
+        category_id:
+          type: string
+          format: uuid
+          description: Target category; defaults to the source course's category.
+        status:
+          $ref: "#/components/schemas/CourseStatus"
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+
+    RestoreCourseBackupRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Portable `.elgo` course backup ZIP archive (at most 100 MiB).
+        category_id:
+          type: string
+          format: uuid
+          description: Target category ID. Required unless the backup's original category exists on this server.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        short_name:
+          type: string
+          maxLength: 100
+        code:
+          type: string
+          maxLength: 50
+        status:
+          $ref: "#/components/schemas/CourseStatus"
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+
     Section:
       type: object
       required:
@@ -23049,6 +23344,50 @@ components:
           items:
             type: string
             format: uuid
+
+    BulkDeleteQuizAttemptsRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - attempt_ids
+      properties:
+        attempt_ids:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: string
+            format: uuid
+        force_active:
+          type: boolean
+          default: false
+          description: >-
+            Must be true to terminate and delete any selected attempt currently
+            in `in_progress` status.
+
+    DeleteQuizAttemptsResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - deleted_count
+        - deleted_ids
+        - affected_user_ids
+        - terminated_active_count
+      properties:
+        deleted_count:
+          type: integer
+        deleted_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        affected_user_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        terminated_active_count:
+          type: integer
 
     RealtimeTicket:
       type: object

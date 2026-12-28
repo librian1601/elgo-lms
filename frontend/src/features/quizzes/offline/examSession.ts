@@ -34,7 +34,7 @@ import { ServerClock } from './serverClock.ts'
 export type SessionPhase = 'loading' | 'active' | 'final' | 'failed'
 
 /** Why answering stopped before the student submitted from this tab. */
-export type LockReason = 'time_expired' | 'instructor' | 'submitted' | 'closed'
+export type LockReason = 'time_expired' | 'instructor' | 'submitted' | 'closed' | 'deleted'
 
 /** Shown calmly when a proctor extends the learner's active deadline. */
 export interface TimeExtensionNotice {
@@ -159,6 +159,7 @@ const LOCK_RANK: Readonly<Record<LockReason, number>> = {
   time_expired: 1,
   instructor: 2,
   submitted: 2,
+  deleted: 3,
 }
 
 function toInput(record: AnswerRecord): AnswerInput {
@@ -348,6 +349,10 @@ export class ExamSession {
         await this.finish(attempt)
       }
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 404) {
+        void this.deletedByServer()
+        return
+      }
       if (error instanceof ApiError && error.status === 409) {
         this.closedByServer()
         return
@@ -507,6 +512,9 @@ export class ExamSession {
           onPong: (serverMs, sentPerf, receivedPerf) =>
             this.clock.addRoundTrip(serverMs, sentPerf, receivedPerf),
           onAttemptClosed: () => this.closedByServer(),
+          onAttemptDeleted: () => {
+            void this.deletedByServer()
+          },
         },
         api.issueQuizAttemptTicket,
       )
@@ -768,6 +776,10 @@ export class ExamSession {
         return false
       }
       this.returnInFlight(viaHttp)
+      if (error instanceof ApiError && error.status === 404) {
+        void this.deletedByServer()
+        return false
+      }
       if (error instanceof ApiError && error.status === 409) {
         this.closedByServer()
         return false
@@ -872,6 +884,11 @@ export class ExamSession {
       case 'exam.force_submit':
         if (frame.attemptId === this.attemptId) {
           this.forcedToSubmit(frame.reason)
+        }
+        break
+      case 'exam.attempt_deleted':
+        if (frame.attemptId === this.attemptId) {
+          void this.deletedByServer()
         }
         break
       case 'error':
@@ -981,6 +998,34 @@ export class ExamSession {
     this.scheduleClosePoll(0)
   }
 
+  /** Stops autosave, timer, and WebSocket immediately when staff deletes the attempt. */
+  private async deletedByServer(): Promise<void> {
+    this.clearFlushTimers()
+    window.clearTimeout(this.ackTimer)
+    window.clearTimeout(this.retryTimer)
+    window.clearTimeout(this.expiryTimer)
+    window.clearTimeout(this.closeTimer)
+    this.ackTimer = this.retryTimer = this.expiryTimer = this.closeTimer = undefined
+    this.socket?.stop()
+    this.socket = null
+    this.inflight.clear()
+    this.records = new Map()
+    this.flags = new Set()
+    this.update({
+      lock: 'deleted',
+      submitting: false,
+      deadlineMs: null,
+      flagged: this.flags,
+    })
+    this.publish()
+    try {
+      await this.writeChain
+      await this.store?.clear(this.attemptId)
+    } catch {
+      // Best-effort cleanup of local draft.
+    }
+  }
+
   /** Reads the attempt until the server shows it closed. */
   private scheduleClosePoll(delay: number, once = false): void {
     if (!this.running) {
@@ -1010,8 +1055,12 @@ export class ExamSession {
         this.publish()
         return
       }
-    } catch {
+    } catch (error: unknown) {
       if (token !== this.runToken || once) {
+        return
+      }
+      if (error instanceof ApiError && error.status === 404) {
+        void this.deletedByServer()
         return
       }
     }

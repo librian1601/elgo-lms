@@ -41,6 +41,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/coursetransfer"
 	dbmod "github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -439,8 +440,9 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:     logger,
 	})
 	t.Cleanup(gradebookService.Subscribe(bus))
+	completionRepo := completion.NewRepository(pool)
 	completionService := completion.NewService(completion.Dependencies{
-		Store:      completion.NewRepository(pool),
+		Store:      completionRepo,
 		Authorizer: checker,
 		Courses:    NewCompletionCourses(courseRepo),
 		Activities: NewCompletionActivities(activityService),
@@ -604,6 +606,38 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	probes := system.NewProbes("live", cluster.NodeID(), logger)
 	probes.SetLive(cluster.NodeID(), sqlcdb.New(pool), redisClient, files)
 
+	courseTransferService := coursetransfer.NewService(NewCourseTransferDeps(CourseTransferModules{
+		Pool:           pool,
+		Authorizer:     checker,
+		Files:          files,
+		CourseRepo:     courseRepo,
+		CourseSvc:      courseService,
+		ActivityRepo:   activityRepo,
+		ActivitySvc:    activityService,
+		QuizRepo:       quizRepo,
+		CompletionRepo: completionRepo,
+		AssignmentRepo: assignmentRepo,
+		AssignmentSvc:  assignmentService,
+		ForumRepo:      forumRepo,
+		ChoiceRepo:     choiceRepo,
+		FeedbackRepo:   feedbackRepo,
+		GlossaryRepo:   glossaryRepo,
+		StickyRepo:     stickyNotesRepo,
+		WikiRepo:       wikiRepo,
+		LessonRepo:     lessonRepo,
+		LessonSvc:      lessonService,
+		WorkshopRepo:   workshopRepo,
+		WorkshopSvc:    workshopService,
+		DatabaseRepo:   databaseRepo,
+		ImscpRepo:      imscpRepo,
+		ImscpSvc:       imscpService,
+		ScormRepo:      scormRepo,
+		ScormSvc:       scormService,
+		H5pRepo:        h5pRepo,
+		H5pSvc:         h5pService,
+		AppVersion:     "test",
+	}), logger)
+
 	limits := NewRateLimits(ratelimit.New(ratelimit.NewRedisCounter(redisClient), logger),
 		integrationLoginsPerMinute, integrationEnrolmentsPerMinute)
 	router := httpserver.NewRouter(logger, frontendOrigin)
@@ -614,6 +648,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		iam.NewHandler(service, false),
 		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
+		coursetransfer.NewHandler(courseTransferService, logger),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),

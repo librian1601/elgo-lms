@@ -18,6 +18,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/coursetransfer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -65,6 +66,8 @@ const (
 	maxQuestionImportUploadBytes = quiz.MaxImportSize + maxBodyBytes
 	// maxLanguagePackBodyBytes caps JSON language pack imports at 2 MiB + small metadata headroom.
 	maxLanguagePackBodyBytes = site.MaxLanguagePackBytes + (64 << 10)
+	// maxCourseBackupUploadBytes caps portable .elgo course backup restores at 100 MiB + form headroom.
+	maxCourseBackupUploadBytes = coursetransfer.MaxBackupBytes + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
@@ -95,7 +98,10 @@ const (
 	adminLanguageUpsertRoute   = "PUT /api/v1/admin/languages/{code}"
 	meRoute                    = "GET /api/v1/auth/me"
 	// Emptying the recycle bin purges and deletes files one item at a time.
-	emptyTrashRoute = "POST /api/v1/admin/trash/empty"
+	emptyTrashRoute    = "POST /api/v1/admin/trash/empty"
+	courseCloneRoute   = "POST /api/v1/courses/{id}/clone"
+	courseBackupRoute  = "POST /api/v1/courses/{id}/backup"
+	courseRestoreRoute = "POST /api/v1/courses/restore"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
@@ -103,7 +109,7 @@ func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
 		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) || isPackageUpload(route) ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
-		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
+		route == courseRestoreRoute || isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
 
 func isDatabaseEntryUpload(route string) bool {
@@ -176,32 +182,33 @@ var routeAccess = map[string]iam.Access{
 
 // The aliases give the embedded handlers distinct field names.
 type (
-	systemHandler      = system.Handler
-	iamHandler         = iam.Handler
-	cohortHandler      = cohort.Handler
-	courseHandler      = course.Handler
-	activityHandler    = activity.Handler
-	assignmentHandler  = assignment.Handler
-	quizHandler        = quiz.Handler
-	gradebookHandler   = gradebook.Handler
-	themeHandler       = theme.Handler
-	siteHandler        = site.Handler
-	forumHandler       = forum.Handler
-	choiceHandler      = choice.Handler
-	attendanceHandler  = attendance.Handler
-	feedbackHandler    = feedback.Handler
-	glossaryHandler    = glossary.Handler
-	stickyNotesHandler = stickynotes.Handler
-	wikiHandler        = wiki.Handler
-	lessonHandler      = lesson.Handler
-	workshopHandler    = workshop.Handler
-	databaseHandler    = database.Handler
-	imscpHandler       = imscp.Handler
-	scormHandler       = scorm.Handler
-	h5pHandler         = h5p.Handler
-	completionHandler  = completion.Handler
-	workerHandler      = worker.Handler
-	trashHandler       = trash.Handler
+	systemHandler         = system.Handler
+	iamHandler            = iam.Handler
+	cohortHandler         = cohort.Handler
+	courseHandler         = course.Handler
+	courseTransferHandler = coursetransfer.Handler
+	activityHandler       = activity.Handler
+	assignmentHandler     = assignment.Handler
+	quizHandler           = quiz.Handler
+	gradebookHandler      = gradebook.Handler
+	themeHandler          = theme.Handler
+	siteHandler           = site.Handler
+	forumHandler          = forum.Handler
+	choiceHandler         = choice.Handler
+	attendanceHandler     = attendance.Handler
+	feedbackHandler       = feedback.Handler
+	glossaryHandler       = glossary.Handler
+	stickyNotesHandler    = stickynotes.Handler
+	wikiHandler           = wiki.Handler
+	lessonHandler         = lesson.Handler
+	workshopHandler       = workshop.Handler
+	databaseHandler       = database.Handler
+	imscpHandler          = imscp.Handler
+	scormHandler          = scorm.Handler
+	h5pHandler            = h5p.Handler
+	completionHandler     = completion.Handler
+	workerHandler         = worker.Handler
+	trashHandler          = trash.Handler
 )
 
 // Server delegates each operation to the module that owns it.
@@ -210,6 +217,7 @@ type Server struct {
 	*iamHandler
 	*cohortHandler
 	*courseHandler
+	*courseTransferHandler
 	*activityHandler
 	*assignmentHandler
 	*quizHandler
@@ -240,7 +248,7 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 // NewServer composes the module handlers. downloads is nil when the object store
 // serves its own signed URLs.
 func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModule *cohort.Handler,
-	courseModule *course.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
+	courseModule *course.Handler, courseTransferModule *coursetransfer.Handler, activityModule *activity.Handler, assignmentModule *assignment.Handler,
 	quizModule *quiz.Handler, gradebookModule *gradebook.Handler, themeModule *theme.Handler,
 	siteModule *site.Handler, forumModule *forum.Handler, choiceModule *choice.Handler,
 	attendanceModule *attendance.Handler, feedbackModule *feedback.Handler,
@@ -251,7 +259,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
-		courseHandler: courseModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
+		courseHandler: courseModule, courseTransferHandler: courseTransferModule, activityHandler: activityModule, assignmentHandler: assignmentModule,
 		quizHandler: quizModule, gradebookHandler: gradebookModule, themeHandler: themeModule,
 		siteHandler: siteModule, forumHandler: forumModule, choiceHandler: choiceModule,
 		attendanceHandler: attendanceModule, feedbackHandler: feedbackModule,
@@ -335,6 +343,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxQuestionImportUploadBytes
 		case route == adminLanguageUpsertRoute:
 			limit = maxLanguagePackBodyBytes
+		case route == courseRestoreRoute:
+			limit = maxCourseBackupUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}
@@ -349,7 +359,7 @@ func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute ||
-				route == emptyTrashRoute {
+				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

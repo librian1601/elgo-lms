@@ -26,6 +26,11 @@ FROM imscp_packages
 WHERE activity_id = $1
 FOR UPDATE;
 
+-- name: GetImscpPackageFiles :one
+SELECT files_json
+FROM imscp_packages
+WHERE activity_id = $1;
+
 -- name: ShareImscpPackageToc :one
 -- Keeps the table of contents from changing until progress on it is saved.
 SELECT revision_id, toc_json

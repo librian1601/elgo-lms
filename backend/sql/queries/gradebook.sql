@@ -166,6 +166,25 @@ LIMIT 1;
 DELETE FROM grade_entry_sources
 WHERE grade_item_id = @grade_item_id AND user_id = @user_id;
 
+-- name: ClearGradeEntryRawScore :exec
+-- Clears the derived raw score of a user's grade entry when all source records
+-- (such as quiz attempts) have been removed, leaving any manual override intact.
+UPDATE grade_entries
+SET raw_score = NULL,
+    source_graded_at = NULL,
+    updated_at = NOW()
+WHERE grade_item_id = @grade_item_id AND user_id = @user_id;
+
+-- name: DeleteEmptyGradeEntry :exec
+-- Removes a grade entry once neither a derived raw score nor a teacher
+-- override/feedback remains.
+DELETE FROM grade_entries
+WHERE grade_item_id = @grade_item_id
+  AND user_id = @user_id
+  AND raw_score IS NULL
+  AND override_score IS NULL
+  AND feedback = '';
+
 -- name: UpsertGradeEntrySource :one
 -- Records a grade unless the stored grade of the record is newer: delivery is
 -- asynchronous and unordered. Returns no row for an outdated grade.

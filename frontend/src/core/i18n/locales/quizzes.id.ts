@@ -488,6 +488,9 @@ export const quizzesIdMessages = {
   'exam.lock.submittedBody': 'Jawaban di tab ini dikunci. Memuat hasil ujian…',
   'exam.lock.closedTitle': 'Ujian sudah ditutup',
   'exam.lock.closedBody': 'Server tidak lagi menerima jawaban untuk ujian ini. Memuat status terbaru…',
+  'exam.lock.deletedTitle': 'Percobaan ujian telah dihapus oleh pengajar',
+  'exam.lock.deletedBody':
+    'Sesi ujian ini telah dihentikan dan percobaan dihapus dari sistem. Autosave dan timer dihentikan.',
 
   'exam.submitDialog.title': 'Kumpulkan ujian?',
   'exam.submitDialog.desc': 'Setelah dikumpulkan, jawaban tidak dapat diubah lagi.',
@@ -1008,6 +1011,38 @@ export const quizzesIdMessages = {
   'quiz.attempts.exportCsv': 'Ekspor CSV',
   'quiz.attempts.exporting': 'Menyiapkan CSV…',
   'quiz.attempts.exportForbidden': 'Anda tidak berwenang mengekspor hasil kuis ini.',
+  'quiz.attempts.selectAllAria': 'Pilih semua percobaan di halaman ini',
+  'quiz.attempts.selectOneAria': 'Pilih percobaan ke-{number} milik {name}',
+  'quiz.attempts.selectedCount': '{count} percobaan dipilih',
+  'quiz.attempts.selectedWithActive': '{count} percobaan dipilih ({active} sedang berlangsung)',
+  'quiz.attempts.deleteSelected': 'Hapus terpilih ({count})',
+  'quiz.attempts.clearSelection': 'Batal pilih',
+  'quiz.attempts.deleteOne': 'Hapus',
+  'quiz.attempts.deleteOneAria': 'Hapus percobaan ke-{number} milik {name}',
+  'quiz.attempts.deleteOneTitle': 'Hapus percobaan kuis?',
+  'quiz.attempts.deleteManyTitle': 'Hapus {count} percobaan kuis?',
+  'quiz.attempts.deleteOneBody':
+    'Percobaan ke-{number} milik {name} beserta seluruh jawabannya akan dihapus permanen.',
+  'quiz.attempts.deleteManyBody':
+    '{count} percobaan kuis terpilih beserta seluruh jawabannya akan dihapus permanen.',
+  'quiz.attempts.deleteGradebookWarning':
+    'Tindakan ini tidak dapat dibatalkan. Nilai peserta di Buku Nilai akan dihitung ulang dari sisa percobaan yang ada, atau dikosongkan apabila tidak ada percobaan yang tersisa.',
+  'quiz.attempts.deleteActiveWarningTitle': '{count} percobaan sedang berlangsung',
+  'quiz.attempts.deleteActiveWarningBody':
+    'Menghapus percobaan aktif akan segera memutus sesi ujian peserta di browser, menghentikan autosave dan timer, lalu menghapus seluruh jawabannya.',
+  'quiz.attempts.deleteActiveConfirmLabel':
+    'Saya paham percobaan yang sedang berlangsung akan dihentikan paksa dan dihapus permanen.',
+  'quiz.attempts.deleteConfirm': 'Hapus Permanen',
+  'quiz.attempts.deleting': 'Menghapus…',
+  'quiz.attempts.deletedCount':
+    '{count} percobaan kuis berhasil dihapus dan Buku Nilai telah diperbarui.',
+  'quiz.attempts.deletedWithActiveCount':
+    '{count} percobaan kuis berhasil dihapus ({terminated} sesi aktif dihentikan) dan Buku Nilai telah diperbarui.',
+  'quiz.attempts.deleteForbidden': 'Anda tidak berwenang menghapus percobaan kuis ini.',
+  'quiz.attempts.deleteNotFound':
+    'Satu atau beberapa percobaan sudah tidak ditemukan. Daftar telah dimuat ulang.',
+  'quiz.attempts.deleteActiveConflict':
+    'Terdapat {count} percobaan yang sedang berlangsung. Centang konfirmasi di bawah untuk menghentikan sesi aktif tersebut dan melanjutkan penghapusan.',
   'exam.sectionLabel': 'Sub-tes: {title}',
   'exam.nav.sectionAnswered': '{answered} dari {total} soal sudah dijawab',
 } as const

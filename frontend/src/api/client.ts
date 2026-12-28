@@ -212,7 +212,11 @@ function filenameOf(disposition: string | null): string | null {
  */
 export async function apiDownload(
   path: string,
-  options: { readonly accept: string; readonly signal?: AbortSignal },
+  options: {
+    readonly accept: string
+    readonly method?: 'GET' | 'POST'
+    readonly signal?: AbortSignal
+  },
 ): Promise<DownloadedFile> {
   const request = (token: string | null): Promise<Response> => {
     const headers = new Headers({ Accept: options.accept })
@@ -220,7 +224,7 @@ export async function apiDownload(
       headers.set('Authorization', `Bearer ${token}`)
     }
     return executeFetch(path, {
-      method: 'GET',
+      method: options.method ?? 'GET',
       headers,
       body: undefined,
       credentials: undefined,
