@@ -58,6 +58,8 @@ const (
 	h5pStatementsRoute           = "POST /api/v1/h5p/{activityId}/statements"
 	registerRoute                = "POST /api/v1/auth/register"
 	resendVerificationRoute      = "POST /api/v1/auth/resend-verification"
+	forgotPasswordRoute          = "POST /api/v1/auth/forgot-password" // #nosec G101 -- a route, not a credential
+	resetPasswordRoute           = "POST /api/v1/auth/reset-password"  // #nosec G101 -- a route, not a credential
 	oauthStartRoute              = "GET /api/v1/auth/oauth/google/start"
 )
 
@@ -118,6 +120,11 @@ type RateLimits struct {
 	// Resend counts per client address, ResendTo per recipient.
 	Resend   ratelimit.Rule
 	ResendTo ratelimit.Rule
+	// ForgotPassword counts per client address, ForgotPasswordTo per recipient,
+	// and ResetPassword per client address.
+	ForgotPassword   ratelimit.Rule
+	ForgotPasswordTo ratelimit.Rule
+	ResetPassword    ratelimit.Rule
 	// OAuthStart counts per client address.
 	OAuthStart     ratelimit.Rule
 	TrustedProxies []netip.Prefix
@@ -141,8 +148,10 @@ type RateLimits struct {
 // forwarding headers).
 func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMinute int, trustedProxies ...netip.Prefix) RateLimits {
 	resendTo := ratelimit.Rule{Name: "resend_verification_to", Limit: resendsPerAddress, Window: resendWindow}
+	forgotTo := ratelimit.Rule{Name: "forgot_password_to", Limit: resendsPerAddress, Window: resendWindow}
 	if loginsPerMinute == 0 {
 		resendTo.Limit = 0
+		forgotTo.Limit = 0
 	}
 	return RateLimits{
 		Limiter:                 limiter,
@@ -169,6 +178,9 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		Register:                ratelimit.PerMinute("register", loginsPerMinute),
 		Resend:                  ratelimit.PerMinute("resend_verification", (loginsPerMinute+1)/2),
 		ResendTo:                resendTo,
+		ForgotPassword:          ratelimit.PerMinute("forgot_password", (loginsPerMinute+1)/2),
+		ForgotPasswordTo:        forgotTo,
+		ResetPassword:           ratelimit.PerMinute("reset_password", loginsPerMinute),
 		OAuthStart:              ratelimit.PerMinute("oauth_start", loginsPerMinute*oauthStartsPerLogin),
 		TrustedProxies:          trustedProxies,
 	}
@@ -215,6 +227,19 @@ func (l RateLimits) check(r *http.Request) error {
 		// Counted whether or not the address has an account, so that being
 		// refused does not tell.
 		return l.Limiter.Allow(r.Context(), l.ResendTo, loginKey("", request.Email))
+	case forgotPasswordRoute:
+		if err := l.Limiter.Allow(r.Context(), l.ForgotPassword, loginKey(httpserver.ClientIP(r, l.TrustedProxies), "")); err != nil {
+			return err
+		}
+		var request struct {
+			Email string `json:"email"`
+		}
+		peekJSON(r, &request)
+		// Counted whether or not the address has an account, so rate limiting
+		// never leaks account existence.
+		return l.Limiter.Allow(r.Context(), l.ForgotPasswordTo, loginKey("", request.Email))
+	case resetPasswordRoute:
+		return l.Limiter.Allow(r.Context(), l.ResetPassword, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
 	case passwordRoute:
 		// A stolen session must not try current passwords quickly.
 		userID, signedIn := authctx.UserID(r.Context())

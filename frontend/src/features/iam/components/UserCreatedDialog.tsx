@@ -5,8 +5,13 @@ import { useI18n } from '../../../core/i18n/index.ts'
 
 export interface CreatedAccount {
   readonly username: string
+  readonly email?: string
   /** The generated password, shown this once. */
   readonly password?: string
+  /** Whether the administrator asked to email the generated password. */
+  readonly notifyRequested?: boolean
+  /** Whether the SMTP server accepted the credentials email. */
+  readonly emailNotified?: boolean
   /** Why the picture was not saved, if it was not. */
   readonly pictureError?: string
 }
@@ -77,9 +82,25 @@ export function UserCreatedDialog({ account, onDone }: UserCreatedDialogProps) {
                 {copy === 'failed' ? t('userForm.copyFailed') : t('userForm.generatedPasswordOnce')}
               </p>
             </div>
-            <p className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning-foreground">
-              {t('userForm.smtpInactive')}
-            </p>
+            {account?.emailNotified === true ? (
+              <p
+                role="status"
+                className="rounded-sm border border-success bg-success-soft px-3.5 py-2.5 text-sm text-success-foreground"
+              >
+                {t('userForm.passwordEmailSent', { email: account.email ?? '' })}
+              </p>
+            ) : account?.notifyRequested === true ? (
+              <p
+                role="status"
+                className="rounded-sm border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning-foreground"
+              >
+                {t('userForm.passwordEmailFallback')}
+              </p>
+            ) : (
+              <p className="rounded-sm border border-border bg-surface-muted px-3.5 py-2.5 text-sm text-text-muted">
+                {t('userForm.smtpInactive')}
+              </p>
+            )}
           </div>
         )}
         {account?.pictureError !== undefined && (

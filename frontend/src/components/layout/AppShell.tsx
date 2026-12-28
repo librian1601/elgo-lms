@@ -6,6 +6,7 @@ import { useMediaQuery, useUiStore } from '../../core/ui/index.ts'
 import { Button, cn } from '../ui/index.ts'
 import { ContextualSidebarContext } from './contextualSidebarContext.ts'
 import type { ContextualSidebarConfig } from './contextualSidebarContext.ts'
+import { LegalLinks } from '../../features/legal/components/LegalLinks.tsx'
 import { SourceAttribution } from './SourceAttribution.tsx'
 import { TopNavBar } from './TopNavBar.tsx'
 
@@ -217,10 +218,11 @@ export function AppShell({ contextualSidebar }: AppShellProps) {
               <footer className="mt-auto border-t border-border px-5 py-3.5 sm:px-8">
                 <div
                   className={cn(
-                    'mx-auto flex w-full items-center justify-end text-xs text-text-muted',
+                    'mx-auto flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-text-muted',
                     wideLayout ? 'max-w-6xl' : 'max-w-5xl',
                   )}
                 >
+                  <LegalLinks />
                   <SourceAttribution />
                 </div>
               </footer>

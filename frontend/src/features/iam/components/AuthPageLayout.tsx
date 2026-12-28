@@ -5,6 +5,7 @@ import { BrandLogo } from '../../../components/layout/BrandLogo.tsx'
 import { Button, cn } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useTheme } from '../../../core/theme/index.ts'
+import { LegalLinks } from '../../legal/components/LegalLinks.tsx'
 
 export interface AuthPageLayoutProps {
   readonly title: string
@@ -74,6 +75,10 @@ export function AuthPageLayout({ title, description, size = 'sm', children }: Au
           <div className="mt-6">{children}</div>
         </div>
       </main>
+
+      <footer className="border-t border-border px-6 py-3.5 text-center text-xs text-text-muted">
+        <LegalLinks className="justify-center" />
+      </footer>
     </div>
   )
 }

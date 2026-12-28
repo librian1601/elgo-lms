@@ -45,6 +45,11 @@ type Querier interface {
 	// and returns its user.
 	UseEmailVerificationToken(ctx context.Context, tokenHash string, now time.Time) (uuid.UUID, error)
 	CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error
+	CreatePasswordResetToken(ctx context.Context, token PasswordResetToken) error
+	// UsePasswordResetToken spends a password reset token that is neither used
+	// nor expired and returns its user.
+	UsePasswordResetToken(ctx context.Context, tokenHash string, now time.Time) (uuid.UUID, error)
+	CancelPasswordResetTokens(ctx context.Context, userID uuid.UUID) error
 	// AvatarInUse reports whether a picture belongs to an account that is not
 	// deleted.
 	AvatarInUse(ctx context.Context, key string) (bool, error)

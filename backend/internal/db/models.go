@@ -794,6 +794,16 @@ type LessonSetting struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
+type PasswordResetToken struct {
+	ID        uuid.UUID  `json:"id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	TokenHash string     `json:"token_hash"`
+	ExpiresAt time.Time  `json:"expires_at"`
+	UsedAt    *time.Time `json:"used_at"`
+	CreatedAt time.Time  `json:"created_at"`
+	Metadata  []byte     `json:"metadata"`
+}
+
 type PortalAgendaItem struct {
 	ID          uuid.UUID  `json:"id"`
 	Title       string     `json:"title"`
@@ -1044,6 +1054,17 @@ type ScormPackage struct {
 	Metadata            []byte     `json:"metadata"`
 	CreatedAt           time.Time  `json:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at"`
+}
+
+type SiteLegalPage struct {
+	Slug          string     `json:"slug"`
+	TitleID       string     `json:"title_id"`
+	TitleEn       string     `json:"title_en"`
+	ContentHtmlID string     `json:"content_html_id"`
+	ContentHtmlEn string     `json:"content_html_en"`
+	UpdatedBy     *uuid.UUID `json:"updated_by"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+	Metadata      []byte     `json:"metadata"`
 }
 
 type SmtpSetting struct {

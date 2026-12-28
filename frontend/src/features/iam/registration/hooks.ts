@@ -1,11 +1,21 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { getAuthConfig, register, resendVerification, verifyEmail } from './api.ts'
+import {
+  forgotPassword,
+  getAuthConfig,
+  register,
+  resendVerification,
+  resetPassword,
+  verifyEmail,
+} from './api.ts'
 import { verifyEmailOptions } from './registrationLogic.ts'
 import type {
   AuthConfig,
+  ForgotPasswordResponse,
   RegisterRequest,
   RegisterResponse,
   ResendVerificationResponse,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
   VerifyEmailResponse,
 } from './types.ts'
 
@@ -32,4 +42,14 @@ export function useVerifyEmailQuery(token: string) {
 
 export function useResendVerificationMutation() {
   return useMutation<ResendVerificationResponse, Error, string>({ mutationFn: resendVerification })
+}
+
+export function useForgotPasswordMutation() {
+  return useMutation<ForgotPasswordResponse, Error, string>({ mutationFn: forgotPassword })
+}
+
+export function useResetPasswordMutation() {
+  return useMutation<ResetPasswordResponse, Error, ResetPasswordRequest>({
+    mutationFn: resetPassword,
+  })
 }
