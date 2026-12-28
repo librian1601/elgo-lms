@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/casclient"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ldapauth"
@@ -229,5 +231,113 @@ func TestEnterpriseLDAPRejectsEmptyPasswordBeforeCallingAuthenticator(t *testing
 	}
 	if ldapFake.calledAuth {
 		t.Fatal("LDAP authenticator must not be called for blank password")
+	}
+}
+
+func TestExternalLinkConcurrentSameSubjectAndConflict(t *testing.T) {
+	t.Parallel()
+	providers := []struct {
+		provider   string
+		authMethod string
+	}{
+		{ProviderGoogle, AuthOAuth2},
+		{ProviderOIDC, AuthOIDC},
+		{ProviderLDAP, AuthLDAP},
+		{ProviderCAS, AuthCAS},
+	}
+
+	for _, p := range providers {
+		t.Run(p.provider, func(t *testing.T) {
+			t.Parallel()
+			f, _ := newEnterpriseFixture(t)
+
+			// Simulate the exact race window:
+			// Goroutine A created/linked (provider, sub-same) to user U and issued a
+			// session (marking U verified), while Goroutine B still holds the stale
+			// pre-link User snapshot and enters linkExternal(U).
+			user := f.store.users[f.userID]
+			staleUnverified := user
+			staleUnverified.EmailVerifiedAt = nil
+
+			siblingTokID := uuid.New()
+			f.store.tokens[siblingTokID] = RefreshToken{
+				ID: siblingTokID, UserID: user.ID, FamilyID: uuid.New(), TokenHash: "sibling-token-hash",
+			}
+			f.store.identities[fakeIdentityKey(p.provider, "sub-same")] = OAuthIdentity{
+				ID: uuid.New(), UserID: user.ID, Provider: p.provider, Subject: "sub-same", Email: "old@example.com",
+			}
+
+			ext := ExternalIdentity{
+				Provider: p.provider, AuthMethod: p.authMethod,
+				Subject: "sub-same", Email: user.Email,
+			}
+			res, err := f.service.linkExternal(t.Context(), staleUnverified, ext, ClientInfo{})
+			if err != nil {
+				t.Fatalf("same-subject concurrent linkExternal failed: %v", err)
+			}
+			if res.user.ID != user.ID || res.session.RefreshToken == "" {
+				t.Fatalf("expected active session for %s, got %+v", user.ID, res)
+			}
+			if res.linked || res.verified {
+				t.Errorf("concurrent replay must not re-flag linked/verified: linked=%v verified=%v", res.linked, res.verified)
+			}
+			if f.store.tokens[siblingTokID].RevokedAt != nil {
+				t.Fatal("sibling session token was revoked by concurrent linkExternal")
+			}
+			if gotEmail := f.store.identities[fakeIdentityKey(p.provider, "sub-same")].Email; gotEmail != user.Email {
+				t.Errorf("provider email = %q, want %q", gotEmail, user.Email)
+			}
+
+			// Pending approval user with same-subject race still gets pending refusal,
+			// never identity_conflict and never a session.
+			pending := user
+			pending.ApprovalStatus = ApprovalPending
+			f.store.users[user.ID] = pending
+			if _, err = f.service.linkExternal(t.Context(), pending, ext, ClientInfo{}); !errors.Is(err, errAccountPendingApproval) {
+				t.Fatalf("pending same-subject race err = %v, want errAccountPendingApproval", err)
+			}
+			f.store.users[user.ID] = user
+
+			// Genuine conflict: a DIFFERENT subject on the same provider MUST still
+			// return errOAuthIdentity (identity_conflict).
+			otherSub := ext
+			otherSub.Subject = "sub-different"
+			if _, err = f.service.linkExternal(t.Context(), user, otherSub, ClientInfo{}); !errors.Is(err, errOAuthIdentity) {
+				t.Fatalf("different subject err = %v, want errOAuthIdentity", err)
+			}
+
+			// If (provider, subject) was concurrently linked to a DIFFERENT live user,
+			// linkExternal must signal ErrConflict so completeExternalSignIn retries
+			// and routes to the owning account via signInLinkedExternal.
+			otherUserID := uuid.New()
+			f.store.users[otherUserID] = User{
+				ID: otherUserID, Email: "other@example.com", Username: "otheruser",
+				FirstName: "Other", LastName: "User", FullName: "Other User",
+				AuthMethod: p.authMethod, ApprovalStatus: ApprovalApproved, EmailVerifiedAt: user.EmailVerifiedAt,
+			}
+			f.store.identities[fakeIdentityKey(p.provider, "sub-owned-by-other")] = OAuthIdentity{
+				ID: uuid.New(), UserID: otherUserID, Provider: p.provider, Subject: "sub-owned-by-other", Email: "other@example.com",
+			}
+			movedSub := ext
+			movedSub.Subject = "sub-owned-by-other"
+			if _, err = f.service.linkExternal(t.Context(), user, movedSub, ClientInfo{}); !errors.Is(err, apperr.ErrConflict) {
+				t.Fatalf("subject owned by another account err = %v, want apperr.ErrConflict", err)
+			}
+
+			// Linking a DIFFERENT provider on the same user remains allowed.
+			otherProvider := ProviderOIDC
+			otherMethod := AuthOIDC
+			if p.provider == ProviderOIDC {
+				otherProvider = ProviderGoogle
+				otherMethod = AuthOAuth2
+			}
+			crossRes, err := f.service.linkExternal(t.Context(), user, ExternalIdentity{
+				Provider: otherProvider, AuthMethod: otherMethod,
+				Subject: "sub-cross", Email: user.Email,
+			}, ClientInfo{})
+			if err != nil || !crossRes.linked || crossRes.user.ID != user.ID {
+				t.Fatalf("cross-provider link = (%+v, %v), want linked session", crossRes, err)
+			}
+		})
 	}
 }
