@@ -6,15 +6,18 @@
  *   1. Ensure ./bin/elgo-lms exists (build via `make build-release` unless SKIP_BUILD=1).
  *   2. Create a clean isolated PostgreSQL database (`elgo_lms_e2e`) and flush Redis DB 14.
  *   3. Apply all goose migrations and seed the initial system_admin via cmd/seed-admin.
- *   4. Start ./bin/elgo-lms on 127.0.0.1:18090 in env-only Live Mode with temp storage.
+ *   4. Start ./bin/elgo-lms on 127.0.0.1:18090 in env-only Live Mode, redirecting stdout/stderr
+ *      directly to a regular log file descriptor (never a 64 KiB OS pipe) so logging can never
+ *      deadlock HTTP handlers.
  *   5. Wait for both /healthz and /readyz to answer 200 OK.
- *   6. Run Playwright specs against that single-origin release binary.
- *   7. Always terminate the server, print server log tail on failure, remove temp dir,
- *      flush Redis DB 14, and drop `elgo_lms_e2e`.
+ *   6. Run Playwright asynchronously (keeping the Node event loop responsive for signals).
+ *   7. Always stop the server cleanly, print server log tail on failure (after exit, on the
+ *      same stream to avoid stdout/stderr interleaving), remove temp dir, flush Redis DB 14,
+ *      and drop `elgo_lms_e2e`.
  */
 
 import { spawn, spawnSync } from 'node:child_process'
-import { createWriteStream, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
@@ -62,6 +65,19 @@ function captureChecked(command, args, opts = {}) {
   return result.stdout.trim()
 }
 
+function runAsync(command, args, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: 'inherit',
+      ...opts,
+    })
+    child.once('error', reject)
+    child.once('exit', (code, signal) => {
+      resolve({ code, signal })
+    })
+  })
+}
+
 function splitShellArgs(raw) {
   if (!raw || raw.trim() === '') {
     return []
@@ -70,6 +86,19 @@ function splitShellArgs(raw) {
     .trim()
     .split(/\s+/)
     .filter((token) => token.length > 0)
+}
+
+function withLoopbackNoProxy(existing) {
+  const entries = (existing || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+  for (const host of ['127.0.0.1', 'localhost']) {
+    if (!entries.includes(host)) {
+      entries.push(host)
+    }
+  }
+  return entries.join(',')
 }
 
 async function waitForServer(child, logPath) {
@@ -117,9 +146,9 @@ function printLogTail(logPath) {
   }
   const lines = readFileSync(logPath, 'utf8').split(/\r?\n/)
   const tail = lines.slice(-120).join('\n')
-  console.error('\n--- elgo-lms E2E server log (tail) ---')
-  console.error(tail)
-  console.error('--- end server log ---\n')
+  console.log('\n--- elgo-lms E2E server log (tail) ---')
+  console.log(tail)
+  console.log('--- end server log ---\n')
 }
 
 async function main() {
@@ -166,7 +195,6 @@ async function main() {
   }
 
   let serverProcess = null
-  let logStream = null
   let dbPrepared = false
   let failed = false
   let cleanedUp = false
@@ -177,9 +205,6 @@ async function main() {
     }
     cleanedUp = true
     await stopServer(serverProcess)
-    if (logStream) {
-      logStream.end()
-    }
     if (failed) {
       printLogTail(serverLogPath)
     }
@@ -189,7 +214,9 @@ async function main() {
       console.error('[e2e] Failed to remove temp dir:', err)
     }
     if (dbPrepared) {
-      console.log(`[e2e] Dropping ${envInfo.database_name} and flushing Redis DB ${envInfo.redis_db}...`)
+      console.log(
+        `[e2e] Dropping ${envInfo.database_name} and flushing Redis DB ${envInfo.redis_db}...`,
+      )
       const clean = spawnSync('go', ['run', './cmd/e2e-env', '-action=cleanup'], {
         cwd: BACKEND_DIR,
         stdio: 'inherit',
@@ -210,7 +237,9 @@ async function main() {
   process.once('SIGTERM', () => handleSignal('SIGTERM'))
 
   try {
-    console.log(`[e2e] Preparing isolated DB ${envInfo.database_name} and Redis DB ${envInfo.redis_db}...`)
+    console.log(
+      `[e2e] Preparing isolated DB ${envInfo.database_name} and Redis DB ${envInfo.redis_db}...`,
+    )
     runChecked('go', ['run', './cmd/e2e-env', '-action=prepare'], { cwd: BACKEND_DIR })
     dbPrepared = true
 
@@ -228,14 +257,18 @@ async function main() {
     })
 
     console.log(`[e2e] Starting ${BIN_PATH} on ${BASE_URL}...`)
-    logStream = createWriteStream(serverLogPath, { flags: 'a' })
-    serverProcess = spawn(BIN_PATH, [], {
-      cwd: tempDir,
-      env: runtimeEnv,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    serverProcess.stdout.pipe(logStream)
-    serverProcess.stderr.pipe(logStream)
+    // Redirect stdout/stderr directly to a file descriptor (no OS pipe in between)
+    // so logging can never block the Go server even under heavy output on Linux.
+    const logFd = openSync(serverLogPath, 'a')
+    try {
+      serverProcess = spawn(BIN_PATH, [], {
+        cwd: tempDir,
+        env: runtimeEnv,
+        stdio: ['ignore', logFd, logFd],
+      })
+    } finally {
+      closeSync(logFd)
+    }
 
     await waitForServer(serverProcess, serverLogPath)
     console.log(`[e2e] Server ready at ${BASE_URL}. Launching Playwright...`)
@@ -244,23 +277,22 @@ async function main() {
       ...splitShellArgs(process.env['E2E_ARGS']),
       ...process.argv.slice(2),
     ]
-    const pw = spawnSync('npx', ['--no-install', 'playwright', 'test', ...extraArgs], {
+    const noProxy = withLoopbackNoProxy(process.env['NO_PROXY'] || process.env['no_proxy'])
+    const pw = await runAsync('npx', ['--no-install', 'playwright', 'test', ...extraArgs], {
       cwd: FRONTEND_DIR,
-      stdio: 'inherit',
       env: {
         ...process.env,
+        NO_PROXY: noProxy,
+        no_proxy: noProxy,
         E2E_BASE_URL: BASE_URL,
         E2E_ADMIN_EMAIL: ADMIN_EMAIL,
         E2E_ADMIN_USERNAME: ADMIN_USERNAME,
         E2E_ADMIN_PASSWORD: ADMIN_PASSWORD,
       },
     })
-    if (pw.error) {
-      throw pw.error
-    }
-    if (pw.status !== 0) {
+    if (pw.code !== 0) {
       failed = true
-      process.exitCode = pw.status ?? 1
+      process.exitCode = pw.code ?? 1
     }
   } catch (err) {
     failed = true
