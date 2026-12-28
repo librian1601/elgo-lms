@@ -254,6 +254,12 @@ SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, he
 FROM course_media
 WHERE filename = @filename;
 
+-- name: ListCourseMediaForTransfer :many
+SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
+FROM course_media
+WHERE course_id = @course_id
+ORDER BY created_at ASC, id ASC;
+
 -- name: DeleteCourseMedia :one
 DELETE FROM course_media
 WHERE id = @id

@@ -240,6 +240,17 @@ func (s queries) DeleteUserSources(ctx context.Context, itemID, userID uuid.UUID
 	}))
 }
 
+func (s queries) ClearUserRawScore(ctx context.Context, itemID, userID uuid.UUID) error {
+	if err := s.q.ClearGradeEntryRawScore(ctx, sqlcdb.ClearGradeEntryRawScoreParams{
+		GradeItemID: itemID, UserID: userID,
+	}); err != nil {
+		return translate("ClearUserRawScore", err)
+	}
+	return translate("ClearUserRawScore", s.q.DeleteEmptyGradeEntry(ctx, sqlcdb.DeleteEmptyGradeEntryParams{
+		GradeItemID: itemID, UserID: userID,
+	}))
+}
+
 func (s queries) RecordSource(ctx context.Context, record SourceRecord) (bool, error) {
 	_, err := s.q.UpsertGradeEntrySource(ctx, sqlcdb.UpsertGradeEntrySourceParams{
 		ID: record.ID, GradeItemID: record.ItemID, UserID: record.UserID,

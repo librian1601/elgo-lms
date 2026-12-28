@@ -37,6 +37,11 @@ export type ServerFrame =
       readonly attemptId: string
     })
   | (FrameBase & {
+      readonly type: 'exam.attempt_deleted'
+      readonly reason: string
+      readonly attemptId: string
+    })
+  | (FrameBase & {
       readonly type: 'autosave.ack'
       readonly questionId: string
       readonly seq: number
@@ -115,6 +120,18 @@ export function parseServerFrame(raw: unknown): ServerFrame | null {
         return null
       }
       return { ...base, type: 'exam.force_submit', reason: forceReason(payload['reason']), attemptId }
+    }
+    case 'exam.attempt_deleted': {
+      const attemptId = payload['attempt_id']
+      if (typeof attemptId !== 'string') {
+        return null
+      }
+      return {
+        ...base,
+        type: 'exam.attempt_deleted',
+        reason: typeof payload['reason'] === 'string' ? payload['reason'] : 'deleted',
+        attemptId,
+      }
     }
     case 'autosave.ack': {
       const questionId = payload['question_id']

@@ -355,7 +355,7 @@ func (s *Service) RecordView(ctx context.Context, userID, activityID uuid.UUID) 
 	}
 	state, updated, err := s.recordSignalState(ctx, act.CourseID, activityID, userID, func(sig *Signals) {
 		sig.Viewed = true
-	})
+	}, false)
 	if err != nil {
 		return State{}, fmt.Errorf("completion.RecordView: %w", err)
 	}
@@ -375,11 +375,20 @@ func (s *Service) RecordView(ctx context.Context, userID, activityID uuid.UUID) 
 // RecordSignal merges an automatic completion signal into the user's completion
 // row inside a transaction, evaluating the activity's auto rule idempotently.
 func (s *Service) RecordSignal(ctx context.Context, courseID, activityID, userID uuid.UUID, mutate func(*Signals)) error {
-	_, _, err := s.recordSignalState(ctx, courseID, activityID, userID, mutate)
+	_, _, err := s.recordSignalState(ctx, courseID, activityID, userID, mutate, false)
 	return err
 }
 
-func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, userID uuid.UUID, mutate func(*Signals)) (State, bool, error) {
+// ReevaluateSignal updates a user's observed automatic completion signals and
+// re-evaluates the activity's auto rule, allowing a previously completed row to
+// revert to incomplete when authoritative source state is removed or lowered
+// (for example after an instructor deletes quiz attempts).
+func (s *Service) ReevaluateSignal(ctx context.Context, courseID, activityID, userID uuid.UUID, mutate func(*Signals)) error {
+	_, _, err := s.recordSignalState(ctx, courseID, activityID, userID, mutate, true)
+	return err
+}
+
+func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, userID uuid.UUID, mutate func(*Signals), allowRevert bool) (State, bool, error) {
 	settings, err := s.courses.Settings(ctx, courseID)
 	if errors.Is(err, apperr.ErrNotFound) {
 		return State{}, false, nil
@@ -432,8 +441,8 @@ func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, u
 				now := s.now().UTC()
 				completedAt = &now
 			}
-		} else if found && existing.Status == StatusCompleted {
-			// Preserve an already-completed state once achieved.
+		} else if !allowRevert && found && existing.Status == StatusCompleted {
+			// Preserve an already-completed state once achieved during normal additive events.
 			status = StatusCompleted
 			completedAt = existing.CompletedAt
 		}

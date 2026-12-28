@@ -137,7 +137,7 @@ func TestDeliverDropsSlowConsumerWithoutBlocking(t *testing.T) {
 		hub:         hub,
 		info:        ConnInfo{ID: uuid.New(), UserID: uuid.New(), Rooms: []string{room}},
 		logger:      discard,
-		send:        make(chan []byte, 2),
+		send:        make(chan outboundFrame, 2),
 		done:        make(chan struct{}),
 		cancelWrite: func() { writeCancelled = true },
 	}
@@ -145,7 +145,7 @@ func TestDeliverDropsSlowConsumerWithoutBlocking(t *testing.T) {
 		hub:    hub,
 		info:   ConnInfo{ID: uuid.New(), UserID: uuid.New(), Rooms: []string{room}},
 		logger: discard,
-		send:   make(chan []byte, 8),
+		send:   make(chan outboundFrame, 8),
 		done:   make(chan struct{}),
 	}
 	if !hub.register(slow) || !hub.register(fast) {
@@ -175,8 +175,8 @@ func TestDeliverDropsSlowConsumerWithoutBlocking(t *testing.T) {
 	for i := range 4 {
 		select {
 		case got := <-fast.send:
-			if want := fmt.Sprintf("msg-%d", i); string(got) != want {
-				t.Errorf("fast[%d] = %q, want %q", i, got, want)
+			if want := fmt.Sprintf("msg-%d", i); string(got.data) != want {
+				t.Errorf("fast[%d] = %q, want %q", i, got.data, want)
 			}
 		default:
 			t.Fatalf("fast missing message %d", i)

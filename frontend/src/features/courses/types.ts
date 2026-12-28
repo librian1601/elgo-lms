@@ -21,6 +21,7 @@ export type CourseImageUploadResponse = Schemas['CourseImageUploadResponse']
 export type CourseTagList = Schemas['CourseTagList']
 export type CreateCourseRequest = Schemas['CreateCourseRequest']
 export type UpdateCourseRequest = Schemas['UpdateCourseRequest']
+export type CloneCourseRequest = Schemas['CloneCourseRequest']
 
 export type Section = Schemas['Section']
 export type SectionList = Schemas['SectionList']

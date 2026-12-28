@@ -99,9 +99,10 @@ func (goneQuizzes) Find(context.Context, uuid.UUID) (Activity, error) {
 
 type quietSignals struct{}
 
-func (quietSignals) ForceSubmit(context.Context, string, uuid.UUID, string) error { return nil }
-func (quietSignals) TimerSync(context.Context, string, time.Time) error           { return nil }
-func (quietSignals) Publish(context.Context, string, realtime.Message) error      { return nil }
+func (quietSignals) ForceSubmit(context.Context, string, uuid.UUID, string) error         { return nil }
+func (quietSignals) TerminateAttempt(context.Context, uuid.UUID, uuid.UUID, string) error { return nil }
+func (quietSignals) TimerSync(context.Context, string, time.Time) error                   { return nil }
+func (quietSignals) Publish(context.Context, string, realtime.Message) error              { return nil }
 
 func expiredAttempt(deadline time.Time) Attempt {
 	return Attempt{

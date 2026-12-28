@@ -1,5 +1,5 @@
-import { Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Plus, Upload } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import {
@@ -17,22 +17,31 @@ import {
 import { useI18n } from '../../../core/i18n/index.ts'
 import { ConfirmDialog } from '../components/ConfirmDialog.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
+import { useCanCreateCourse, useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useCategoryMutations } from '../hooks/useCourseQueries.ts'
 import type { Category } from '../types.ts'
 import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { toFormError } from '../utils/format.ts'
 import { editCategoryRoute, NEW_CATEGORY_ROUTE } from '../utils/routes.ts'
 
+const RestoreCourseDialog = lazy(async () => {
+  const module = await import('../components/RestoreCourseDialog.tsx')
+  return { default: module.RestoreCourseDialog }
+})
+
 export function CategoriesPage() {
   const { t, formatNumber } = useI18n()
+  const canCreateCourse = useCanCreateCourse()
   const categoriesQuery = useCategoriesQuery(true)
   const { remove } = useCategoryMutations()
   const returnTo = useReturnToState()
   const [deleting, setDeleting] = useState<Category | null>(null)
+  const [restoreOpen, setRestoreOpen] = useState(false)
   const nodes = useMemo(
     () => buildCategoryTree(categoriesQuery.data?.items ?? []),
     [categoriesQuery.data],
   )
+  const creatableCategories = useCreatableCategories(nodes)
 
   return (
     <div className="space-y-6">
@@ -43,10 +52,18 @@ export function CategoriesPage() {
           </h1>
           <p className="text-sm text-text-muted">{t('categories.subtitle')}</p>
         </div>
-        <Link to={NEW_CATEGORY_ROUTE} state={returnTo} className={buttonClassName('primary')}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t('categories.create')}</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {canCreateCourse && (
+            <Button variant="secondary" onClick={() => setRestoreOpen(true)}>
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>{t('course.transfer.restoreAction')}</span>
+            </Button>
+          )}
+          <Link to={NEW_CATEGORY_ROUTE} state={returnTo} className={buttonClassName('primary')}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('categories.create')}</span>
+          </Link>
+        </div>
       </header>
 
       {categoriesQuery.isError && (
@@ -148,6 +165,15 @@ export function CategoriesPage() {
             {t('categories.deleteWarningSuffix')}
           </p>
         </ConfirmDialog>
+      )}
+
+      {restoreOpen && canCreateCourse && (
+        <Suspense fallback={null}>
+          <RestoreCourseDialog
+            categories={creatableCategories}
+            onClose={() => setRestoreOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   )

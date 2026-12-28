@@ -704,6 +704,54 @@ func (h *Handler) ForceSubmitQuiz(ctx context.Context, request generated.ForceSu
 	return generated.ForceSubmitQuiz200JSONResponse{AttemptIds: closedIDs}, nil
 }
 
+// DeleteQuizAttempt implements generated.StrictServerInterface.
+func (h *Handler) DeleteQuizAttempt(ctx context.Context, request generated.DeleteQuizAttemptRequestObject) (generated.DeleteQuizAttemptResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	forceActive := request.Params.ForceActive != nil && *request.Params.ForceActive
+	result, err := h.service.DeleteAttempt(ctx, actorID, request.Id, request.AttemptId, forceActive)
+	if err != nil {
+		return nil, err
+	}
+	return generated.DeleteQuizAttempt200JSONResponse(deleteAttemptsResponse(result)), nil
+}
+
+// BulkDeleteQuizAttempts implements generated.StrictServerInterface.
+func (h *Handler) BulkDeleteQuizAttempts(ctx context.Context, request generated.BulkDeleteQuizAttemptsRequestObject) (generated.BulkDeleteQuizAttemptsResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.ErrValidation
+	}
+	forceActive := request.Body.ForceActive != nil && *request.Body.ForceActive
+	result, err := h.service.BulkDeleteAttempts(ctx, actorID, request.Id, request.Body.AttemptIds, forceActive)
+	if err != nil {
+		return nil, err
+	}
+	return generated.BulkDeleteQuizAttempts200JSONResponse(deleteAttemptsResponse(result)), nil
+}
+
+func deleteAttemptsResponse(res DeleteAttemptsResult) generated.DeleteQuizAttemptsResponse {
+	deleted := res.DeletedIDs
+	if deleted == nil {
+		deleted = []uuid.UUID{}
+	}
+	users := res.AffectedUserIDs
+	if users == nil {
+		users = []uuid.UUID{}
+	}
+	return generated.DeleteQuizAttemptsResponse{
+		DeletedCount:          res.DeletedCount,
+		DeletedIds:            deleted,
+		AffectedUserIds:       users,
+		TerminatedActiveCount: res.TerminatedActiveCount,
+	}
+}
+
 // GetQuizAttempt implements generated.StrictServerInterface.
 func (h *Handler) GetQuizAttempt(ctx context.Context, request generated.GetQuizAttemptRequestObject) (generated.GetQuizAttemptResponseObject, error) {
 	userID, err := caller(ctx)

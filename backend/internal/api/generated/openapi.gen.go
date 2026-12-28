@@ -2852,6 +2852,14 @@ type BulkDeleteQuestionsResponse struct {
 	SkippedCount int64                `json:"skipped_count"`
 }
 
+// BulkDeleteQuizAttemptsRequest defines model for BulkDeleteQuizAttemptsRequest.
+type BulkDeleteQuizAttemptsRequest struct {
+	AttemptIds []openapi_types.UUID `json:"attempt_ids"`
+
+	// ForceActive Must be true to terminate and delete any selected attempt currently in `in_progress` status.
+	ForceActive *bool `json:"force_active,omitempty"`
+}
+
 // CasVersion defines model for CasVersion.
 type CasVersion string
 
@@ -2947,6 +2955,20 @@ type ChoiceRespondent struct {
 
 // ChoiceShowResults defines model for ChoiceShowResults.
 type ChoiceShowResults string
+
+// CloneCourseRequest defines model for CloneCourseRequest.
+type CloneCourseRequest struct {
+	// CategoryId Target category; defaults to the source course's category.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
+	// Code Optional unique course code. Defaults to `short_name` (up to 50 characters) when omitted.
+	Code       *string           `json:"code,omitempty"`
+	ShortName  string            `json:"short_name"`
+	Status     *CourseStatus     `json:"status,omitempty"`
+	Title      string            `json:"title"`
+	Visibility *CourseVisibility `json:"visibility,omitempty"`
+	Visible    *bool             `json:"visible,omitempty"`
+}
 
 // ClusterCheckStatus Outcome of an automated HA readiness check.
 type ClusterCheckStatus string
@@ -4112,6 +4134,14 @@ type DatabaseSortDirection string
 
 // DatabaseWindowStatus defines model for DatabaseWindowStatus.
 type DatabaseWindowStatus string
+
+// DeleteQuizAttemptsResponse defines model for DeleteQuizAttemptsResponse.
+type DeleteQuizAttemptsResponse struct {
+	AffectedUserIds       []openapi_types.UUID `json:"affected_user_ids"`
+	DeletedCount          int                  `json:"deleted_count"`
+	DeletedIds            []openapi_types.UUID `json:"deleted_ids"`
+	TerminatedActiveCount int                  `json:"terminated_active_count"`
+}
 
 // DependencyStatus Connectivity status of a backing dependency. `unconfigured` is only reported in Setup Mode, before a connection has been chosen.
 type DependencyStatus string
@@ -6082,6 +6112,21 @@ type ResetPasswordResponse struct {
 
 // ResourceType defines model for ResourceType.
 type ResourceType string
+
+// RestoreCourseBackupRequest defines model for RestoreCourseBackupRequest.
+type RestoreCourseBackupRequest struct {
+	// CategoryId Target category ID. Required unless the backup's original category exists on this server.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+	Code       *string             `json:"code,omitempty"`
+
+	// File Portable `.elgo` course backup ZIP archive (at most 100 MiB).
+	File       openapi_types.File `json:"file"`
+	ShortName  *string            `json:"short_name,omitempty"`
+	Status     *CourseStatus      `json:"status,omitempty"`
+	Title      *string            `json:"title,omitempty"`
+	Visibility *CourseVisibility  `json:"visibility,omitempty"`
+	Visible    *bool              `json:"visible,omitempty"`
+}
 
 // RevertWikiPageRequest defines model for RevertWikiPageRequest.
 type RevertWikiPageRequest struct {
@@ -8453,6 +8498,11 @@ type ExportQuizAttemptsParams struct {
 	Status  *AttemptStatus `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// DeleteQuizAttemptParams defines parameters for DeleteQuizAttempt.
+type DeleteQuizAttemptParams struct {
+	ForceActive *bool `form:"force_active,omitempty" json:"force_active,omitempty"`
+}
+
 // ListScormAttemptsParams defines parameters for ListScormAttempts.
 type ListScormAttemptsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8621,6 +8671,9 @@ type RemoveCohortMembersJSONRequestBody = BulkCohortMembersRequest
 // CreateCourseJSONRequestBody defines body for CreateCourse for application/json ContentType.
 type CreateCourseJSONRequestBody = CreateCourseRequest
 
+// RestoreCourseBackupMultipartRequestBody defines body for RestoreCourseBackup for multipart/form-data ContentType.
+type RestoreCourseBackupMultipartRequestBody = RestoreCourseBackupRequest
+
 // CreateCourseCohortSyncJSONRequestBody defines body for CreateCourseCohortSync for application/json ContentType.
 type CreateCourseCohortSyncJSONRequestBody = CreateCourseCohortSyncRequest
 
@@ -8725,6 +8778,9 @@ type CreateWorkshopJSONRequestBody = CreateWorkshopRequest
 
 // UpdateCourseJSONRequestBody defines body for UpdateCourse for application/json ContentType.
 type UpdateCourseJSONRequestBody = UpdateCourseRequest
+
+// CloneCourseJSONRequestBody defines body for CloneCourse for application/json ContentType.
+type CloneCourseJSONRequestBody = CloneCourseRequest
 
 // SelfEnrolJSONRequestBody defines body for SelfEnrol for application/json ContentType.
 type SelfEnrolJSONRequestBody = SelfEnrolRequest
@@ -8860,6 +8916,9 @@ type GradeQuizResponseJSONRequestBody = GradeResponseRequest
 
 // UpdateQuizJSONRequestBody defines body for UpdateQuiz for application/json ContentType.
 type UpdateQuizJSONRequestBody = UpdateQuizRequest
+
+// BulkDeleteQuizAttemptsJSONRequestBody defines body for BulkDeleteQuizAttempts for application/json ContentType.
+type BulkDeleteQuizAttemptsJSONRequestBody = BulkDeleteQuizAttemptsRequest
 
 // ForceSubmitQuizJSONRequestBody defines body for ForceSubmitQuiz for application/json ContentType.
 type ForceSubmitQuizJSONRequestBody = ForceSubmitRequest
@@ -9385,6 +9444,9 @@ type ServerInterface interface {
 	// ListMyCourses My courses
 	// (GET /api/v1/courses/mine)
 	ListMyCourses(w http.ResponseWriter, r *http.Request, params ListMyCoursesParams)
+	// RestoreCourseBackup Restore a course from a portable .elgo backup archive
+	// (POST /api/v1/courses/restore)
+	RestoreCourseBackup(w http.ResponseWriter, r *http.Request)
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -9553,6 +9615,12 @@ type ServerInterface interface {
 	// ArchiveCourse Archive a course
 	// (POST /api/v1/courses/{id}/archive)
 	ArchiveCourse(w http.ResponseWriter, r *http.Request, id CourseId)
+	// ExportCourseBackup Export a course as a portable .elgo backup archive
+	// (POST /api/v1/courses/{id}/backup)
+	ExportCourseBackup(w http.ResponseWriter, r *http.Request, id CourseId)
+	// CloneCourse Clone a course without learner data
+	// (POST /api/v1/courses/{id}/clone)
+	CloneCourse(w http.ResponseWriter, r *http.Request, id CourseId)
 	// SelfEnrol Enrol yourself as a student
 	// (POST /api/v1/courses/{id}/enrol)
 	SelfEnrol(w http.ResponseWriter, r *http.Request, id CourseId)
@@ -9874,9 +9942,15 @@ type ServerInterface interface {
 	// StartQuizAttempt Start or resume my attempt
 	// (POST /api/v1/quizzes/{id}/attempts)
 	StartQuizAttempt(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// BulkDeleteQuizAttempts Delete multiple quiz attempts atomically
+	// (POST /api/v1/quizzes/{id}/attempts/bulk-delete)
+	BulkDeleteQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ExportQuizAttempts Export the attempts of a quiz as CSV
 	// (GET /api/v1/quizzes/{id}/attempts/export)
 	ExportQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizAttemptsParams)
+	// DeleteQuizAttempt Delete a single quiz attempt
+	// (DELETE /api/v1/quizzes/{id}/attempts/{attemptId})
+	DeleteQuizAttempt(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, attemptId openapi_types.UUID, params DeleteQuizAttemptParams)
 	// ForceSubmitQuiz Close open attempts now
 	// (POST /api/v1/quizzes/{id}/force-submit)
 	ForceSubmitQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -10782,6 +10856,12 @@ func (_ Unimplemented) ListMyCourses(w http.ResponseWriter, r *http.Request, par
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RestoreCourseBackup Restore a course from a portable .elgo backup archive
+// (POST /api/v1/courses/restore)
+func (_ Unimplemented) RestoreCourseBackup(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListActivities List the activities of a course
 // (GET /api/v1/courses/{courseId}/activities)
 func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
@@ -11115,6 +11195,18 @@ func (_ Unimplemented) UpdateCourse(w http.ResponseWriter, r *http.Request, id C
 // ArchiveCourse Archive a course
 // (POST /api/v1/courses/{id}/archive)
 func (_ Unimplemented) ArchiveCourse(w http.ResponseWriter, r *http.Request, id CourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCourseBackup Export a course as a portable .elgo backup archive
+// (POST /api/v1/courses/{id}/backup)
+func (_ Unimplemented) ExportCourseBackup(w http.ResponseWriter, r *http.Request, id CourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CloneCourse Clone a course without learner data
+// (POST /api/v1/courses/{id}/clone)
+func (_ Unimplemented) CloneCourse(w http.ResponseWriter, r *http.Request, id CourseId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11760,9 +11852,21 @@ func (_ Unimplemented) StartQuizAttempt(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// BulkDeleteQuizAttempts Delete multiple quiz attempts atomically
+// (POST /api/v1/quizzes/{id}/attempts/bulk-delete)
+func (_ Unimplemented) BulkDeleteQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ExportQuizAttempts Export the attempts of a quiz as CSV
 // (GET /api/v1/quizzes/{id}/attempts/export)
 func (_ Unimplemented) ExportQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizAttemptsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteQuizAttempt Delete a single quiz attempt
+// (DELETE /api/v1/quizzes/{id}/attempts/{attemptId})
+func (_ Unimplemented) DeleteQuizAttempt(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, attemptId openapi_types.UUID, params DeleteQuizAttemptParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15322,6 +15426,20 @@ func (siw *ServerInterfaceWrapper) ListMyCourses(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreCourseBackup operation middleware
+func (siw *ServerInterfaceWrapper) RestoreCourseBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreCourseBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListActivities operation middleware
 func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http.Request) {
 
@@ -17251,6 +17369,58 @@ func (siw *ServerInterfaceWrapper) ArchiveCourse(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ArchiveCourse(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCourseBackup operation middleware
+func (siw *ServerInterfaceWrapper) ExportCourseBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCourseBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloneCourse operation middleware
+func (siw *ServerInterfaceWrapper) CloneCourse(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloneCourse(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20791,6 +20961,32 @@ func (siw *ServerInterfaceWrapper) StartQuizAttempt(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// BulkDeleteQuizAttempts operation middleware
+func (siw *ServerInterfaceWrapper) BulkDeleteQuizAttempts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkDeleteQuizAttempts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportQuizAttempts operation middleware
 func (siw *ServerInterfaceWrapper) ExportQuizAttempts(w http.ResponseWriter, r *http.Request) {
 
@@ -20837,6 +21033,57 @@ func (siw *ServerInterfaceWrapper) ExportQuizAttempts(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportQuizAttempts(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteQuizAttempt operation middleware
+func (siw *ServerInterfaceWrapper) DeleteQuizAttempt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "attemptId" -------------
+	var attemptId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "attemptId", chi.URLParam(r, "attemptId"), &attemptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attemptId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteQuizAttemptParams
+
+	// ------------- Optional query parameter "force_active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "force_active", r.URL.Query(), &params.ForceActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "force_active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "force_active", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteQuizAttempt(w, r, id, attemptId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23687,6 +23934,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/courses/mine", wrapper.ListMyCourses)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/restore", wrapper.RestoreCourseBackup)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/courses/{id}", wrapper.DeleteCourse)
 	})
 	r.Group(func(r chi.Router) {
@@ -23700,6 +23950,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{id}/archive", wrapper.ArchiveCourse)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{id}/clone", wrapper.CloneCourse)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{id}/backup", wrapper.ExportCourseBackup)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/image", wrapper.DeleteCourseImage)
@@ -23937,6 +24193,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/quizzes/{id}/attempts/export", wrapper.ExportQuizAttempts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/attempts/bulk-delete", wrapper.BulkDeleteQuizAttempts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/quizzes/{id}/attempts/{attemptId}", wrapper.DeleteQuizAttempt)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/force-submit", wrapper.ForceSubmitQuiz)
@@ -34956,6 +35218,125 @@ func (response ListMyCoursesdefaultApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
+type RestoreCourseBackupRequestObject struct {
+	Body *multipart.Reader
+}
+
+type RestoreCourseBackupResponseObject interface {
+	VisitRestoreCourseBackupResponse(w http.ResponseWriter) error
+}
+
+type RestoreCourseBackup201JSONResponse CourseDetail
+
+func (response RestoreCourseBackup201JSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackup400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreCourseBackup400ApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreCourseBackup401ApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreCourseBackup403ApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreCourseBackup404ApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackup409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreCourseBackup409ApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreCourseBackupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RestoreCourseBackupdefaultApplicationProblemPlusJSONResponse) VisitRestoreCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListActivitiesRequestObject struct {
 	CourseId openapi_types.UUID `json:"courseId"`
 }
@@ -41115,6 +41496,269 @@ type ArchiveCoursedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ArchiveCoursedefaultApplicationProblemPlusJSONResponse) VisitArchiveCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCourseBackupRequestObject struct {
+	Id CourseId `json:"id"`
+}
+
+type ExportCourseBackupResponseObject interface {
+	VisitExportCourseBackupResponse(w http.ResponseWriter) error
+}
+
+type ExportCourseBackup200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type ExportCourseBackup200ApplicationzipResponse struct {
+	Body          io.Reader
+	Headers       ExportCourseBackup200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportCourseBackup200ApplicationzipResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/zip")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCourseBackup400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCourseBackup400ApplicationProblemPlusJSONResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCourseBackup401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCourseBackup401ApplicationProblemPlusJSONResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCourseBackup403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCourseBackup403ApplicationProblemPlusJSONResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCourseBackup404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCourseBackup404ApplicationProblemPlusJSONResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCourseBackupdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportCourseBackupdefaultApplicationProblemPlusJSONResponse) VisitExportCourseBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourseRequestObject struct {
+	Id   CourseId `json:"id"`
+	Body *CloneCourseJSONRequestBody
+}
+
+type CloneCourseResponseObject interface {
+	VisitCloneCourseResponse(w http.ResponseWriter) error
+}
+
+type CloneCourse201JSONResponse CourseDetail
+
+func (response CloneCourse201JSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourse400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CloneCourse400ApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourse401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CloneCourse401ApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourse403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CloneCourse403ApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourse404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CloneCourse404ApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCourse409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CloneCourse409ApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneCoursedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CloneCoursedefaultApplicationProblemPlusJSONResponse) VisitCloneCourseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -52777,6 +53421,126 @@ func (response StartQuizAttemptdefaultApplicationProblemPlusJSONResponse) VisitS
 	return err
 }
 
+type BulkDeleteQuizAttemptsRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *BulkDeleteQuizAttemptsJSONRequestBody
+}
+
+type BulkDeleteQuizAttemptsResponseObject interface {
+	VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error
+}
+
+type BulkDeleteQuizAttempts200JSONResponse DeleteQuizAttemptsResponse
+
+func (response BulkDeleteQuizAttempts200JSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttempts400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuizAttempts400ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttempts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuizAttempts401ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttempts403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuizAttempts403ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttempts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuizAttempts404ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttempts409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BulkDeleteQuizAttempts409ApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkDeleteQuizAttemptsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response BulkDeleteQuizAttemptsdefaultApplicationProblemPlusJSONResponse) VisitBulkDeleteQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportQuizAttemptsRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params ExportQuizAttemptsParams
@@ -52910,6 +53674,127 @@ type ExportQuizAttemptsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ExportQuizAttemptsdefaultApplicationProblemPlusJSONResponse) VisitExportQuizAttemptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttemptRequestObject struct {
+	Id        openapi_types.UUID `json:"id"`
+	AttemptId openapi_types.UUID `json:"attemptId"`
+	Params    DeleteQuizAttemptParams
+}
+
+type DeleteQuizAttemptResponseObject interface {
+	VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error
+}
+
+type DeleteQuizAttempt200JSONResponse DeleteQuizAttemptsResponse
+
+func (response DeleteQuizAttempt200JSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttempt400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuizAttempt400ApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttempt401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuizAttempt401ApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttempt403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuizAttempt403ApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttempt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuizAttempt404ApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttempt409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteQuizAttempt409ApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteQuizAttemptdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteQuizAttemptdefaultApplicationProblemPlusJSONResponse) VisitDeleteQuizAttemptResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -62677,6 +63562,9 @@ type StrictServerInterface interface {
 	// ListMyCourses My courses
 	// (GET /api/v1/courses/mine)
 	ListMyCourses(ctx context.Context, request ListMyCoursesRequestObject) (ListMyCoursesResponseObject, error)
+	// RestoreCourseBackup Restore a course from a portable .elgo backup archive
+	// (POST /api/v1/courses/restore)
+	RestoreCourseBackup(ctx context.Context, request RestoreCourseBackupRequestObject) (RestoreCourseBackupResponseObject, error)
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
@@ -62845,6 +63733,12 @@ type StrictServerInterface interface {
 	// ArchiveCourse Archive a course
 	// (POST /api/v1/courses/{id}/archive)
 	ArchiveCourse(ctx context.Context, request ArchiveCourseRequestObject) (ArchiveCourseResponseObject, error)
+	// ExportCourseBackup Export a course as a portable .elgo backup archive
+	// (POST /api/v1/courses/{id}/backup)
+	ExportCourseBackup(ctx context.Context, request ExportCourseBackupRequestObject) (ExportCourseBackupResponseObject, error)
+	// CloneCourse Clone a course without learner data
+	// (POST /api/v1/courses/{id}/clone)
+	CloneCourse(ctx context.Context, request CloneCourseRequestObject) (CloneCourseResponseObject, error)
 	// SelfEnrol Enrol yourself as a student
 	// (POST /api/v1/courses/{id}/enrol)
 	SelfEnrol(ctx context.Context, request SelfEnrolRequestObject) (SelfEnrolResponseObject, error)
@@ -63166,9 +64060,15 @@ type StrictServerInterface interface {
 	// StartQuizAttempt Start or resume my attempt
 	// (POST /api/v1/quizzes/{id}/attempts)
 	StartQuizAttempt(ctx context.Context, request StartQuizAttemptRequestObject) (StartQuizAttemptResponseObject, error)
+	// BulkDeleteQuizAttempts Delete multiple quiz attempts atomically
+	// (POST /api/v1/quizzes/{id}/attempts/bulk-delete)
+	BulkDeleteQuizAttempts(ctx context.Context, request BulkDeleteQuizAttemptsRequestObject) (BulkDeleteQuizAttemptsResponseObject, error)
 	// ExportQuizAttempts Export the attempts of a quiz as CSV
 	// (GET /api/v1/quizzes/{id}/attempts/export)
 	ExportQuizAttempts(ctx context.Context, request ExportQuizAttemptsRequestObject) (ExportQuizAttemptsResponseObject, error)
+	// DeleteQuizAttempt Delete a single quiz attempt
+	// (DELETE /api/v1/quizzes/{id}/attempts/{attemptId})
+	DeleteQuizAttempt(ctx context.Context, request DeleteQuizAttemptRequestObject) (DeleteQuizAttemptResponseObject, error)
 	// ForceSubmitQuiz Close open attempts now
 	// (POST /api/v1/quizzes/{id}/force-submit)
 	ForceSubmitQuiz(ctx context.Context, request ForceSubmitQuizRequestObject) (ForceSubmitQuizResponseObject, error)
@@ -66510,6 +67410,37 @@ func (sh *strictHandler) ListMyCourses(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// RestoreCourseBackup operation middleware
+func (sh *strictHandler) RestoreCourseBackup(w http.ResponseWriter, r *http.Request) {
+	var request RestoreCourseBackupRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreCourseBackup(ctx, request.(RestoreCourseBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreCourseBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreCourseBackupResponseObject); ok {
+		if err := validResponse.VisitRestoreCourseBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListActivities operation middleware
 func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
 	var request ListActivitiesRequestObject
@@ -68237,6 +69168,65 @@ func (sh *strictHandler) ArchiveCourse(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ArchiveCourseResponseObject); ok {
 		if err := validResponse.VisitArchiveCourseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportCourseBackup operation middleware
+func (sh *strictHandler) ExportCourseBackup(w http.ResponseWriter, r *http.Request, id CourseId) {
+	var request ExportCourseBackupRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCourseBackup(ctx, request.(ExportCourseBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCourseBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCourseBackupResponseObject); ok {
+		if err := validResponse.VisitExportCourseBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloneCourse operation middleware
+func (sh *strictHandler) CloneCourse(w http.ResponseWriter, r *http.Request, id CourseId) {
+	var request CloneCourseRequestObject
+
+	request.Id = id
+
+	var body CloneCourseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloneCourse(ctx, request.(CloneCourseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloneCourse")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloneCourseResponseObject); ok {
+		if err := validResponse.VisitCloneCourseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -71373,6 +72363,39 @@ func (sh *strictHandler) StartQuizAttempt(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// BulkDeleteQuizAttempts operation middleware
+func (sh *strictHandler) BulkDeleteQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request BulkDeleteQuizAttemptsRequestObject
+
+	request.Id = id
+
+	var body BulkDeleteQuizAttemptsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkDeleteQuizAttempts(ctx, request.(BulkDeleteQuizAttemptsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkDeleteQuizAttempts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkDeleteQuizAttemptsResponseObject); ok {
+		if err := validResponse.VisitBulkDeleteQuizAttemptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ExportQuizAttempts operation middleware
 func (sh *strictHandler) ExportQuizAttempts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizAttemptsParams) {
 	var request ExportQuizAttemptsRequestObject
@@ -71393,6 +72416,34 @@ func (sh *strictHandler) ExportQuizAttempts(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportQuizAttemptsResponseObject); ok {
 		if err := validResponse.VisitExportQuizAttemptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteQuizAttempt operation middleware
+func (sh *strictHandler) DeleteQuizAttempt(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, attemptId openapi_types.UUID, params DeleteQuizAttemptParams) {
+	var request DeleteQuizAttemptRequestObject
+
+	request.Id = id
+	request.AttemptId = attemptId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteQuizAttempt(ctx, request.(DeleteQuizAttemptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteQuizAttempt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteQuizAttemptResponseObject); ok {
+		if err := validResponse.VisitDeleteQuizAttemptResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -10,6 +10,7 @@ import (
 const (
 	EventQuizSubmitted           = "quiz.submitted"
 	EventQuizGraded              = "quiz.graded"
+	EventQuizGradeCleared        = "quiz.grade_cleared"
 	EventQuestionCategoryCreated = "quiz.question_category_created"
 	EventQuestionCategoryUpdated = "quiz.question_category_updated"
 	EventQuestionCategoryDeleted = "quiz.question_category_deleted"
@@ -56,10 +57,29 @@ type QuizGraded struct {
 	// across all non-preview graded attempts of UserID, so downstream consumers
 	// should replace rather than MAX over prior per-attempt records.
 	Aggregated bool
+	// ForceReplace marks an authoritative recalculation (such as after attempt
+	// deletion) that must replace stored gradebook/completion records even if a
+	// previously recorded attempt had a newer timestamp or higher score.
+	ForceReplace bool
 }
 
 // EventName implements eventbus.Event.
 func (QuizGraded) EventName() string { return EventQuizGraded }
+
+// QuizGradeCleared is published after deleting quiz attempts leaves a
+// participant with zero graded attempts on the quiz, instructing downstream
+// consumers (gradebook, completion) to clear/re-evaluate the stored score.
+type QuizGradeCleared struct {
+	CourseID             uuid.UUID
+	ActivityID           uuid.UUID
+	UserID               uuid.UUID
+	HasSubmittedAttempts bool
+	ClearedBy            uuid.UUID
+	OccurredAt           time.Time
+}
+
+// EventName implements eventbus.Event.
+func (QuizGradeCleared) EventName() string { return EventQuizGradeCleared }
 
 // QuestionCategoryCreated is published after a question bank category is created.
 type QuestionCategoryCreated struct {

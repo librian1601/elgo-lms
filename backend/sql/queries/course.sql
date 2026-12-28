@@ -162,6 +162,14 @@ SELECT category_id
 FROM courses
 WHERE id = @id AND deleted_at IS NULL;
 
+-- name: CourseCodeExists :one
+SELECT EXISTS (
+    SELECT 1
+    FROM courses
+    WHERE UPPER(code) = UPPER(@code::text)
+      AND deleted_at IS NULL
+);
+
 -- name: ListCourses :many
 -- A course is listed if it is public, published and visible; if the viewer has
 -- course:edit covering it (even when draft, private or hidden); or if it is

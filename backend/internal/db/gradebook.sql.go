@@ -12,6 +12,26 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearGradeEntryRawScore = `-- name: ClearGradeEntryRawScore :exec
+UPDATE grade_entries
+SET raw_score = NULL,
+    source_graded_at = NULL,
+    updated_at = NOW()
+WHERE grade_item_id = $1 AND user_id = $2
+`
+
+type ClearGradeEntryRawScoreParams struct {
+	GradeItemID uuid.UUID `json:"grade_item_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+// Clears the derived raw score of a user's grade entry when all source records
+// (such as quiz attempts) have been removed, leaving any manual override intact.
+func (q *Queries) ClearGradeEntryRawScore(ctx context.Context, arg ClearGradeEntryRawScoreParams) error {
+	_, err := q.db.Exec(ctx, clearGradeEntryRawScore, arg.GradeItemID, arg.UserID)
+	return err
+}
+
 const createGradeCategory = `-- name: CreateGradeCategory :one
 INSERT INTO grade_categories (id, course_id, name, weight, sort_order)
 VALUES ($1, $2, $3, $4, $5)
@@ -190,6 +210,27 @@ func (q *Queries) CreateSourceGradeItem(ctx context.Context, arg CreateSourceGra
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const deleteEmptyGradeEntry = `-- name: DeleteEmptyGradeEntry :exec
+DELETE FROM grade_entries
+WHERE grade_item_id = $1
+  AND user_id = $2
+  AND raw_score IS NULL
+  AND override_score IS NULL
+  AND feedback = ''
+`
+
+type DeleteEmptyGradeEntryParams struct {
+	GradeItemID uuid.UUID `json:"grade_item_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+// Removes a grade entry once neither a derived raw score nor a teacher
+// override/feedback remains.
+func (q *Queries) DeleteEmptyGradeEntry(ctx context.Context, arg DeleteEmptyGradeEntryParams) error {
+	_, err := q.db.Exec(ctx, deleteEmptyGradeEntry, arg.GradeItemID, arg.UserID)
+	return err
 }
 
 const deleteGradeCategory = `-- name: DeleteGradeCategory :execrows

@@ -23,6 +23,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/coursetransfer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -443,8 +444,9 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	// outlives every publisher, so the subscriptions are never removed.
 	gradebookService.Subscribe(bus)
 
+	completionRepository := completion.NewRepository(pool)
 	completionService := completion.NewService(completion.Dependencies{
-		Store:      completion.NewRepository(pool),
+		Store:      completionRepository,
 		Authorizer: checker,
 		Courses:    api.NewCompletionCourses(courseRepository),
 		Activities: api.NewCompletionActivities(activityService),
@@ -647,12 +649,45 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		)
 	}
 
+	courseTransferService := coursetransfer.NewService(api.NewCourseTransferDeps(api.CourseTransferModules{
+		Pool:           pool,
+		Authorizer:     checker,
+		Files:          files,
+		CourseRepo:     courseRepository,
+		CourseSvc:      courseService,
+		ActivityRepo:   activityRepository,
+		ActivitySvc:    activityService,
+		QuizRepo:       quizRepository,
+		CompletionRepo: completionRepository,
+		AssignmentRepo: assignmentRepository,
+		AssignmentSvc:  assignmentService,
+		ForumRepo:      forumRepository,
+		ChoiceRepo:     choiceRepository,
+		FeedbackRepo:   feedbackRepository,
+		GlossaryRepo:   glossaryRepository,
+		StickyRepo:     stickyNotesRepository,
+		WikiRepo:       wikiRepository,
+		LessonRepo:     lessonRepository,
+		LessonSvc:      lessonService,
+		WorkshopRepo:   workshopRepository,
+		WorkshopSvc:    workshopService,
+		DatabaseRepo:   databaseRepository,
+		ImscpRepo:      imscpRepository,
+		ImscpSvc:       imscpService,
+		ScormRepo:      scormRepository,
+		ScormSvc:       scormService,
+		H5pRepo:        h5pRepository,
+		H5pSvc:         h5pService,
+		AppVersion:     opts.Version,
+	}), logger)
+
 	router := httpserver.NewRouter(logger, cfg.FrontendOrigin, cfg.TrustedProxies...)
 	api.Mount(router, api.NewServer(
 		system.NewHandler(sqlcdb.New(pool), redisClient, logger).WithCluster(checker, cluster),
 		iam.NewHandler(iamService, cfg.AppEnv == config.EnvProduction),
 		cohort.NewHandler(cohortService),
 		course.NewHandler(courseService),
+		coursetransfer.NewHandler(courseTransferService, logger),
 		activity.NewHandler(activityService, logger),
 		assignment.NewHandler(assignmentService, logger),
 		quiz.NewHandler(quizService),

@@ -595,6 +595,66 @@ func (q *Queries) CreateQuestionCategory(ctx context.Context, arg CreateQuestion
 	return i, err
 }
 
+const createQuestionCategoryForTransfer = `-- name: CreateQuestionCategoryForTransfer :one
+INSERT INTO question_categories (
+    id, course_id, parent_id, name, description, position, is_default, created_by
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+RETURNING id, course_id, parent_id, name, description, position, is_default,
+          created_by, created_at, updated_at
+`
+
+type CreateQuestionCategoryForTransferParams struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+}
+
+type CreateQuestionCategoryForTransferRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) CreateQuestionCategoryForTransfer(ctx context.Context, arg CreateQuestionCategoryForTransferParams) (CreateQuestionCategoryForTransferRow, error) {
+	row := q.db.QueryRow(ctx, createQuestionCategoryForTransfer,
+		arg.ID,
+		arg.CourseID,
+		arg.ParentID,
+		arg.Name,
+		arg.Description,
+		arg.Position,
+		arg.IsDefault,
+		arg.CreatedBy,
+	)
+	var i CreateQuestionCategoryForTransferRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.ParentID,
+		&i.Name,
+		&i.Description,
+		&i.Position,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createQuiz = `-- name: CreateQuiz :one
 
 INSERT INTO quizzes (
@@ -732,6 +792,26 @@ func (q *Queries) CreateQuizSection(ctx context.Context, arg CreateQuizSectionPa
 	return i, err
 }
 
+const deleteQuizAttemptsByIDs = `-- name: DeleteQuizAttemptsByIDs :execrows
+DELETE FROM quiz_attempts
+WHERE quiz_id = $1
+  AND NOT is_preview
+  AND id = ANY($2::uuid[])
+`
+
+type DeleteQuizAttemptsByIDsParams struct {
+	QuizID     uuid.UUID   `json:"quiz_id"`
+	AttemptIds []uuid.UUID `json:"attempt_ids"`
+}
+
+func (q *Queries) DeleteQuizAttemptsByIDs(ctx context.Context, arg DeleteQuizAttemptsByIDsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQuizAttemptsByIDs, arg.QuizID, arg.AttemptIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteQuizPreviewAttempts = `-- name: DeleteQuizPreviewAttempts :execrows
 DELETE FROM quiz_attempts
 WHERE quiz_id = $1 AND is_preview
@@ -746,6 +826,19 @@ func (q *Queries) DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUI
 	return result.RowsAffected(), nil
 }
 
+const deleteQuizProctorActionsByAttempts = `-- name: DeleteQuizProctorActionsByAttempts :execrows
+DELETE FROM quiz_proctor_actions
+WHERE attempt_id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteQuizProctorActionsByAttempts(ctx context.Context, attemptIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQuizProctorActionsByAttempts, attemptIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteQuizQuestions = `-- name: DeleteQuizQuestions :exec
 DELETE FROM quiz_questions
 WHERE quiz_id = $1
@@ -754,6 +847,19 @@ WHERE quiz_id = $1
 func (q *Queries) DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteQuizQuestions, quizID)
 	return err
+}
+
+const deleteQuizResponsesByAttempts = `-- name: DeleteQuizResponsesByAttempts :execrows
+DELETE FROM quiz_responses
+WHERE attempt_id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteQuizResponsesByAttempts(ctx context.Context, attemptIds []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteQuizResponsesByAttempts, attemptIds)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteQuizSection = `-- name: DeleteQuizSection :execrows
@@ -1695,6 +1801,60 @@ func (q *Queries) ListAttemptResponseStats(ctx context.Context, attemptIds []uui
 	return items, nil
 }
 
+const listCourseQuestionCategoriesForTransfer = `-- name: ListCourseQuestionCategoriesForTransfer :many
+
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE course_id = $1 AND deleted_at IS NULL
+ORDER BY is_default DESC, position ASC, id ASC
+`
+
+type ListCourseQuestionCategoriesForTransferRow struct {
+	ID          uuid.UUID  `json:"id"`
+	CourseID    uuid.UUID  `json:"course_id"`
+	ParentID    *uuid.UUID `json:"parent_id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Position    int32      `json:"position"`
+	IsDefault   bool       `json:"is_default"`
+	CreatedBy   *uuid.UUID `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// Course clone & backup/restore (.elgo) ---------------------------------------
+func (q *Queries) ListCourseQuestionCategoriesForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionCategoriesForTransferRow, error) {
+	rows, err := q.db.Query(ctx, listCourseQuestionCategoriesForTransfer, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseQuestionCategoriesForTransferRow{}
+	for rows.Next() {
+		var i ListCourseQuestionCategoriesForTransferRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.ParentID,
+			&i.Name,
+			&i.Description,
+			&i.Position,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCourseQuestionPlaces = `-- name: ListCourseQuestionPlaces :many
 SELECT id, category_id
 FROM questions
@@ -1718,6 +1878,60 @@ func (q *Queries) ListCourseQuestionPlaces(ctx context.Context, courseID uuid.UU
 	for rows.Next() {
 		var i ListCourseQuestionPlacesRow
 		if err := rows.Scan(&i.ID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCourseQuestionsForTransfer = `-- name: ListCourseQuestionsForTransfer :many
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags,
+       created_by, created_at, updated_at
+FROM questions
+WHERE course_id = $1 AND deleted_at IS NULL
+ORDER BY created_at ASC, id ASC
+`
+
+type ListCourseQuestionsForTransferRow struct {
+	ID            uuid.UUID  `json:"id"`
+	CourseID      uuid.UUID  `json:"course_id"`
+	CategoryID    *uuid.UUID `json:"category_id"`
+	Kind          string     `json:"kind"`
+	Prompt        string     `json:"prompt"`
+	Payload       []byte     `json:"payload"`
+	DefaultPoints float64    `json:"default_points"`
+	Tags          []string   `json:"tags"`
+	CreatedBy     uuid.UUID  `json:"created_by"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListCourseQuestionsForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionsForTransferRow, error) {
+	rows, err := q.db.Query(ctx, listCourseQuestionsForTransfer, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseQuestionsForTransferRow{}
+	for rows.Next() {
+		var i ListCourseQuestionsForTransferRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.CategoryID,
+			&i.Kind,
+			&i.Prompt,
+			&i.Payload,
+			&i.DefaultPoints,
+			&i.Tags,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -3059,6 +3273,61 @@ SELECT pg_advisory_xact_lock(hashtextextended('quiz.question_category_tree:' || 
 func (q *Queries) LockQuestionCategoryTree(ctx context.Context, courseID string) error {
 	_, err := q.db.Exec(ctx, lockQuestionCategoryTree, courseID)
 	return err
+}
+
+const lockQuizAttemptsForDelete = `-- name: LockQuizAttemptsForDelete :many
+
+SELECT id, quiz_id, user_id, attempt_number, status, is_preview
+FROM quiz_attempts
+WHERE quiz_id = $1
+  AND NOT is_preview
+  AND id = ANY($2::uuid[])
+ORDER BY id
+FOR UPDATE
+`
+
+type LockQuizAttemptsForDeleteParams struct {
+	QuizID uuid.UUID   `json:"quiz_id"`
+	Ids    []uuid.UUID `json:"ids"`
+}
+
+type LockQuizAttemptsForDeleteRow struct {
+	ID            uuid.UUID `json:"id"`
+	QuizID        uuid.UUID `json:"quiz_id"`
+	UserID        uuid.UUID `json:"user_id"`
+	AttemptNumber int32     `json:"attempt_number"`
+	Status        string    `json:"status"`
+	IsPreview     bool      `json:"is_preview"`
+}
+
+// Bulk & single attempt deletion ----------------------------------------------
+// Locks the selected real attempts of a quiz in deterministic ID order so
+// concurrent autosave, submit, or grading operations cannot race deletion.
+func (q *Queries) LockQuizAttemptsForDelete(ctx context.Context, arg LockQuizAttemptsForDeleteParams) ([]LockQuizAttemptsForDeleteRow, error) {
+	rows, err := q.db.Query(ctx, lockQuizAttemptsForDelete, arg.QuizID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockQuizAttemptsForDeleteRow{}
+	for rows.Next() {
+		var i LockQuizAttemptsForDeleteRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.QuizID,
+			&i.UserID,
+			&i.AttemptNumber,
+			&i.Status,
+			&i.IsPreview,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockQuizForShare = `-- name: LockQuizForShare :one

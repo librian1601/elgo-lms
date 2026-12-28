@@ -61,6 +61,7 @@ const (
 	TypePong             MessageType = "pong"
 	TypeTimerSync        MessageType = "timer.sync"
 	TypeForceSubmit      MessageType = "exam.force_submit"
+	TypeAttemptDeleted   MessageType = "exam.attempt_deleted"
 	TypeAutosaveAck      MessageType = "autosave.ack"
 	TypeProctorPresence  MessageType = "proctor.presence"
 	TypeProctorProgress  MessageType = "proctor.progress"
@@ -76,13 +77,16 @@ const (
 	TypePresence MessageType = "presence.event"
 )
 
-// Reasons of an exam.force_submit.
+// Reasons of an exam.force_submit or exam.attempt_deleted.
 const (
 	ReasonTimeExpired = "time_expired"
 	ReasonInstructor  = "instructor"
 	// ReasonSubmitted tells the other tabs of a student that one of them
 	// submitted the attempt.
 	ReasonSubmitted = "submitted"
+	// ReasonDeleted tells connected exam clients that the instructor deleted
+	// the active attempt, so autosave and timers must stop immediately.
+	ReasonDeleted = "deleted"
 )
 
 // Presence events reported by the browser.
@@ -123,6 +127,14 @@ type TimerSyncPayload struct {
 type ForceSubmitPayload struct {
 	Reason    string    `json:"reason"`
 	AttemptID uuid.UUID `json:"attempt_id"`
+}
+
+// AttemptDeletedPayload informs connected clients that an active attempt was
+// deleted by an instructor and the session is being terminated.
+type AttemptDeletedPayload struct {
+	AttemptID uuid.UUID `json:"attempt_id"`
+	QuizID    uuid.UUID `json:"quiz_id"`
+	Reason    string    `json:"reason"`
 }
 
 // AutosaveAckPayload confirms that an answer is stored.

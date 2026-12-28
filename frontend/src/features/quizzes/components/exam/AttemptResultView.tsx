@@ -36,6 +36,7 @@ export function AttemptResultView({ attempt, quiz, title, lock, backTo }: Attemp
     instructor: t('exam.result.endedInstructor'),
     submitted: t('exam.result.endedSubmitted'),
     closed: t('exam.result.endedClosed'),
+    deleted: t('exam.lock.deletedTitle'),
   }
   const notice = lock !== null ? endedNotice[lock] : null
 
