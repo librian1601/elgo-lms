@@ -463,6 +463,54 @@ func TestIntegrationGoogleConcurrentRegistration(t *testing.T) {
 	}
 }
 
+// Concurrent first-time linking of an existing unverified account signs every
+// browser in cleanly without misreporting identity_conflict or revoking sibling
+// sessions, while a different Google subject for the same email is still refused.
+func TestIntegrationGoogleConcurrentLinking(t *testing.T) {
+	it, google, _ := newGoogle(t, generated.Open)
+	planted := newRegisterRequest()
+	userID, _ := it.register(t, planted)
+	owner := newGoogleUser()
+	owner.Email = planted.Email
+
+	callbacks := make([]string, 6)
+	browsers := make([]*browser, len(callbacks))
+	for i := range callbacks {
+		browsers[i] = it.browser(t)
+		callbacks[i] = google.SignIn(t, browsers[i].atGoogle(t), owner, oidctest.Tamper{}).String()
+	}
+	locations := make([]string, len(callbacks))
+	var wg sync.WaitGroup
+	for i, callback := range callbacks {
+		wg.Go(func() {
+			result, err := browsers[i].do(t.Context(), http.MethodGet, callback)
+			if err != nil {
+				t.Errorf("callback: %v", err)
+				return
+			}
+			locations[i] = result.header.Get("Location")
+		})
+	}
+	wg.Wait()
+
+	for i, location := range locations {
+		if location != frontendOrigin+"/auth/oauth/callback?status=success" {
+			t.Errorf("browser %d outcome = %s", i, location)
+		}
+		if sess := browsers[i].session(t); sess.User.Id != userID || !sess.User.EmailVerified {
+			t.Errorf("browser %d session = %+v, want user %s verified", i, sess.User, userID)
+		}
+	}
+	if linkedUserID, count := it.identities(t, owner.Subject); count != 1 || linkedUserID != userID {
+		t.Errorf("identities = (%s, %d), want (%s, 1)", linkedUserID, count, userID)
+	}
+
+	// Genuine conflict: another Google subject with the same email must still fail.
+	other := newGoogleUser()
+	other.Email = planted.Email
+	it.wantOutcome(t, google, other, "error", "identity_conflict")
+}
+
 // ---- attacks and failures ----
 
 func TestIntegrationGoogleRefusesForgeries(t *testing.T) {
