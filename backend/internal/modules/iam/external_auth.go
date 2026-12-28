@@ -207,8 +207,9 @@ func (s *Service) linkExternal(ctx context.Context, found User, ext ExternalIden
 			return externalSignInResult{}, err
 		}
 	}
-	result := externalSignInResult{linked: true}
+	var result externalSignInResult
 	err := s.store.InTx(ctx, func(q Querier) error {
+		result = externalSignInResult{}
 		user, err := q.LockUser(ctx, found.ID)
 		if errors.Is(err, apperr.ErrNotFound) ||
 			(err == nil && (!strings.EqualFold(user.Email, ext.Email) || (!user.EmailVerified() && spareHash == ""))) {
@@ -217,14 +218,35 @@ func (s *Service) linkExternal(ctx context.Context, found User, ext ExternalIden
 		if err != nil {
 			return err
 		}
+		// Another concurrent callback may have created and linked this exact
+		// external identity between OAuthIdentityUser and GetUserByLogin (or
+		// linked it while we waited on LockUser). Re-check under the user row
+		// lock so same-subject races sign in cleanly instead of misreporting an
+		// identity conflict.
+		existingUserID, err := q.OAuthIdentityUser(ctx, ext.Provider, ext.Subject)
+		switch {
+		case err == nil && existingUserID == user.ID:
+			if refusal := signInRefusal(user); refusal != nil {
+				return refusal
+			}
+			if err = q.UpdateOAuthIdentityEmail(ctx, ext.Provider, ext.Subject, ext.Email); err != nil {
+				return err
+			}
+			result, err = s.openExternalSession(ctx, q, externalSignInResult{user: user}, device)
+			return err
+		case err == nil:
+			return fmt.Errorf("identity linked concurrently to another account: %w", apperr.ErrConflict)
+		case !errors.Is(err, apperr.ErrNotFound):
+			return err
+		}
 		now := s.now().UTC()
 		verified := user
 		if !verified.EmailVerified() {
 			verified.EmailVerifiedAt = &now
 		}
-		result.refusal = signInRefusal(verified)
-		if result.refusal != nil && !errors.Is(result.refusal, errAccountPendingApproval) {
-			return result.refusal
+		refusal := signInRefusal(verified)
+		if refusal != nil && !errors.Is(refusal, errAccountPendingApproval) {
+			return refusal
 		}
 		linked, err := q.HasOAuthIdentity(ctx, user.ID, ext.Provider)
 		if err != nil {
@@ -236,6 +258,7 @@ func (s *Service) linkExternal(ctx context.Context, found User, ext ExternalIden
 		if err = saveExternalIdentity(ctx, q, user.ID, ext); err != nil {
 			return err
 		}
+		result = externalSignInResult{linked: true, refusal: refusal}
 		if !user.EmailVerified() {
 			result.verified = true
 			if user, err = claimUnverifiedExternal(ctx, q, user.ID, ext.AuthMethod, spareHash, now); err != nil {

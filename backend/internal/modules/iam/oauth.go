@@ -23,8 +23,9 @@ const (
 	// oauthSignIn marks the attempts of this flow.
 	oauthSignIn = "signin"
 	// oauthTries is how often an account is looked up again after another request
-	// changed it, such as a second callback of the same new user.
-	oauthTries = 3
+	// changed it, such as concurrent callbacks of the same new user or colliding
+	// username generation.
+	oauthTries = 5
 )
 
 // Why signing in with Google did not work. Their codes are part of the address
