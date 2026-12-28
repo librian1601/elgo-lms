@@ -14,10 +14,12 @@ const (
 	EventRoleAssigned = "iam.role_assigned"
 	EventRoleRevoked  = "iam.role_revoked"
 
-	EventEmailVerified         = "iam.email_verified"
-	EventRegistrationApproved  = "iam.registration_approved"
-	EventRegistrationRejected  = "iam.registration_rejected"
-	EventVerificationRequested = "iam.verification_requested"
+	EventEmailVerified          = "iam.email_verified"
+	EventRegistrationApproved   = "iam.registration_approved"
+	EventRegistrationRejected   = "iam.registration_rejected"
+	EventVerificationRequested  = "iam.verification_requested"
+	EventPasswordResetRequested = "iam.password_reset_requested"
+	EventPasswordResetCompleted = "iam.password_reset_completed"
 )
 
 // UserCreated is published after an account was created. ActorID is nil for
@@ -95,3 +97,22 @@ type VerificationRequested struct{ Email string }
 
 // EventName implements eventbus.Event.
 func (VerificationRequested) EventName() string { return EventVerificationRequested }
+
+// PasswordResetRequested is published whenever someone asks for a password
+// reset email, whether or not Email belongs to an eligible account.
+// Service.SendRequestedPasswordReset handles it asynchronously to prevent
+// timing-based account enumeration.
+type PasswordResetRequested struct{ Email string }
+
+// EventName implements eventbus.Event.
+func (PasswordResetRequested) EventName() string { return EventPasswordResetRequested }
+
+// PasswordResetCompleted is published after a user successfully resets their
+// password using a single-use reset token.
+type PasswordResetCompleted struct {
+	UserID     uuid.UUID
+	OccurredAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (PasswordResetCompleted) EventName() string { return EventPasswordResetCompleted }

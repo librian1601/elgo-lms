@@ -232,6 +232,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a password reset email
+         * @description Public. Validates basic email syntax and requires SMTP to be configured (503 `smtp_not_configured` when off). Always answers 200 with the same generic message whether or not the address belongs to an eligible account (zero account enumeration). When an eligible local-password account exists (active, approved, verified, `manual` or `email`), prior unused reset tokens are invalidated and a single-use 1-hour reset link is emailed. Rate limited per client IP and per recipient address.
+         */
+        post: operations["forgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset password using a single-use token
+         * @description Public. Atomically spends a valid, unexpired password reset token, updates the user's password, clears `force_password_change`, and revokes all active refresh tokens for that account. Unknown, used, or expired tokens fail with 400 `invalid_or_expired_token`. Rate limited per client IP.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/oauth/google/start": {
         parameters: {
             query?: never;
@@ -329,7 +369,7 @@ export interface paths {
         put?: never;
         /**
          * Create a user
-         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. No email is sent for it (`email_notified` is false). The account counts as verified and approved. The username and email must not belong to another account that is not deleted, in any letter case (409); a deleted account frees both.
+         * @description Requires `user:manage`; `role_slug` additionally requires `role:assign`. With `generate_password` the server makes a random password, returns it once as `generated_password`, and requires it to be changed at the first sign-in. When `notify_user` is also true and SMTP is configured, the credentials are emailed to the user (`email_notified: true`); if SMTP is disabled or delivery fails, account creation still succeeds with `email_notified: false` so the administrator can share the one-time password manually. The account counts as verified and approved. The username and email must not belong to another account that is not deleted, in any letter case (409); a deleted account frees both.
          */
         post: operations["createUser"];
         delete?: never;
@@ -2903,6 +2943,66 @@ export interface paths {
          * @description Requires `system:manage` in the system context. `default_locale` must be one of the supported locales. Publishes `site.settings_updated` after the change is committed.
          */
         put: operations["updateSiteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/site/legal/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a public legal page (Privacy Policy or Terms of Service)
+         * @description Public endpoint returning the bilingual (`id`/`en`) title and sanitized HTML content of the requested legal document (`privacy` or `terms`).
+         */
+        get: operations["getLegalPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/site/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all editable legal pages
+         * @description Requires `system:manage` in the system context. Returns both editable legal documents (`privacy` and `terms`).
+         */
+        get: operations["listAdminLegalPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/site/legal/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update an editable legal page
+         * @description Requires `system:manage` in the system context. Validates titles and sanitizes both `content_html_id` and `content_html_en` via `platform/sanitize.HTML` before storing.
+         */
+        put: operations["updateAdminLegalPage"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6089,6 +6189,20 @@ export interface components {
         ResendVerificationResponse: {
             message: string;
         };
+        ForgotPasswordRequest: {
+            email: string;
+        };
+        ForgotPasswordResponse: {
+            message: string;
+        };
+        ResetPasswordRequest: {
+            token: string;
+            /** Format: password */
+            new_password: string;
+        };
+        ResetPasswordResponse: {
+            reset: boolean;
+        };
         /**
          * @description `starttls` upgrades a plain connection (usually port 587) and refuses a server that does not offer it, `tls` is encrypted from the start (usually port 465), and `none` is not encrypted, for a server on the same host.
          * @enum {string}
@@ -6298,7 +6412,7 @@ export interface components {
             password?: string;
             /** @description Make a random password; see `generated_password`. */
             generate_password?: boolean;
-            /** @description Email the new password to the user. Not supported yet, so nothing is sent; see `email_notified`. */
+            /** @description Email the generated temporary password to the user when SMTP is configured. Falls back gracefully if SMTP is disabled or sending fails; see `email_notified`. */
             notify_user?: boolean;
             force_password_change?: boolean;
             email_visibility?: components["schemas"]["EmailVisibility"];
@@ -6313,7 +6427,7 @@ export interface components {
              * @description The password made for `generate_password`. It is shown this once and cannot be read again.
              */
             generated_password?: string;
-            /** @description Whether the user was emailed; always false for now. */
+            /** @description Whether the credentials email was successfully handed to the configured SMTP server. */
             email_notified: boolean;
         };
         UpdateUserRequest: components["schemas"]["ProfileFields"] & {
@@ -9685,6 +9799,26 @@ export interface components {
         UpdateSiteSettingsRequest: {
             default_locale: components["schemas"]["SiteLocale"];
         };
+        /** @enum {string} */
+        LegalPageSlug: "privacy" | "terms";
+        LegalPage: {
+            slug: components["schemas"]["LegalPageSlug"];
+            title_id: string;
+            title_en: string;
+            content_html_id: string;
+            content_html_en: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LegalPageList: {
+            items: components["schemas"]["LegalPage"][];
+        };
+        UpdateLegalPageRequest: {
+            title_id: string;
+            title_en: string;
+            content_html_id: string;
+            content_html_en: string;
+        };
         LanguageBundle: {
             code: components["schemas"]["SiteLocale"];
             name: string;
@@ -11781,6 +11915,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResendVerificationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    forgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description The request was accepted; nothing is revealed about the account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForgotPasswordResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Password was reset and previous sessions were revoked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -16496,6 +16685,85 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getLegalPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["schemas"]["LegalPageSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested legal document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAdminLegalPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Editable legal pages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPageList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateAdminLegalPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["schemas"]["LegalPageSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLegalPageRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved legal document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

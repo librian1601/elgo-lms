@@ -7,15 +7,22 @@ import { useI18n } from '../i18n/index.ts'
 import type { TranslationKey } from '../i18n/index.ts'
 import { INSTALL_PATH, SetupModeGuard } from '../setup/index.ts'
 import { ADMIN_NAV, sectionCapabilities } from '../../features/admin/navigation/adminNav.ts'
-import { AUTH_SETTINGS_ROUTE, SMTP_ROUTE } from '../../features/admin/utils/routes.ts'
+import {
+  AUTH_SETTINGS_ROUTE,
+  LEGAL_PAGES_ROUTE,
+  SMTP_ROUTE,
+} from '../../features/admin/utils/routes.ts'
 import {
   ACCOUNT_PROFILE_ROUTE,
   CHANGE_PASSWORD_ROUTE,
+  FORGOT_PASSWORD_ROUTE,
   IMPORT_USERS_ROUTE,
   OAUTH_CALLBACK_ROUTE,
   REGISTER_ROUTE,
+  RESET_PASSWORD_ROUTE,
   VERIFY_EMAIL_ROUTE,
 } from '../../features/iam/utils/routes.ts'
+import { PRIVACY_ROUTE, TERMS_ROUTE } from '../../features/legal/routes.ts'
 import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
@@ -50,6 +57,26 @@ const OAuthCallbackPage = lazy(async () => {
 const VerifyEmailPage = lazy(async () => {
   const module = await import('../../features/iam/pages/VerifyEmailPage.tsx')
   return { default: module.VerifyEmailPage }
+})
+
+const ForgotPasswordPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/ForgotPasswordPage.tsx')
+  return { default: module.ForgotPasswordPage }
+})
+
+const ResetPasswordPage = lazy(async () => {
+  const module = await import('../../features/iam/pages/ResetPasswordPage.tsx')
+  return { default: module.ResetPasswordPage }
+})
+
+const LegalPage = lazy(async () => {
+  const module = await import('../../features/legal/pages/LegalPage.tsx')
+  return { default: module.LegalPage }
+})
+
+const LegalPagesSettingsPage = lazy(async () => {
+  const module = await import('../../features/legal/pages/LegalPagesSettingsPage.tsx')
+  return { default: module.LegalPagesSettingsPage }
 })
 
 const ChangePasswordPage = lazy(async () => {
@@ -494,6 +521,22 @@ const router = createBrowserRouter(
         }
       />
       <Route
+        path={FORGOT_PASSWORD_ROUTE}
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="auth.forgot.loading" />}>
+            <ForgotPasswordPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path={RESET_PASSWORD_ROUTE}
+        element={
+          <Suspense fallback={<FullscreenFallback labelKey="auth.reset.loading" />}>
+            <ResetPasswordPage />
+          </Suspense>
+        }
+      />
+      <Route
         path={OAUTH_CALLBACK_ROUTE}
         element={
           <Suspense fallback={<FullscreenFallback labelKey="oauth.completing" />}>
@@ -554,6 +597,22 @@ const router = createBrowserRouter(
           element={
             <Suspense fallback={<WorkspaceFallback labelKey="course.loading" />}>
               <CourseWorkspacePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path={PRIVACY_ROUTE}
+          element={
+            <Suspense fallback={<WorkspaceFallback labelKey="legal.loading" />}>
+              <LegalPage slug="privacy" />
+            </Suspense>
+          }
+        />
+        <Route
+          path={TERMS_ROUTE}
+          element={
+            <Suspense fallback={<WorkspaceFallback labelKey="legal.loading" />}>
+              <LegalPage slug="terms" />
             </Suspense>
           }
         />
@@ -1037,6 +1096,16 @@ const router = createBrowserRouter(
                 <RequireCapability capability="system:manage">
                   <Suspense fallback={<WorkspaceFallback labelKey="admin.smtp.loading" />}>
                     <SmtpSettingsPage />
+                  </Suspense>
+                </RequireCapability>
+              }
+            />
+            <Route
+              path={LEGAL_PAGES_ROUTE}
+              element={
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback labelKey="admin.legal.loading" />}>
+                    <LegalPagesSettingsPage />
                   </Suspense>
                 </RequireCapability>
               }

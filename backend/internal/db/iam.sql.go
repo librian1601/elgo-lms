@@ -139,6 +139,17 @@ func (q *Queries) CancelEmailVerificationTokens(ctx context.Context, userID uuid
 	return err
 }
 
+const cancelPasswordResetTokens = `-- name: CancelPasswordResetTokens :exec
+UPDATE password_reset_tokens
+SET used_at = NOW()
+WHERE user_id = $1 AND used_at IS NULL
+`
+
+func (q *Queries) CancelPasswordResetTokens(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, cancelPasswordResetTokens, userID)
+	return err
+}
+
 const countActiveUserSummaries = `-- name: CountActiveUserSummaries :one
 SELECT COUNT(*)
 FROM users
@@ -282,6 +293,28 @@ type CreateEmailVerificationTokenParams struct {
 
 func (q *Queries) CreateEmailVerificationToken(ctx context.Context, arg CreateEmailVerificationTokenParams) error {
 	_, err := q.db.Exec(ctx, createEmailVerificationToken,
+		arg.ID,
+		arg.UserID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const createPasswordResetToken = `-- name: CreatePasswordResetToken :exec
+INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreatePasswordResetTokenParams struct {
+	ID        uuid.UUID `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
+	TokenHash string    `json:"token_hash"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error {
+	_, err := q.db.Exec(ctx, createPasswordResetToken,
 		arg.ID,
 		arg.UserID,
 		arg.TokenHash,
@@ -2457,6 +2490,27 @@ type UseEmailVerificationTokenParams struct {
 // token, the second waits for the first and then matches no row.
 func (q *Queries) UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, useEmailVerificationToken, arg.Now, arg.TokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
+const usePasswordResetToken = `-- name: UsePasswordResetToken :one
+UPDATE password_reset_tokens
+SET used_at = $1::timestamptz
+WHERE token_hash = $2 AND used_at IS NULL AND expires_at > $1::timestamptz
+RETURNING user_id
+`
+
+type UsePasswordResetTokenParams struct {
+	Now       time.Time `json:"now"`
+	TokenHash string    `json:"token_hash"`
+}
+
+// Atomically verifies and consumes a single-use password reset token so
+// concurrent requests with the same token cannot both succeed.
+func (q *Queries) UsePasswordResetToken(ctx context.Context, arg UsePasswordResetTokenParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, usePasswordResetToken, arg.Now, arg.TokenHash)
 	var user_id uuid.UUID
 	err := row.Scan(&user_id)
 	return user_id, err

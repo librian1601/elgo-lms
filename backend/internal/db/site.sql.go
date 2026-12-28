@@ -211,6 +211,39 @@ func (q *Queries) GetLanguagePack(ctx context.Context, code string) (GetLanguage
 	return i, err
 }
 
+const getLegalPage = `-- name: GetLegalPage :one
+
+SELECT slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at
+FROM site_legal_pages
+WHERE slug = $1
+`
+
+type GetLegalPageRow struct {
+	Slug          string     `json:"slug"`
+	TitleID       string     `json:"title_id"`
+	TitleEn       string     `json:"title_en"`
+	ContentHtmlID string     `json:"content_html_id"`
+	ContentHtmlEn string     `json:"content_html_en"`
+	UpdatedBy     *uuid.UUID `json:"updated_by"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Admin-editable Legal Pages (owned by modules/site)
+func (q *Queries) GetLegalPage(ctx context.Context, slug string) (GetLegalPageRow, error) {
+	row := q.db.QueryRow(ctx, getLegalPage, slug)
+	var i GetLegalPageRow
+	err := row.Scan(
+		&i.Slug,
+		&i.TitleID,
+		&i.TitleEn,
+		&i.ContentHtmlID,
+		&i.ContentHtmlEn,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSiteSettings = `-- name: GetSiteSettings :one
 
 SELECT key, payload, metadata, updated_by, created_at, updated_at
@@ -333,6 +366,50 @@ func (q *Queries) ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow
 			&i.Version,
 			&i.UpdatedBy,
 			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLegalPages = `-- name: ListLegalPages :many
+SELECT slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at
+FROM site_legal_pages
+ORDER BY CASE slug WHEN 'privacy' THEN 0 ELSE 1 END, slug ASC
+`
+
+type ListLegalPagesRow struct {
+	Slug          string     `json:"slug"`
+	TitleID       string     `json:"title_id"`
+	TitleEn       string     `json:"title_en"`
+	ContentHtmlID string     `json:"content_html_id"`
+	ContentHtmlEn string     `json:"content_html_en"`
+	UpdatedBy     *uuid.UUID `json:"updated_by"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) ListLegalPages(ctx context.Context) ([]ListLegalPagesRow, error) {
+	rows, err := q.db.Query(ctx, listLegalPages)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLegalPagesRow{}
+	for rows.Next() {
+		var i ListLegalPagesRow
+		if err := rows.Scan(
+			&i.Slug,
+			&i.TitleID,
+			&i.TitleEn,
+			&i.ContentHtmlID,
+			&i.ContentHtmlEn,
+			&i.UpdatedBy,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -674,6 +751,59 @@ func (q *Queries) UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguage
 		&i.Version,
 		&i.UpdatedBy,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateLegalPage = `-- name: UpdateLegalPage :one
+UPDATE site_legal_pages
+SET title_id        = $2,
+    title_en        = $3,
+    content_html_id = $4,
+    content_html_en = $5,
+    updated_by      = $6,
+    updated_at      = NOW()
+WHERE slug = $1
+RETURNING slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at
+`
+
+type UpdateLegalPageParams struct {
+	Slug          string     `json:"slug"`
+	TitleID       string     `json:"title_id"`
+	TitleEn       string     `json:"title_en"`
+	ContentHtmlID string     `json:"content_html_id"`
+	ContentHtmlEn string     `json:"content_html_en"`
+	UpdatedBy     *uuid.UUID `json:"updated_by"`
+}
+
+type UpdateLegalPageRow struct {
+	Slug          string     `json:"slug"`
+	TitleID       string     `json:"title_id"`
+	TitleEn       string     `json:"title_en"`
+	ContentHtmlID string     `json:"content_html_id"`
+	ContentHtmlEn string     `json:"content_html_en"`
+	UpdatedBy     *uuid.UUID `json:"updated_by"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) UpdateLegalPage(ctx context.Context, arg UpdateLegalPageParams) (UpdateLegalPageRow, error) {
+	row := q.db.QueryRow(ctx, updateLegalPage,
+		arg.Slug,
+		arg.TitleID,
+		arg.TitleEn,
+		arg.ContentHtmlID,
+		arg.ContentHtmlEn,
+		arg.UpdatedBy,
+	)
+	var i UpdateLegalPageRow
+	err := row.Scan(
+		&i.Slug,
+		&i.TitleID,
+		&i.TitleEn,
+		&i.ContentHtmlID,
+		&i.ContentHtmlEn,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err

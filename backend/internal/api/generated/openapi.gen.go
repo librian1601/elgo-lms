@@ -1070,6 +1070,24 @@ func (e LanguageImportMode) Valid() bool {
 	}
 }
 
+// Defines values for LegalPageSlug.
+const (
+	Privacy LegalPageSlug = "privacy"
+	Terms   LegalPageSlug = "terms"
+)
+
+// Valid indicates whether the value is a known member of the LegalPageSlug enum.
+func (e LegalPageSlug) Valid() bool {
+	switch e {
+	case Privacy:
+		return true
+	case Terms:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LessonAttemptStatus.
 const (
 	LessonAttemptCompleted  LessonAttemptStatus = "completed"
@@ -3720,7 +3738,7 @@ type CreateUserRequest struct {
 	MiddleName       *string   `json:"middle_name,omitempty"`
 	MobilePhone      *string   `json:"mobile_phone,omitempty"`
 
-	// NotifyUser Email the new password to the user. Not supported yet, so nothing is sent; see `email_notified`.
+	// NotifyUser Email the generated temporary password to the user when SMTP is configured. Falls back gracefully if SMTP is disabled or sending fails; see `email_notified`.
 	NotifyUser *bool `json:"notify_user,omitempty"`
 
 	// Password Required unless `generate_password` is set or `auth_method` is nologin or oauth2.
@@ -3755,7 +3773,7 @@ type CreateUserResponse struct {
 	CreatedAt time.Time `json:"created_at"`
 	Email     string    `json:"email"`
 
-	// EmailNotified Whether the user was emailed; always false for now.
+	// EmailNotified Whether the credentials email was successfully handed to the configured SMTP server.
 	EmailNotified bool `json:"email_notified"`
 
 	// EmailVerified The address was confirmed, or an administrator vouches for it.
@@ -4232,6 +4250,16 @@ type ForceSubmitRequest struct {
 // ForceSubmitResult defines model for ForceSubmitResult.
 type ForceSubmitResult struct {
 	AttemptIds []openapi_types.UUID `json:"attempt_ids"`
+}
+
+// ForgotPasswordRequest defines model for ForgotPasswordRequest.
+type ForgotPasswordRequest struct {
+	Email string `json:"email"`
+}
+
+// ForgotPasswordResponse defines model for ForgotPasswordResponse.
+type ForgotPasswordResponse struct {
+	Message string `json:"message"`
 }
 
 // Forum defines model for Forum.
@@ -4771,6 +4799,24 @@ type LaunchScormRequest struct {
 	// ScoId Item to open. By default the SCO after the finished ones, or the first.
 	ScoId *string `json:"sco_id,omitempty"`
 }
+
+// LegalPage defines model for LegalPage.
+type LegalPage struct {
+	ContentHtmlEn string        `json:"content_html_en"`
+	ContentHtmlId string        `json:"content_html_id"`
+	Slug          LegalPageSlug `json:"slug"`
+	TitleEn       string        `json:"title_en"`
+	TitleId       string        `json:"title_id"`
+	UpdatedAt     time.Time     `json:"updated_at"`
+}
+
+// LegalPageList defines model for LegalPageList.
+type LegalPageList struct {
+	Items []LegalPage `json:"items"`
+}
+
+// LegalPageSlug defines model for LegalPageSlug.
+type LegalPageSlug string
 
 // Lesson defines model for Lesson.
 type Lesson struct {
@@ -5901,6 +5947,17 @@ type ResendVerificationResponse struct {
 	Message string `json:"message"`
 }
 
+// ResetPasswordRequest defines model for ResetPasswordRequest.
+type ResetPasswordRequest struct {
+	NewPassword string `json:"new_password"`
+	Token       string `json:"token"`
+}
+
+// ResetPasswordResponse defines model for ResetPasswordResponse.
+type ResetPasswordResponse struct {
+	Reset bool `json:"reset"`
+}
+
 // ResourceType defines model for ResourceType.
 type ResourceType string
 
@@ -6964,6 +7021,14 @@ type UpdateImscpRequest struct {
 	IsVisible *bool               `json:"is_visible,omitempty"`
 	Summary   *string             `json:"summary,omitempty"`
 	Title     *string             `json:"title,omitempty"`
+}
+
+// UpdateLegalPageRequest defines model for UpdateLegalPageRequest.
+type UpdateLegalPageRequest struct {
+	ContentHtmlEn string `json:"content_html_en"`
+	ContentHtmlId string `json:"content_html_id"`
+	TitleEn       string `json:"title_en"`
+	TitleId       string `json:"title_id"`
 }
 
 // UpdateLessonRequest Omitted fields are left unchanged. `max_attempts`, `open_at` and `close_at` are cleared with null.
@@ -8287,6 +8352,9 @@ type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
 // UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
 type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
 
+// UpdateAdminLegalPageJSONRequestBody defines body for UpdateAdminLegalPage for application/json ContentType.
+type UpdateAdminLegalPageJSONRequestBody = UpdateLegalPageRequest
+
 // UpdateSmtpSettingsJSONRequestBody defines body for UpdateSmtpSettings for application/json ContentType.
 type UpdateSmtpSettingsJSONRequestBody = UpdateSmtpSettingsRequest
 
@@ -8323,6 +8391,9 @@ type UpdateAttendanceJSONRequestBody = UpdateAttendanceRequest
 // CreateAttendanceSessionJSONRequestBody defines body for CreateAttendanceSession for application/json ContentType.
 type CreateAttendanceSessionJSONRequestBody = CreateAttendanceSessionRequest
 
+// ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
+type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -8331,6 +8402,9 @@ type RegisterJSONRequestBody = RegisterRequest
 
 // ResendVerificationJSONRequestBody defines body for ResendVerification for application/json ContentType.
 type ResendVerificationJSONRequestBody = ResendVerificationRequest
+
+// ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
+type ResetPasswordJSONRequestBody = ResetPasswordRequest
 
 // VerifyEmailJSONRequestBody defines body for VerifyEmail for application/json ContentType.
 type VerifyEmailJSONRequestBody = VerifyEmailRequest
@@ -8904,6 +8978,12 @@ type ServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// ListAdminLegalPages List all editable legal pages
+	// (GET /api/v1/admin/site/legal)
+	ListAdminLegalPages(w http.ResponseWriter, r *http.Request)
+	// UpdateAdminLegalPage Update an editable legal page
+	// (PUT /api/v1/admin/site/legal/{slug})
+	UpdateAdminLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug)
 	// GetSmtpSettings Read the SMTP settings
 	// (GET /api/v1/admin/smtp)
 	GetSmtpSettings(w http.ResponseWriter, r *http.Request)
@@ -8991,6 +9071,9 @@ type ServerInterface interface {
 	// GetAuthConfig How visitors may register and sign in
 	// (GET /api/v1/auth/config)
 	GetAuthConfig(w http.ResponseWriter, r *http.Request)
+	// ForgotPassword Request a password reset email
+	// (POST /api/v1/auth/forgot-password)
+	ForgotPassword(w http.ResponseWriter, r *http.Request)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -9015,6 +9098,9 @@ type ServerInterface interface {
 	// ResendVerification Send another verification email
 	// (POST /api/v1/auth/resend-verification)
 	ResendVerification(w http.ResponseWriter, r *http.Request)
+	// ResetPassword Reset password using a single-use token
+	// (POST /api/v1/auth/reset-password)
+	ResetPassword(w http.ResponseWriter, r *http.Request)
 	// VerifyEmail Verify the email address of a registration
 	// (POST /api/v1/auth/verify-email)
 	VerifyEmail(w http.ResponseWriter, r *http.Request)
@@ -9654,6 +9740,9 @@ type ServerInterface interface {
 	// UpdateSiteSettings Save institution site and locale settings
 	// (PUT /api/v1/site)
 	UpdateSiteSettings(w http.ResponseWriter, r *http.Request)
+	// GetLegalPage Get a public legal page (Privacy Policy or Terms of Service)
+	// (GET /api/v1/site/legal/{slug})
+	GetLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug)
 	// GetStickyNotes Get a sticky notes board
 	// (GET /api/v1/sticky-notes/{activityId})
 	GetStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
@@ -10043,6 +10132,18 @@ func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAdminLegalPages List all editable legal pages
+// (GET /api/v1/admin/site/legal)
+func (_ Unimplemented) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAdminLegalPage Update an editable legal page
+// (PUT /api/v1/admin/site/legal/{slug})
+func (_ Unimplemented) UpdateAdminLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSmtpSettings Read the SMTP settings
 // (GET /api/v1/admin/smtp)
 func (_ Unimplemented) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
@@ -10217,6 +10318,12 @@ func (_ Unimplemented) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ForgotPassword Request a password reset email
+// (POST /api/v1/auth/forgot-password)
+func (_ Unimplemented) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // Login Log in
 // (POST /api/v1/auth/login)
 func (_ Unimplemented) Login(w http.ResponseWriter, r *http.Request) {
@@ -10262,6 +10369,12 @@ func (_ Unimplemented) Register(w http.ResponseWriter, r *http.Request) {
 // ResendVerification Send another verification email
 // (POST /api/v1/auth/resend-verification)
 func (_ Unimplemented) ResendVerification(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetPassword Reset password using a single-use token
+// (POST /api/v1/auth/reset-password)
+func (_ Unimplemented) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11543,6 +11656,12 @@ func (_ Unimplemented) UpdateSiteSettings(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetLegalPage Get a public legal page (Privacy Policy or Terms of Service)
+// (GET /api/v1/site/legal/{slug})
+func (_ Unimplemented) GetLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetStickyNotes Get a sticky notes board
 // (GET /api/v1/sticky-notes/{activityId})
 func (_ Unimplemented) GetStickyNotes(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
@@ -12735,6 +12854,46 @@ func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListAdminLegalPages operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminLegalPages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAdminLegalPage operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAdminLegalPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug LegalPageSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAdminLegalPage(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSmtpSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -13569,6 +13728,20 @@ func (siw *ServerInterfaceWrapper) GetAuthConfig(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ForgotPassword operation middleware
+func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -13774,6 +13947,20 @@ func (siw *ServerInterfaceWrapper) ResendVerification(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResendVerification(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPassword operation middleware
+func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20878,6 +21065,32 @@ func (siw *ServerInterfaceWrapper) UpdateSiteSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetLegalPage operation middleware
+func (siw *ServerInterfaceWrapper) GetLegalPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug LegalPageSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", chi.URLParam(r, "slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLegalPage(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStickyNotes operation middleware
 func (siw *ServerInterfaceWrapper) GetStickyNotes(w http.ResponseWriter, r *http.Request) {
 
@@ -22862,6 +23075,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/auth/resend-verification", wrapper.ResendVerification)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/forgot-password", wrapper.ForgotPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/reset-password", wrapper.ResetPassword)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/auth/oauth/google/start", wrapper.StartGoogleOAuth)
 	})
 	r.Group(func(r chi.Router) {
@@ -23340,6 +23559,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/site", wrapper.UpdateSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/site/legal/{slug}", wrapper.GetLegalPage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/site/legal", wrapper.ListAdminLegalPages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/site/legal/{slug}", wrapper.UpdateAdminLegalPage)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/languages/{code}/bundle", wrapper.GetLanguageBundle)
@@ -27052,6 +27280,180 @@ func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListAdminLegalPagesRequestObject struct {
+}
+
+type ListAdminLegalPagesResponseObject interface {
+	VisitListAdminLegalPagesResponse(w http.ResponseWriter) error
+}
+
+type ListAdminLegalPages200JSONResponse LegalPageList
+
+func (response ListAdminLegalPages200JSONResponse) VisitListAdminLegalPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLegalPages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminLegalPages401ApplicationProblemPlusJSONResponse) VisitListAdminLegalPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLegalPages403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAdminLegalPages403ApplicationProblemPlusJSONResponse) VisitListAdminLegalPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminLegalPagesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListAdminLegalPagesdefaultApplicationProblemPlusJSONResponse) VisitListAdminLegalPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPageRequestObject struct {
+	Slug LegalPageSlug `json:"slug"`
+	Body *UpdateAdminLegalPageJSONRequestBody
+}
+
+type UpdateAdminLegalPageResponseObject interface {
+	VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error
+}
+
+type UpdateAdminLegalPage200JSONResponse LegalPage
+
+func (response UpdateAdminLegalPage200JSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAdminLegalPage400ApplicationProblemPlusJSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAdminLegalPage401ApplicationProblemPlusJSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAdminLegalPage403ApplicationProblemPlusJSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAdminLegalPage404ApplicationProblemPlusJSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAdminLegalPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateAdminLegalPagedefaultApplicationProblemPlusJSONResponse) VisitUpdateAdminLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSmtpSettingsRequestObject struct {
 }
 
@@ -29965,6 +30367,102 @@ func (response GetAuthConfigdefaultApplicationProblemPlusJSONResponse) VisitGetA
 	return err
 }
 
+type ForgotPasswordRequestObject struct {
+	Body *ForgotPasswordJSONRequestBody
+}
+
+type ForgotPasswordResponseObject interface {
+	VisitForgotPasswordResponse(w http.ResponseWriter) error
+}
+
+type ForgotPassword200JSONResponse ForgotPasswordResponse
+
+func (response ForgotPassword200JSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ForgotPassword400ApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ForgotPassword429ApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassword503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ForgotPassword503ApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgotPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ForgotPassworddefaultApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
 }
@@ -30614,6 +31112,86 @@ type ResendVerificationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ResendVerificationdefaultApplicationProblemPlusJSONResponse) VisitResendVerificationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordRequestObject struct {
+	Body *ResetPasswordJSONRequestBody
+}
+
+type ResetPasswordResponseObject interface {
+	VisitResetPasswordResponse(w http.ResponseWriter) error
+}
+
+type ResetPassword200JSONResponse ResetPasswordResponse
+
+func (response ResetPassword200JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ResetPassword400ApplicationProblemPlusJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ResetPassword429ApplicationProblemPlusJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassworddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ResetPassworddefaultApplicationProblemPlusJSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -53928,6 +54506,77 @@ func (response UpdateSiteSettingsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetLegalPageRequestObject struct {
+	Slug LegalPageSlug `json:"slug"`
+}
+
+type GetLegalPageResponseObject interface {
+	VisitGetLegalPageResponse(w http.ResponseWriter) error
+}
+
+type GetLegalPage200JSONResponse LegalPage
+
+func (response GetLegalPage200JSONResponse) VisitGetLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalPage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetLegalPage400ApplicationProblemPlusJSONResponse) VisitGetLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalPage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetLegalPage404ApplicationProblemPlusJSONResponse) VisitGetLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalPagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetLegalPagedefaultApplicationProblemPlusJSONResponse) VisitGetLegalPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStickyNotesRequestObject struct {
 	ActivityId openapi_types.UUID `json:"activityId"`
 }
@@ -60740,6 +61389,12 @@ type StrictServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
+	// ListAdminLegalPages List all editable legal pages
+	// (GET /api/v1/admin/site/legal)
+	ListAdminLegalPages(ctx context.Context, request ListAdminLegalPagesRequestObject) (ListAdminLegalPagesResponseObject, error)
+	// UpdateAdminLegalPage Update an editable legal page
+	// (PUT /api/v1/admin/site/legal/{slug})
+	UpdateAdminLegalPage(ctx context.Context, request UpdateAdminLegalPageRequestObject) (UpdateAdminLegalPageResponseObject, error)
 	// GetSmtpSettings Read the SMTP settings
 	// (GET /api/v1/admin/smtp)
 	GetSmtpSettings(ctx context.Context, request GetSmtpSettingsRequestObject) (GetSmtpSettingsResponseObject, error)
@@ -60827,6 +61482,9 @@ type StrictServerInterface interface {
 	// GetAuthConfig How visitors may register and sign in
 	// (GET /api/v1/auth/config)
 	GetAuthConfig(ctx context.Context, request GetAuthConfigRequestObject) (GetAuthConfigResponseObject, error)
+	// ForgotPassword Request a password reset email
+	// (POST /api/v1/auth/forgot-password)
+	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -60851,6 +61509,9 @@ type StrictServerInterface interface {
 	// ResendVerification Send another verification email
 	// (POST /api/v1/auth/resend-verification)
 	ResendVerification(ctx context.Context, request ResendVerificationRequestObject) (ResendVerificationResponseObject, error)
+	// ResetPassword Reset password using a single-use token
+	// (POST /api/v1/auth/reset-password)
+	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
 	// VerifyEmail Verify the email address of a registration
 	// (POST /api/v1/auth/verify-email)
 	VerifyEmail(ctx context.Context, request VerifyEmailRequestObject) (VerifyEmailResponseObject, error)
@@ -61490,6 +62151,9 @@ type StrictServerInterface interface {
 	// UpdateSiteSettings Save institution site and locale settings
 	// (PUT /api/v1/site)
 	UpdateSiteSettings(ctx context.Context, request UpdateSiteSettingsRequestObject) (UpdateSiteSettingsResponseObject, error)
+	// GetLegalPage Get a public legal page (Privacy Policy or Terms of Service)
+	// (GET /api/v1/site/legal/{slug})
+	GetLegalPage(ctx context.Context, request GetLegalPageRequestObject) (GetLegalPageResponseObject, error)
 	// GetStickyNotes Get a sticky notes board
 	// (GET /api/v1/sticky-notes/{activityId})
 	GetStickyNotes(ctx context.Context, request GetStickyNotesRequestObject) (GetStickyNotesResponseObject, error)
@@ -62666,6 +63330,63 @@ func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListAdminLegalPages operation middleware
+func (sh *strictHandler) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminLegalPagesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAdminLegalPages(ctx, request.(ListAdminLegalPagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminLegalPages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminLegalPagesResponseObject); ok {
+		if err := validResponse.VisitListAdminLegalPagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAdminLegalPage operation middleware
+func (sh *strictHandler) UpdateAdminLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug) {
+	var request UpdateAdminLegalPageRequestObject
+
+	request.Slug = slug
+
+	var body UpdateAdminLegalPageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAdminLegalPage(ctx, request.(UpdateAdminLegalPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAdminLegalPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAdminLegalPageResponseObject); ok {
+		if err := validResponse.VisitUpdateAdminLegalPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSmtpSettings operation middleware
 func (sh *strictHandler) GetSmtpSettings(w http.ResponseWriter, r *http.Request) {
 	var request GetSmtpSettingsRequestObject
@@ -63501,6 +64222,37 @@ func (sh *strictHandler) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ForgotPassword operation middleware
+func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var request ForgotPasswordRequestObject
+
+	var body ForgotPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgotPassword(ctx, request.(ForgotPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgotPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgotPasswordResponseObject); ok {
+		if err := validResponse.VisitForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request LoginRequestObject
@@ -63713,6 +64465,37 @@ func (sh *strictHandler) ResendVerification(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResendVerificationResponseObject); ok {
 		if err := validResponse.VisitResendVerificationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPassword operation middleware
+func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var request ResetPasswordRequestObject
+
+	var body ResetPasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetPassword(ctx, request.(ResetPasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetPasswordResponseObject); ok {
+		if err := validResponse.VisitResetPasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -70042,6 +70825,32 @@ func (sh *strictHandler) UpdateSiteSettings(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSiteSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateSiteSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLegalPage operation middleware
+func (sh *strictHandler) GetLegalPage(w http.ResponseWriter, r *http.Request, slug LegalPageSlug) {
+	var request GetLegalPageRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLegalPage(ctx, request.(GetLegalPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLegalPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLegalPageResponseObject); ok {
+		if err := validResponse.VisitGetLegalPageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

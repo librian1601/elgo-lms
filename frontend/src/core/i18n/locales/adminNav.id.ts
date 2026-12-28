@@ -2,7 +2,7 @@
 export const adminNavIdMessages = {
   'admin.section.general.title': 'Umum',
   'admin.section.general.description':
-    'Bahasa antarmuka, pengumuman dan agenda di portal, serta pengiriman email.',
+    'Bahasa antarmuka, pengumuman dan agenda portal, pengiriman email, serta halaman legal.',
   'admin.section.appearance.title': 'Tampilan',
   'admin.section.appearance.description': 'Identitas visual institusi di seluruh antarmuka.',
   'admin.section.users.title': 'Pengguna',
@@ -19,6 +19,8 @@ export const adminNavIdMessages = {
     'Terbitkan pengumuman resmi dan agenda akademik di beranda dan kalender portal.',
   'admin.page.smtp.description':
     'Hubungkan server SMTP yang mengirim email portal, lalu uji pengirimannya.',
+  'admin.page.legal.description':
+    'Sunting isi Kebijakan Privasi dan Syarat Layanan portal dalam bahasa Indonesia dan Inggris.',
   'admin.page.theme.description': 'Sesuaikan warna, huruf, logo, dan bentuk sudut antarmuka.',
   'admin.page.users.description': 'Tambah, impor, dan sunting akun, lalu atur perannya.',
   'admin.page.cohorts.description':
@@ -32,6 +34,7 @@ export const adminNavIdMessages = {
     'Pulihkan atau hapus permanen item yang dihapus, dan bersihkan file yatim.',
 
   'admin.navSmtp': 'Email (SMTP)',
+  'admin.navLegal': 'Halaman Legal',
   'admin.navAuth': 'Autentikasi & Pendaftaran',
   'admin.navInstitutionLanguage': 'Bahasa Institusi',
   'admin.page.partsAria': 'Bagian dari {page}',

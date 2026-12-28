@@ -20,6 +20,7 @@ import { Link } from 'react-router'
 import { useHealthQuery } from '../../api/client.ts'
 import { CampusStudyDoodle } from '../../components/illustrations/index.ts'
 import { SourceAttribution } from '../../components/layout/SourceAttribution.tsx'
+import { LegalLinks } from '../legal/components/LegalLinks.tsx'
 import { useReturnToState } from '../../components/layout/formPageNavigation.ts'
 import { SafeContent } from '../../components/ui/SafeContent.tsx'
 import { StatusIndicator, buttonClassName, cn } from '../../components/ui/index.ts'
@@ -619,6 +620,12 @@ export function LandingPage() {
                 />
               ) : null}
             </div>
+
+            <span className="hidden text-border sm:inline" aria-hidden="true">
+              |
+            </span>
+
+            <LegalLinks />
 
             <span className="hidden text-border sm:inline" aria-hidden="true">
               |

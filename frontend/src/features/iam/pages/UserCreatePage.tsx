@@ -73,6 +73,9 @@ export function UserCreatePage() {
         acknowledge.current = resolve
         setCreated({
           username: user.username,
+          email: user.email,
+          notifyRequested: draft.generatePassword && draft.notifyUser,
+          emailNotified: user.email_notified,
           ...(user.generated_password !== undefined ? { password: user.generated_password } : {}),
           ...(pictureError !== undefined ? { pictureError } : {}),
         })

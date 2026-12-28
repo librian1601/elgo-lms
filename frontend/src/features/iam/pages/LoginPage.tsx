@@ -10,6 +10,7 @@ import { ResendVerification } from '../components/ResendVerification.tsx'
 import { GoogleSignIn } from '../oauth/GoogleSignIn.tsx'
 import { canRegisterWithGoogle, isGoogleCancelled } from '../oauth/oauthLogic.ts'
 import { useAuthConfigQuery } from '../registration/hooks.ts'
+import { canUsePasswordReset } from '../registration/passwordResetLogic.ts'
 import {
   canRegister,
   isAwaitingStep,
@@ -18,7 +19,7 @@ import {
   signInRefusalKey,
 } from '../registration/registrationLogic.ts'
 import { extractProblemError } from '../utils/formatters.ts'
-import { REGISTER_ROUTE } from '../utils/routes.ts'
+import { FORGOT_PASSWORD_ROUTE, REGISTER_ROUTE } from '../utils/routes.ts'
 
 function resolveRedirectTarget(state: unknown): string {
   if (!isRecord(state)) {
@@ -174,17 +175,29 @@ export function LoginPage() {
             autoFocus
           />
 
-          <Input
-            label={t('auth.password')}
-            name="password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder={t('auth.passwordPlaceholder')}
-            error={fieldErrors['password']}
-            required
-            autoComplete="current-password"
-          />
+          <div className="space-y-1.5">
+            <Input
+              label={t('auth.password')}
+              name="password"
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder={t('auth.passwordPlaceholder')}
+              error={fieldErrors['password']}
+              required
+              autoComplete="current-password"
+            />
+            {canUsePasswordReset(authConfig) && (
+              <div className="flex justify-end">
+                <Link
+                  to={FORGOT_PASSWORD_ROUTE}
+                  className="rounded-sm text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {t('auth.forgotPasswordLink')}
+                </Link>
+              </div>
+            )}
+          </div>
 
           <div className="pt-2">
             <Button

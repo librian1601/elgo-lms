@@ -44,7 +44,10 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.generatePasswordHint':
     'The password is shown once after the account is created, and the user must change it on first sign-in.',
   'userForm.notifyUser': 'Email the password to the user',
-  'userForm.notifyUserHint': 'Sending passwords by email is not supported yet, so no email is sent.',
+  'userForm.notifyUserHint':
+    'Emails the account details and temporary password to the user when SMTP is enabled.',
+  'userForm.notifyUserHintSmtpOff':
+    'SMTP is not enabled, so no email will be sent. The password will still be shown once for manual sharing.',
   'userForm.password': 'Password',
   'userForm.newPassword': 'New password',
   'userForm.passwordNotNeeded': 'An account with no login needs no password.',
@@ -100,7 +103,11 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.copied': 'Copied',
   'userForm.copyFailed': 'Could not copy automatically. Select the text above and copy it.',
   'userForm.smtpInactive':
-    'No email was sent because sending passwords by email is not supported yet. Give this password to the user through a secure channel.',
+    'No email was sent. Share this temporary password with the user through a secure channel.',
+  'userForm.passwordEmailSent':
+    'Account credentials and the temporary password were emailed to {email}.',
+  'userForm.passwordEmailFallback':
+    'The credentials email could not be sent (SMTP is disabled or delivery failed). Copy the temporary password above and share it manually.',
   'userForm.done': 'Done',
   'userForm.firstNamePhonetic': 'First name (phonetic)',
   'userForm.lastNamePhonetic': 'Last name (phonetic)',

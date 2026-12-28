@@ -1,15 +1,20 @@
 import { apiRequest } from '../../../api/client.ts'
 import {
   isAuthConfig,
+  isForgotPasswordResponse,
   isRegisterResponse,
   isResendVerificationResponse,
+  isResetPasswordResponse,
   isVerifyEmailResponse,
 } from './guards.ts'
 import type {
   AuthConfig,
+  ForgotPasswordResponse,
   RegisterRequest,
   RegisterResponse,
   ResendVerificationResponse,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
   VerifyEmailResponse,
 } from './types.ts'
 
@@ -40,5 +45,21 @@ export function resendVerification(email: string): Promise<ResendVerificationRes
     method: 'POST',
     jsonBody: { email },
     validate: isResendVerificationResponse,
+  })
+}
+
+export function forgotPassword(email: string): Promise<ForgotPasswordResponse> {
+  return apiRequest<ForgotPasswordResponse>('/api/v1/auth/forgot-password', {
+    method: 'POST',
+    jsonBody: { email },
+    validate: isForgotPasswordResponse,
+  })
+}
+
+export function resetPassword(body: ResetPasswordRequest): Promise<ResetPasswordResponse> {
+  return apiRequest<ResetPasswordResponse>('/api/v1/auth/reset-password', {
+    method: 'POST',
+    jsonBody: body,
+    validate: isResetPasswordResponse,
   })
 }

@@ -155,8 +155,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 315 before the 7 protected operations of M7-03 Wave 4C: create, read, update
 	// and launch an H5P activity, record statements, and list and export the
 	// results.
-	if protected != 322 {
-		t.Errorf("protected routes = %d, want 322", protected)
+	// 322 before the 2 protected operations of M7-04a: list and update admin
+	// legal pages (forgot-password, reset-password, and public legal page are public).
+	if protected != 324 {
+		t.Errorf("protected routes = %d, want 324", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

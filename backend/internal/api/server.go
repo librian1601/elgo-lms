@@ -133,17 +133,20 @@ func isQuestionImportUpload(route string) bool {
 // protected by default. Session routes are the only ones a user who must
 // change their password can reach.
 var routeAccess = map[string]iam.Access{
-	"GET /api/v1/health": iam.AccessPublic,
-	"GET /api/v1/theme":  iam.AccessPublic,
-	"GET /api/v1/site":   iam.AccessPublic,   // Home and Login need the default locale before sign-in.
-	languageBundleRoute:  iam.AccessOptional, // Public for active packs; system:manage may also export disabled packs.
-	logoGetRoute:         iam.AccessPublic,
-	loginRoute:           iam.AccessPublic,
-	// Self-registration, which starts before there is an account.
+	"GET /api/v1/health":            iam.AccessPublic,
+	"GET /api/v1/theme":             iam.AccessPublic,
+	"GET /api/v1/site":              iam.AccessPublic,   // Home and Login need the default locale before sign-in.
+	"GET /api/v1/site/legal/{slug}": iam.AccessPublic,   // Public Privacy Policy & Terms of Service pages.
+	languageBundleRoute:             iam.AccessOptional, // Public for active packs; system:manage may also export disabled packs.
+	logoGetRoute:                    iam.AccessPublic,
+	loginRoute:                      iam.AccessPublic,
+	// Self-registration & password reset, which start before there is a session.
 	"GET /api/v1/auth/config":        iam.AccessPublic,
 	registerRoute:                    iam.AccessPublic,
 	"POST /api/v1/auth/verify-email": iam.AccessPublic,
 	resendVerificationRoute:          iam.AccessPublic,
+	forgotPasswordRoute:              iam.AccessPublic,
+	resetPasswordRoute:               iam.AccessPublic,
 	// Signing in with Google: pages the browser is sent through.
 	oauthStartRoute:                          iam.AccessPublic,
 	"GET /api/v1/auth/oauth/google/callback": iam.AccessPublic,
