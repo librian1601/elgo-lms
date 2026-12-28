@@ -107,7 +107,7 @@ test.describe('Course Authoring via Activity & Resource Chooser', () => {
     await page.locator('button[type="submit"]').click()
 
     // Verify Page detail renders the rich-text content cleanly.
-    await expect(page).toHaveURL(/\/activities\/[^/]+(?:$|\?)/)
+    await expect(page).toHaveURL(/\/activities\/(?!new(?:$|\?))[^/]+(?:$|\?)/)
     await expect(page.getByRole('heading', { level: 1, name: pageTitle })).toBeVisible()
     await expect(page.getByText(pageBodyText)).toBeVisible()
 
@@ -124,7 +124,7 @@ test.describe('Course Authoring via Activity & Resource Chooser', () => {
     await page.locator('textarea[name="summary"]').fill('Kerjakan soal praktikum dan unggah laporan.')
     await page.locator('button[type="submit"]').click()
 
-    await expect(page).toHaveURL(/\/activities\/[^/]+(?:$|\?)/)
+    await expect(page).toHaveURL(/\/activities\/(?!new(?:$|\?))[^/]+(?:$|\?)/)
     await expect(page.getByRole('heading', { level: 1, name: assignmentTitle })).toBeVisible()
 
     // 7. Return to workspace: both activities appear in syllabus; turning Edit Mode OFF restores clean reading view.
