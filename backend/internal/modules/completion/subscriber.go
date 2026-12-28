@@ -40,6 +40,7 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(assignment.EventAssignmentGraded, s.onAssignmentGraded),
 		bus.Subscribe(quiz.EventQuizSubmitted, s.onQuizSubmitted),
 		bus.Subscribe(quiz.EventQuizGraded, s.onQuizGraded),
+		bus.Subscribe(quiz.EventQuizGradeCleared, s.onQuizGradeCleared),
 		bus.Subscribe(choice.EventResponseSubmitted, s.onChoiceResponded),
 		bus.Subscribe(forum.EventThreadCreated, s.onForumThreadCreated),
 		bus.Subscribe(forum.EventPostCreated, s.onForumPostCreated),
@@ -106,8 +107,27 @@ func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error 
 	if !ok {
 		return unexpectedEvent(event)
 	}
+	if ev.ForceReplace {
+		return s.ReevaluateSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+			sig.Graded = true
+			pct := gradePercent(ev.Score, ev.MaxScore)
+			sig.GradePercent = &pct
+		})
+	}
 	return s.RecordSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
 		applyGradeSignal(sig, ev.Score, ev.MaxScore)
+	})
+}
+
+func (s *Service) onQuizGradeCleared(ctx context.Context, event eventbus.Event) error {
+	ev, ok := event.(quiz.QuizGradeCleared)
+	if !ok {
+		return unexpectedEvent(event)
+	}
+	return s.ReevaluateSignal(ctx, ev.CourseID, ev.ActivityID, ev.UserID, func(sig *Signals) {
+		sig.Graded = false
+		sig.GradePercent = nil
+		sig.Submitted = ev.HasSubmittedAttempts
 	})
 }
 

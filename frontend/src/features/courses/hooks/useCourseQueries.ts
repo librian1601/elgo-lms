@@ -2,8 +2,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useAuthStore } from '../../../core/auth/index.ts'
 import { getMeApi } from '../../iam/api.ts'
 import * as api from '../api.ts'
-import type { ListCoursesParams, PageParams } from '../api.ts'
-import type { CourseDetail, Section } from '../types.ts'
+import type { ListCoursesParams, PageParams, RestoreCourseBackupInput } from '../api.ts'
+import type { CloneCourseRequest, CourseDetail, Section } from '../types.ts'
 
 /** Who is asking decides what the catalog returns, so it is part of every key. */
 function useViewerKey(): string {
@@ -111,6 +111,32 @@ export function useCreateCourseMutation() {
     mutationFn: api.createCourse,
     onSuccess: async () => {
       // The creator is enrolled as teacher by the server.
+      await syncCurrentUser()
+      await client.invalidateQueries({ queryKey: courseKeys.courses })
+    },
+  })
+}
+
+export function useCloneCourseMutation(courseId: string) {
+  const client = useQueryClient()
+  const syncCurrentUser = useSyncCurrentUser()
+  return useMutation({
+    mutationFn: (body: CloneCourseRequest) => api.cloneCourse(courseId, body),
+    onSuccess: async () => {
+      // The cloner is enrolled as teacher in the cloned course by the server.
+      await syncCurrentUser()
+      await client.invalidateQueries({ queryKey: courseKeys.courses })
+    },
+  })
+}
+
+export function useRestoreCourseBackupMutation() {
+  const client = useQueryClient()
+  const syncCurrentUser = useSyncCurrentUser()
+  return useMutation({
+    mutationFn: (input: RestoreCourseBackupInput) => api.restoreCourseBackup(input),
+    onSuccess: async () => {
+      // The restorer is enrolled as teacher in the restored course by the server.
       await syncCurrentUser()
       await client.invalidateQueries({ queryKey: courseKeys.courses })
     },

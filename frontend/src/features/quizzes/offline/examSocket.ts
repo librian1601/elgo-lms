@@ -21,6 +21,8 @@ export interface ExamSocketHandlers {
   readonly onPong: (serverTimeMs: number, sentPerf: number, receivedPerf: number) => void
   /** The server refuses tickets because the attempt is closed. */
   readonly onAttemptClosed: () => void
+  /** The server reports 404 because the attempt was deleted by staff. */
+  readonly onAttemptDeleted?: () => void
 }
 
 const BASE_DELAY_MS = 1_000
@@ -154,7 +156,13 @@ export class ExamSocket {
         this.handlers.onAttemptClosed()
         return
       }
-      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+      if (error instanceof ApiError && error.status === 404) {
+        this.running = false
+        this.setState('stopped')
+        this.handlers.onAttemptDeleted?.()
+        return
+      }
+      if (error instanceof ApiError && error.status === 403) {
         this.running = false
         this.setState('stopped')
         return

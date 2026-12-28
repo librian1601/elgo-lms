@@ -10,6 +10,7 @@ import type {
   AttemptStatus,
   AttemptSummary,
   BulkDeleteQuestionsResponse,
+  DeleteQuizAttemptsResponse,
   ExamMode,
   ForceSubmitResult,
   MoveQuestionsResponse,
@@ -567,6 +568,18 @@ export function isSaveResponsesResult(value: unknown): value is SaveResponsesRes
 
 export function isForceSubmitResult(value: unknown): value is ForceSubmitResult {
   return isRecord(value) && isStringArray(value['attempt_ids'])
+}
+
+export function isDeleteQuizAttemptsResponse(
+  value: unknown,
+): value is DeleteQuizAttemptsResponse {
+  return (
+    isRecord(value) &&
+    typeof value['deleted_count'] === 'number' &&
+    isStringArray(value['deleted_ids']) &&
+    isStringArray(value['affected_user_ids']) &&
+    typeof value['terminated_active_count'] === 'number'
+  )
 }
 
 export function isRealtimeTicket(value: unknown): value is RealtimeTicket {

@@ -4,6 +4,7 @@ import { isEmptyPayload } from '../../api/types.ts'
 import {
   isAttempt,
   isAttemptList,
+  isDeleteQuizAttemptsResponse,
   isForceSubmitResult,
   isBulkDeleteQuestionsResponse,
   isMoveQuestionsResponse,
@@ -26,10 +27,12 @@ import type {
   AttemptStatus,
   BulkDeleteQuestionsRequest,
   BulkDeleteQuestionsResponse,
+  BulkDeleteQuizAttemptsRequest,
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizRequest,
   CreateQuizSectionRequest,
+  DeleteQuizAttemptsResponse,
   ForceSubmitRequest,
   ForceSubmitResult,
   GradeResponseRequest,
@@ -479,6 +482,36 @@ export function gradeQuizResponse(
 
 export function forceSubmitQuiz(quizId: string, body: ForceSubmitRequest): Promise<ForceSubmitResult> {
   return send('POST', `${quizPath(quizId)}/force-submit`, isForceSubmitResult, body)
+}
+
+export function deleteQuizAttempt(
+  quizId: string,
+  attemptId: string,
+  forceActive = false,
+): Promise<DeleteQuizAttemptsResponse> {
+  const qs = forceActive ? '?force_active=true' : ''
+  return apiRequest<DeleteQuizAttemptsResponse>(
+    `${quizPath(quizId)}/attempts/${id(attemptId)}${qs}`,
+    {
+      method: 'DELETE',
+      auth: true,
+      acceptedStatuses: [200],
+      validate: isDeleteQuizAttemptsResponse,
+    },
+  )
+}
+
+export function bulkDeleteQuizAttempts(
+  quizId: string,
+  body: BulkDeleteQuizAttemptsRequest,
+): Promise<DeleteQuizAttemptsResponse> {
+  return send(
+    'POST',
+    `${quizPath(quizId)}/attempts/bulk-delete`,
+    isDeleteQuizAttemptsResponse,
+    body,
+    [200],
+  )
 }
 
 /** A single-use credential for the exam WebSocket; fetch one per connection. */

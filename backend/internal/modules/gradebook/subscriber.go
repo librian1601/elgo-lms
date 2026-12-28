@@ -40,6 +40,7 @@ func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
 		bus.Subscribe(assignment.EventAssignmentCreated, s.onAssignmentCreated),
 		bus.Subscribe(assignment.EventAssignmentGraded, s.onAssignmentGraded),
 		bus.Subscribe(quiz.EventQuizGraded, s.onQuizGraded),
+		bus.Subscribe(quiz.EventQuizGradeCleared, s.onQuizGradeCleared),
 		bus.Subscribe(lesson.EventLessonCreated, s.onLessonCreated),
 		bus.Subscribe(lesson.EventLessonUpdated, s.onLessonUpdated),
 		bus.Subscribe(lesson.EventLessonGraded, s.onLessonGraded),
@@ -93,7 +94,16 @@ func (s *Service) onQuizGraded(ctx context.Context, event eventbus.Event) error 
 		RecordID: graded.AttemptID, UserID: graded.UserID, Title: graded.Title,
 		Score: graded.Score, MaxScore: graded.MaxScore, GradedAt: graded.GradedAt,
 		ReplaceSources: graded.Aggregated,
+		ForceReplace:   graded.ForceReplace,
 	})
+}
+
+func (s *Service) onQuizGradeCleared(ctx context.Context, event eventbus.Event) error {
+	cleared, ok := event.(quiz.QuizGradeCleared)
+	if !ok {
+		return unexpected(event)
+	}
+	return s.ClearUserSourceGrade(ctx, SourceQuiz, cleared.ActivityID, cleared.UserID)
 }
 
 func (s *Service) onLessonCreated(ctx context.Context, event eventbus.Event) error {

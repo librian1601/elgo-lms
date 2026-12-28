@@ -1,5 +1,5 @@
-import { apiRequest } from '../../api/client.ts'
-import type { ApiRequestOptions } from '../../api/client.ts'
+import { apiDownload, apiRequest } from '../../api/client.ts'
+import type { ApiRequestOptions, DownloadedFile } from '../../api/client.ts'
 import { ApiError, isEmptyPayload } from '../../api/types.ts'
 import { useAuthStore } from '../../core/auth/authStore.ts'
 import {
@@ -19,12 +19,14 @@ import {
 import type {
   Category,
   CategoryList,
+  CloneCourseRequest,
   Course,
   CourseDetail,
   CourseImageUploadResponse,
   CourseList,
   CourseStatus,
   CourseTagList,
+  CourseVisibility,
   CreateCategoryRequest,
   CreateCourseRequest,
   CreateEnrollmentRequest,
@@ -175,6 +177,64 @@ export function archiveCourse(id: string): Promise<Course> {
 
 export function deleteCourse(id: string): Promise<void> {
   return remove(coursePath(id))
+}
+
+export function cloneCourse(id: string, body: CloneCourseRequest): Promise<CourseDetail> {
+  return apiRequest<CourseDetail>(`${coursePath(id)}/clone`, {
+    method: 'POST',
+    auth: true,
+    jsonBody: body,
+    acceptedStatuses: [201],
+    validate: isCourseDetail,
+  })
+}
+
+export function exportCourseBackup(id: string, signal?: AbortSignal): Promise<DownloadedFile> {
+  return apiDownload(`${coursePath(id)}/backup`, {
+    method: 'POST',
+    accept: 'application/zip',
+    signal,
+  })
+}
+
+export interface RestoreCourseBackupInput {
+  readonly file: File
+  readonly categoryId?: string
+  readonly title?: string
+  readonly shortName?: string
+  readonly code?: string
+  readonly status?: CourseStatus
+  readonly visibility?: CourseVisibility
+}
+
+export function restoreCourseBackup(input: RestoreCourseBackupInput): Promise<CourseDetail> {
+  const form = new FormData()
+  form.append('file', input.file)
+  if (input.categoryId !== undefined && input.categoryId.trim() !== '') {
+    form.append('category_id', input.categoryId.trim())
+  }
+  if (input.title !== undefined && input.title.trim() !== '') {
+    form.append('title', input.title.trim())
+  }
+  if (input.shortName !== undefined && input.shortName.trim() !== '') {
+    form.append('short_name', input.shortName.trim())
+  }
+  if (input.code !== undefined && input.code.trim() !== '') {
+    form.append('code', input.code.trim())
+  }
+  if (input.status !== undefined) {
+    form.append('status', input.status)
+  }
+  if (input.visibility !== undefined) {
+    form.append('visibility', input.visibility)
+  }
+  return apiRequest<CourseDetail>('/api/v1/courses/restore', {
+    method: 'POST',
+    auth: true,
+    body: form,
+    acceptedStatuses: [201],
+    validate: isCourseDetail,
+  })
 }
 
 export function uploadCourseImage(id: string, file: File): Promise<CourseImageUploadResponse> {

@@ -1,5 +1,5 @@
-import { BookOpen, Compass, Plus, Search } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { BookOpen, Compass, Plus, Search, Upload } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, Input, buttonClassName, cn } from '../../../components/ui/index.ts'
@@ -10,15 +10,21 @@ import { CourseCardGrid } from '../components/CourseCardGrid.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
 import { Pagination } from '../components/Pagination.tsx'
 import { useCategoryNames } from '../hooks/useCategoryNames.ts'
-import { useCanCreateCourse } from '../hooks/useCoursePermissions.ts'
+import { useCanCreateCourse, useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import { useCategoriesQuery, useMyCoursesQuery } from '../hooks/useCourseQueries.ts'
 import { usePageParam } from '../hooks/useUrlState.ts'
 import type { Course, CourseStatus } from '../types.ts'
+import { buildCategoryTree } from '../utils/categoryTree.ts'
 import { toFormError } from '../utils/format.ts'
 import { COURSE_CREATE_ROUTE } from '../utils/routes.ts'
 
 const PAGE_SIZE = 24
 const EMPTY_COURSES: readonly Course[] = Object.freeze([])
+
+const RestoreCourseDialog = lazy(async () => {
+  const module = await import('../components/RestoreCourseDialog.tsx')
+  return { default: module.RestoreCourseDialog }
+})
 
 type StatusFilter = 'all' | CourseStatus
 
@@ -39,6 +45,7 @@ export function MyCoursesPage() {
   const [page, setPage] = usePageParam()
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [restoreOpen, setRestoreOpen] = useState(false)
   const returnTo = useReturnToState()
 
   const coursesQuery = useMyCoursesQuery({
@@ -47,6 +54,11 @@ export function MyCoursesPage() {
   })
   const categoriesQuery = useCategoriesQuery(canManageCategories)
   const categoryNames = useCategoryNames(categoriesQuery.data?.items)
+  const categories = useMemo(
+    () => buildCategoryTree(categoriesQuery.data?.items ?? []),
+    [categoriesQuery.data],
+  )
+  const creatableCategories = useCreatableCategories(categories)
 
   const courses = coursesQuery.data?.items ?? EMPTY_COURSES
   const total = coursesQuery.data?.total ?? 0
@@ -101,14 +113,20 @@ export function MyCoursesPage() {
           </Link>
 
           {canCreate && (
-            <Link
-              to={COURSE_CREATE_ROUTE}
-              state={returnTo}
-              className={buttonClassName('primary')}
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              <span>{t('myCourses.createCourse')}</span>
-            </Link>
+            <>
+              <Button variant="secondary" onClick={() => setRestoreOpen(true)}>
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>{t('course.transfer.restoreAction')}</span>
+              </Button>
+              <Link
+                to={COURSE_CREATE_ROUTE}
+                state={returnTo}
+                className={buttonClassName('primary')}
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>{t('myCourses.createCourse')}</span>
+              </Link>
+            </>
           )}
         </div>
       </header>
@@ -255,6 +273,15 @@ export function MyCoursesPage() {
             />
           )}
         </>
+      )}
+
+      {restoreOpen && canCreate && (
+        <Suspense fallback={null}>
+          <RestoreCourseDialog
+            categories={creatableCategories}
+            onClose={() => setRestoreOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   )

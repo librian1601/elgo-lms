@@ -21,6 +21,10 @@ export function LockNotice({ reason }: { readonly reason: LockReason }) {
       title: t('exam.lock.closedTitle'),
       body: t('exam.lock.closedBody'),
     },
+    deleted: {
+      title: t('exam.lock.deletedTitle'),
+      body: t('exam.lock.deletedBody'),
+    },
   }
   const copy = copyMap[reason]
 

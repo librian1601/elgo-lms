@@ -389,6 +389,91 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
   'course.participants.notFoundBody':
     'This user is no longer enrolled in the course. Go back to the participant list to see the latest data.',
 
+  // Course Clone & Portable Backup/Restore (.elgo)
+  'course.transfer.sectionTitle': 'Course Duplication & Backup',
+  'course.transfer.sectionDesc':
+    'Duplicate this course’s structure into a new course without learner data, or export a portable .elgo archive to back up or restore on another elgo-lms server.',
+  'course.transfer.cloneAction': 'Clone Course',
+  'course.transfer.cloneDialogTitle': 'Clone Course',
+  'course.transfer.cloneDialogDesc':
+    'Copy sections, all activities, course media, question bank, and completion rules into a new course. Learner enrolments, grades, quiz attempts, and submissions are never copied.',
+  'course.transfer.cloneTitleLabel': 'New course title',
+  'course.transfer.cloneShortNameLabel': 'New short name',
+  'course.transfer.cloneCodeLabel': 'Course code (optional)',
+  'course.transfer.cloneCodeHint': 'Leave blank to derive a code automatically from the short name.',
+  'course.transfer.cloneCategoryLabel': 'Destination category',
+  'course.transfer.cloneStatusLabel': 'Initial status',
+  'course.transfer.cloneVisibilityLabel': 'Catalog visibility',
+  'course.transfer.cloneSubmit': 'Clone Course',
+  'course.transfer.cloning': 'Cloning course…',
+  'course.transfer.cloneCopySuffix': '(Copy)',
+  'course.transfer.cloneForbidden':
+    'You do not have permission to clone this course into the selected category.',
+  'course.transfer.cloneCodeTaken':
+    'That course code or short name is already in use. Choose another one.',
+  'course.transfer.exportAction': 'Export Backup (.elgo)',
+  'course.transfer.exporting': 'Preparing backup…',
+  'course.transfer.exportSuccess': 'Backup archive "{filename}" downloaded.',
+  'course.transfer.exportForbidden': 'You do not have permission to export a backup of this course.',
+  'course.transfer.restoreAction': 'Restore .elgo',
+  'course.transfer.restoreDialogTitle': 'Restore Course from Backup (.elgo)',
+  'course.transfer.restoreDialogDesc':
+    'Upload a .elgo archive to create a new course with its sections, activities, media, and question bank. Every file is security-checked and re-sanitized automatically.',
+  'course.transfer.restoreFileLabel': 'Backup file (.elgo)',
+  'course.transfer.restoreFileChoose': 'Choose .elgo file',
+  'course.transfer.restoreFileHint':
+    'Only .elgo files (max 100 MiB). Unsafe or damaged archives are rejected.',
+  'course.transfer.restoreSelectedFile': 'Selected file: {name} ({size})',
+  'course.transfer.restoreCategoryLabel': 'Destination category',
+  'course.transfer.restoreTitleLabel': 'Custom course title (optional)',
+  'course.transfer.restoreTitlePlaceholder': 'Use title from backup archive',
+  'course.transfer.restoreShortNameLabel': 'Custom short name (optional)',
+  'course.transfer.restoreShortNamePlaceholder': 'Use short name from backup',
+  'course.transfer.restoreCodeLabel': 'Custom course code (optional)',
+  'course.transfer.restoreCodePlaceholder': 'Automatic or from backup',
+  'course.transfer.restoreStatusLabel': 'Initial status',
+  'course.transfer.restoreVisibilityLabel': 'Catalog visibility',
+  'course.transfer.restoreSubmit': 'Restore Course',
+  'course.transfer.restoring': 'Restoring course…',
+  'course.transfer.restoreForbidden':
+    'You do not have permission to create a course in the selected category.',
+  'course.transfer.restoreNoCategories':
+    'You do not have a destination category where you can restore a course.',
+  'course.transfer.errTitleRequired': 'Course title is required.',
+  'course.transfer.errTitleTooLong': 'Course title must be at most 200 characters.',
+  'course.transfer.errShortNameRequired': 'Course short name is required.',
+  'course.transfer.errShortNameTooLong': 'Course short name must be at most 100 characters.',
+  'course.transfer.errCodeTooLong': 'Course code must be at most 50 characters.',
+  'course.transfer.errCategoryRequired': 'Select a destination category first.',
+  'course.transfer.errFileRequired': 'Select a .elgo backup file first.',
+  'course.transfer.errFileExtension': 'Only .elgo backup files are supported.',
+  'course.transfer.errFileEmpty': 'The selected backup file is empty and cannot be restored.',
+  'course.transfer.errFileTooLarge': 'File exceeds the 100 MiB backup upload limit.',
+  'course.transfer.errBackupInvalidArchive':
+    'The file is not a valid .elgo (ZIP) backup archive or is corrupted.',
+  'course.transfer.errBackupTooLarge':
+    'Backup archive exceeds the security size limit (max 100 MiB).',
+  'course.transfer.errBackupTooManyFiles':
+    'Archive contains too many file entries (exceeds the 2,000-entry security limit).',
+  'course.transfer.errBackupUnsafePath':
+    'Archive rejected for security: unsafe file path (path traversal or absolute path) detected.',
+  'course.transfer.errBackupUnsafeEntry':
+    'Archive rejected for security: symlink or unsupported non-regular file entry detected.',
+  'course.transfer.errBackupExpandsTooMuch':
+    'Archive rejected for security: compression ratio or uncompressed size exceeds safe bounds.',
+  'course.transfer.errBackupInvalidManifest':
+    'The archive’s manifest.json is missing, invalid, or not an elgo-lms course backup.',
+  'course.transfer.errBackupUnsupportedSchema':
+    'This .elgo backup schema version is not supported by this server.',
+  'course.transfer.errBackupInvalidSchema':
+    'Structured course data inside the .elgo archive is invalid or damaged.',
+  'course.transfer.errBackupMissingAsset':
+    'One or more referenced asset files are missing from the backup archive.',
+  'course.transfer.errBackupInvalidMedia':
+    'A cover image or course media file was rejected because it is not a safe PNG/JPEG/WebP raster image (SVG is rejected).',
+  'course.transfer.errPackageUnsafe':
+    'An interactive package (IMS CP, SCORM, or H5P) inside the archive failed security validation.',
+
   // Pagination & Common Form
   'pagination.navAria': 'List pagination',
   'pagination.pageOf': 'Page {page} of {total}',

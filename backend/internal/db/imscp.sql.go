@@ -133,6 +133,19 @@ func (q *Queries) GetImscpPackageFile(ctx context.Context, arg GetImscpPackageFi
 	return file, err
 }
 
+const getImscpPackageFiles = `-- name: GetImscpPackageFiles :one
+SELECT files_json
+FROM imscp_packages
+WHERE activity_id = $1
+`
+
+func (q *Queries) GetImscpPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getImscpPackageFiles, activityID)
+	var files_json []byte
+	err := row.Scan(&files_json)
+	return files_json, err
+}
+
 const getImscpProgress = `-- name: GetImscpProgress :one
 SELECT last_item_id, visited_item_ids, updated_at
 FROM imscp_progress

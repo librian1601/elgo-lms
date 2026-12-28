@@ -6,6 +6,7 @@ import { useHasCapability } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { CourseFormBody } from '../components/CourseFields.tsx'
+import { CourseTransferSection } from '../components/CourseTransferSection.tsx'
 import { FormPage } from '../components/FormPage.tsx'
 import { FormPageUnavailable } from '../components/FormPageUnavailable.tsx'
 import { useManagedCourse } from '../hooks/useCourseFormAccess.ts'
@@ -97,6 +98,7 @@ function CourseSettingsForm({ course: current, categories, breadcrumbs }: Course
         course_code_taken: t('course.dialog.codeConflict'),
         id_number_taken: t('course.form.idNumberConflict'),
       }}
+      afterCard={<CourseTransferSection course={course} creatableCategories={creatable} />}
       onSubmit={submit}
     >
       {(errors) => (

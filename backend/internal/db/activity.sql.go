@@ -888,6 +888,57 @@ func (q *Queries) ListCourseActivities(ctx context.Context, courseID uuid.UUID) 
 	return items, nil
 }
 
+const listCourseMediaForTransfer = `-- name: ListCourseMediaForTransfer :many
+SELECT id, course_id, filename, storage_key, content_type, size_bytes, width, height, uploaded_by, created_at
+FROM course_media
+WHERE course_id = $1
+ORDER BY created_at ASC, id ASC
+`
+
+type ListCourseMediaForTransferRow struct {
+	ID          uuid.UUID `json:"id"`
+	CourseID    uuid.UUID `json:"course_id"`
+	Filename    string    `json:"filename"`
+	StorageKey  string    `json:"storage_key"`
+	ContentType string    `json:"content_type"`
+	SizeBytes   int64     `json:"size_bytes"`
+	Width       int32     `json:"width"`
+	Height      int32     `json:"height"`
+	UploadedBy  uuid.UUID `json:"uploaded_by"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+func (q *Queries) ListCourseMediaForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseMediaForTransferRow, error) {
+	rows, err := q.db.Query(ctx, listCourseMediaForTransfer, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCourseMediaForTransferRow{}
+	for rows.Next() {
+		var i ListCourseMediaForTransferRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.Filename,
+			&i.StorageKey,
+			&i.ContentType,
+			&i.SizeBytes,
+			&i.Width,
+			&i.Height,
+			&i.UploadedBy,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCourseResources = `-- name: ListCourseResources :many
 SELECT r.activity_id, r.resource_type, r.external_url, r.storage_key, r.file_name, r.mime_type, r.file_size, r.updated_at
 FROM activity_resources r

@@ -58,7 +58,7 @@ func ProblemFor(err error) Problem {
 		problem := Problem{Code: "conflict", Message: "resource conflict", status: http.StatusConflict}
 		var conflict *apperr.ConflictError
 		if errors.As(err, &conflict) {
-			problem.Code, problem.Message = conflict.Code, conflict.Message
+			problem.Code, problem.Message, problem.Details = conflict.Code, conflict.Message, conflict.Details
 		}
 		return problem
 	case errors.Is(err, apperr.ErrRateLimited):
