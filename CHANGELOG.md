@@ -24,6 +24,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - **Generated password email notification**: creating a user with *Generate password* and *Email the password to the user* sends temporary credentials through SMTP (`email_notified: true`) while gracefully falling back to one-time manual copy when SMTP is disabled or delivery fails.
 - **Password reset flow** at `/forgot-password` and `/reset-password` (`POST /api/v1/auth/forgot-password` and `/reset-password`): single-use 1-hour SHA-256 hashed tokens delivered via SMTP, per-IP and per-email rate limiting, zero account enumeration, forced-password-change reset, and full revocation of existing refresh tokens.
 - **Admin-editable Legal Pages** (`/privacy`, `/terms`, and Site Administration → General → **Legal Pages** at `/admin/general/legal`): bilingual (`id`/`en`) rich-text Privacy Policy and Terms of Service sanitized server-side via `bluemonday` and linked from public footers, sign-in, and registration screens.
+- **Enterprise Auth Providers** at `/admin/people/auth` (**Generic OIDC**, **LDAP / Active Directory**, and **CAS 2.0 / 3.0**): configurable alongside Google OAuth 2 with AES-256-GCM encrypted write-only secrets, live OIDC Discovery/JWKS and LDAP connectivity tests, shared verified account linking and registration-mode provisioning, LDAP injection & empty-password bind protection, XXE-hardened CAS XML ticket validation, local-login / forgot-password isolation for external accounts, and selectable `oidc`/`ldap`/`cas` user auth methods.
 - `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
 - `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
 - `engines.node` (`>=22.12.0`) in `frontend/package.json`, matching CI and the Dockerfile.
@@ -32,7 +33,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - README rewritten for v1.8.1, with Docker and local development quick starts.
 - Kubernetes manifests and the deployment guide reference v1.8.1 and a placeholder registry image, since no prebuilt image is published.
 - `frontend/package-lock.json` resolves every package from the public npm registry.
-- `api/openapi.yaml` reports API version `1.9.0`; users carry `email_verified` and `approval_status`, and `email` and `oauth2` are valid `auth_method` values.
+- `api/openapi.yaml` reports API version `1.9.0`; users carry `email_verified` and `approval_status`, and `email`, `oauth2`, `oidc`, `ldap`, and `cas` are valid `auth_method` values.
 - `frontend/README.md` describes the frontend instead of the Vite template.
 - `.gitignore` also ignores `deploy/k8s/secret.yaml` and `deploy/k8s/configmap.yaml` copied from the example templates.
 

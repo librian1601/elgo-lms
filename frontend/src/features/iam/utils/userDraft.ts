@@ -132,14 +132,25 @@ export function draftOf(user: UserDetail): UserDraft {
   }
 }
 
+export function isExternalAuthMethod(method: AuthMethod): boolean {
+  return method === 'oauth2' || method === 'oidc' || method === 'ldap' || method === 'cas'
+}
+
+export function isStrictExternalAuthMethod(method: AuthMethod): boolean {
+  return method === 'oidc' || method === 'ldap' || method === 'cas'
+}
+
 /**
- * Whether the account has, or is about to get, a password to change. One that
- * signs in with Google has none until it is entered here; `initial` is null for
- * a new account.
+ * Whether the account has, or is about to get, a password to change. External
+ * directory/SSO accounts (`oidc`, `ldap`, `cas`) and `nologin` never use local
+ * password changes; Google (`oauth2`) has none unless explicitly set here.
  */
 export function canForcePasswordChange(draft: UserDraft, initial: UserDraft | null): boolean {
   switch (draft.authMethod) {
     case 'nologin':
+    case 'oidc':
+    case 'ldap':
+    case 'cas':
       return false
     case 'oauth2':
       return (
@@ -156,7 +167,7 @@ export function canForcePasswordChange(draft: UserDraft, initial: UserDraft | nu
 export function forcesPasswordChange(draft: UserDraft, initial: UserDraft | null): boolean {
   return (
     draft.forcePasswordChange &&
-    (draft.authMethod !== 'oauth2' || canForcePasswordChange(draft, initial))
+    (!isExternalAuthMethod(draft.authMethod) || canForcePasswordChange(draft, initial))
   )
 }
 

@@ -11,6 +11,7 @@ export type GetHealthResponse =
 export type ProblemDetail = components['schemas']['ProblemDetail']
 export type ContextType = components['schemas']['ContextType']
 export type LoginRequest = components['schemas']['LoginRequest']
+export type LdapLoginRequest = components['schemas']['LdapLoginRequest']
 export type SessionResponse = components['schemas']['SessionResponse']
 export type User = components['schemas']['User']
 export type AuthMethod = components['schemas']['AuthMethod']
@@ -143,7 +144,15 @@ export function isContextType(value: unknown): value is ContextType {
 }
 
 export function isAuthMethod(value: unknown): value is AuthMethod {
-  return value === 'manual' || value === 'email' || value === 'oauth2' || value === 'nologin'
+  return (
+    value === 'manual' ||
+    value === 'email' ||
+    value === 'oauth2' ||
+    value === 'oidc' ||
+    value === 'ldap' ||
+    value === 'cas' ||
+    value === 'nologin'
+  )
 }
 
 export function isApprovalStatus(value: unknown): value is ApprovalStatus {

@@ -66,7 +66,7 @@ func newFakeStore() *fakeStore {
 		verifications: map[string]EmailVerificationToken{},
 		resets:        map[string]PasswordResetToken{},
 		smtp:          SMTPSettings{Port: 587, Encryption: mailer.EncryptionSTARTTLS},
-		auth:          AuthSettings{RegistrationMode: RegistrationClosed},
+		auth:          DefaultAuthSettings(),
 		identities:    map[string]OAuthIdentity{},
 	}}
 }
@@ -211,17 +211,24 @@ func (d *fakeData) UpdateAuthSettings(_ context.Context, settings AuthSettings) 
 	return settings, nil
 }
 
-func (d *fakeData) OAuthIdentityUser(_ context.Context, _, subject string) (uuid.UUID, error) {
-	identity, ok := d.identities[subject]
+func fakeIdentityKey(provider, subject string) string {
+	if provider == ProviderGoogle {
+		return subject
+	}
+	return provider + ":" + subject
+}
+
+func (d *fakeData) OAuthIdentityUser(_ context.Context, provider, subject string) (uuid.UUID, error) {
+	identity, ok := d.identities[fakeIdentityKey(provider, subject)]
 	if !ok || d.deleted[identity.UserID] {
 		return uuid.Nil, apperr.ErrNotFound
 	}
 	return identity.UserID, nil
 }
 
-func (d *fakeData) HasOAuthIdentity(_ context.Context, userID uuid.UUID, _ string) (bool, error) {
+func (d *fakeData) HasOAuthIdentity(_ context.Context, userID uuid.UUID, provider string) (bool, error) {
 	for _, identity := range d.identities {
-		if identity.UserID == userID {
+		if identity.UserID == userID && identity.Provider == provider {
 			return true, nil
 		}
 	}
@@ -232,14 +239,15 @@ func (d *fakeData) LinkOAuthIdentity(ctx context.Context, identity OAuthIdentity
 	if _, err := d.OAuthIdentityUser(ctx, identity.Provider, identity.Subject); err == nil {
 		return apperr.ErrConflict
 	}
-	d.identities[identity.Subject] = identity
+	d.identities[fakeIdentityKey(identity.Provider, identity.Subject)] = identity
 	return nil
 }
 
-func (d *fakeData) UpdateOAuthIdentityEmail(_ context.Context, _, subject, email string) error {
-	identity := d.identities[subject]
+func (d *fakeData) UpdateOAuthIdentityEmail(_ context.Context, provider, subject, email string) error {
+	key := fakeIdentityKey(provider, subject)
+	identity := d.identities[key]
 	identity.Email = email
-	d.identities[subject] = identity
+	d.identities[key] = identity
 	return nil
 }
 

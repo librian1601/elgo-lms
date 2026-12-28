@@ -157,8 +157,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// results.
 	// 322 before the 2 protected operations of M7-04a: list and update admin
 	// legal pages (forgot-password, reset-password, and public legal page are public).
-	if protected != 324 {
-		t.Errorf("protected routes = %d, want 324", protected)
+	// 324 before the 2 protected operations of M7-04b: test OIDC settings and
+	// test LDAP settings (oidc/start, oidc/callback, ldap/login, cas/start, and
+	// cas/callback are public).
+	if protected != 326 {
+		t.Errorf("protected routes = %d, want 326", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

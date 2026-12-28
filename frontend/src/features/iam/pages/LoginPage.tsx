@@ -3,12 +3,17 @@ import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError, isRecord } from '../../../api/types.ts'
 import { Button, buttonClassName, cn, Input } from '../../../components/ui/index.ts'
-import { loginWithCredentials, useAuthStore } from '../../../core/auth/index.ts'
+import { loginWithCredentials, loginWithLdap, useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { AuthPageLayout } from '../components/AuthPageLayout.tsx'
 import { ResendVerification } from '../components/ResendVerification.tsx'
-import { GoogleSignIn } from '../oauth/GoogleSignIn.tsx'
-import { canRegisterWithGoogle, isGoogleCancelled } from '../oauth/oauthLogic.ts'
+import { SsoSignInButtons } from '../oauth/GoogleSignIn.tsx'
+import {
+  canRegisterWithExternalProvider,
+  hasAnyRedirectProvider,
+  isGoogleCancelled,
+  ldapErrorKey,
+} from '../oauth/oauthLogic.ts'
 import { useAuthConfigQuery } from '../registration/hooks.ts'
 import { canUsePasswordReset } from '../registration/passwordResetLogic.ts'
 import {
@@ -20,6 +25,8 @@ import {
 } from '../registration/registrationLogic.ts'
 import { extractProblemError } from '../utils/formatters.ts'
 import { FORGOT_PASSWORD_ROUTE, REGISTER_ROUTE } from '../utils/routes.ts'
+
+type SignInMode = 'local' | 'ldap'
 
 function resolveRedirectTarget(state: unknown): string {
   if (!isRecord(state)) {
@@ -50,6 +57,7 @@ export function LoginPage() {
   const sessionNotice = useAuthStore((state) => state.sessionNotice)
   const clearSessionNotice = useAuthStore((state) => state.clearSessionNotice)
 
+  const [mode, setMode] = useState<SignInMode>('local')
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -61,8 +69,11 @@ export function LoginPage() {
   const [showsCancelled, setShowsCancelled] = useState(() => isGoogleCancelled(location.state))
 
   const authConfig = useAuthConfigQuery().data
+  const ldapEnabled = authConfig?.ldap_enabled === true
+  const effectiveMode: SignInMode = ldapEnabled ? mode : 'local'
   const canCreateAccount =
-    authConfig !== undefined && (canRegister(authConfig) || canRegisterWithGoogle(authConfig))
+    authConfig !== undefined &&
+    (canRegister(authConfig) || canRegisterWithExternalProvider(authConfig))
 
   const redirectTarget = resolveRedirectTarget(location.state)
   const noticeKey = sessionNotice !== null ? sessionNoticeKey(sessionNotice) : undefined
@@ -80,6 +91,14 @@ export function LoginPage() {
     return <Navigate to={redirectTarget} replace />
   }
 
+  const switchMode = (next: SignInMode): void => {
+    setMode(next)
+    setErrorMessage(null)
+    setErrorCode('')
+    setFieldErrors({})
+    setUnverifiedLogin(null)
+  }
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     setErrorMessage(null)
@@ -90,16 +109,21 @@ export function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      await loginWithCredentials({ login: login.trim(), password })
+      if (effectiveMode === 'ldap') {
+        await loginWithLdap({ username: login.trim(), password })
+      } else {
+        await loginWithCredentials({ login: login.trim(), password })
+      }
       void navigate(redirectTarget, { replace: true })
     } catch (error: unknown) {
       const code = error instanceof ApiError ? error.code : ''
-      const refusal = signInRefusalKey(code)
+      const refusal =
+        effectiveMode === 'ldap' ? ldapErrorKey(code) : signInRefusalKey(code)
       const parsed = extractProblemError(error, t('auth.signInFailed'))
       setErrorMessage(refusal !== undefined ? t(refusal) : parsed.message)
       setErrorCode(code)
       setFieldErrors(parsed.details)
-      if (code === 'email_not_verified') {
+      if (effectiveMode === 'local' && code === 'email_not_verified') {
         setUnverifiedLogin(login.trim())
       }
     } finally {
@@ -108,13 +132,53 @@ export function LoginPage() {
   }
 
   // Also after a session ended for that reason; then the address is not known.
-  const needsVerification = unverifiedLogin !== null || sessionNotice === 'email_not_verified'
+  const needsVerification =
+    effectiveMode === 'local' &&
+    (unverifiedLogin !== null || sessionNotice === 'email_not_verified')
   const knownEmail =
     unverifiedLogin !== null && isEmailAddress(unverifiedLogin) ? unverifiedLogin : undefined
 
   return (
     <AuthPageLayout title={t('auth.signInTitle')} description={t('auth.signInSubtitle')}>
       <div className="space-y-4">
+        {ldapEnabled && (
+          <div
+            role="tablist"
+            aria-label={t('auth.signInMethodAria')}
+            className="grid grid-cols-2 rounded-sm border border-border bg-bg p-0.5"
+          >
+            {(
+              [
+                { id: 'local' as const, label: t('auth.localAccountTab') },
+                {
+                  id: 'ldap' as const,
+                  label: authConfig.ldap_display_name || t('userForm.authLdap'),
+                },
+              ] as const
+            ).map((item) => {
+              const selected = effectiveMode === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => switchMode(item.id)}
+                  className={cn(
+                    'cursor-pointer truncate rounded-sm px-2.5 py-1.5 text-xs font-medium transition-colors',
+                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                    selected
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-text-muted hover:text-foreground',
+                  )}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
+
         {sessionNotice !== null && (
           <div
             role="status"
@@ -162,13 +226,19 @@ export function LoginPage() {
           noValidate
         >
           <Input
-            label={t('auth.emailOrUsername')}
-            name="login"
+            label={
+              effectiveMode === 'ldap' ? t('auth.ldapUsernameLabel') : t('auth.emailOrUsername')
+            }
+            name={effectiveMode === 'ldap' ? 'username' : 'login'}
             type="text"
             value={login}
             onChange={(event) => setLogin(event.target.value)}
-            placeholder={t('auth.emailPlaceholder')}
-            error={fieldErrors['login']}
+            placeholder={
+              effectiveMode === 'ldap'
+                ? t('auth.ldapUsernamePlaceholder')
+                : t('auth.emailPlaceholder')
+            }
+            error={fieldErrors[effectiveMode === 'ldap' ? 'username' : 'login']}
             spellCheck={false}
             required
             autoComplete="username"
@@ -187,7 +257,7 @@ export function LoginPage() {
               required
               autoComplete="current-password"
             />
-            {canUsePasswordReset(authConfig) && (
+            {effectiveMode === 'local' && canUsePasswordReset(authConfig) && (
               <div className="flex justify-end">
                 <Link
                   to={FORGOT_PASSWORD_ROUTE}
@@ -212,7 +282,7 @@ export function LoginPage() {
           </div>
         </form>
 
-        {authConfig?.google_oauth_enabled === true && <GoogleSignIn divided />}
+        {hasAnyRedirectProvider(authConfig) && <SsoSignInButtons config={authConfig} divided />}
 
         {canCreateAccount && (
           <div className="space-y-2.5 border-t border-border pt-5 text-center">

@@ -42,12 +42,15 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/trash"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/wiki"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/workshop"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/casclient"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/config"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/db"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/googleoidc"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/httpserver"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/ldapauth"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/oidcclient"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/pkgserve"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/ratelimit"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
@@ -514,11 +517,21 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Site:           api.NewMailSite(themeService, siteService),
 		FrontendOrigin: cfg.FrontendOrigin,
 	})
+	oauthStates := iam.NewRedisOAuthStates(redisClient)
 	iamService.SetGoogleOAuth(iam.GoogleOAuth{
 		Client:         googleoidc.New(googleoidc.Options{}),
-		States:         iam.NewRedisOAuthStates(redisClient),
+		States:         oauthStates,
 		RedirectURI:    iam.GoogleRedirectURI(cfg.APIOrigin),
 		FrontendOrigin: cfg.FrontendOrigin,
+	})
+	iamService.SetEnterpriseAuth(iam.EnterpriseAuth{
+		OIDC:            oidcclient.New(oidcclient.Options{}),
+		LDAP:            ldapauth.New(nil),
+		CAS:             casclient.New(nil),
+		States:          oauthStates,
+		OIDCRedirectURI: iam.OIDCRedirectURI(cfg.APIOrigin),
+		CASCallbackURI:  iam.CASCallbackURI(cfg.APIOrigin),
+		FrontendOrigin:  cfg.FrontendOrigin,
 	})
 	iamService.Subscribe(bus)
 	courseService.SetLocaleValidator(siteService)

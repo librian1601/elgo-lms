@@ -22,11 +22,14 @@ export const accountsIdMessages = {
   'userForm.authLdap': 'Server LDAP',
   'userForm.authLti': 'LTI',
   'userForm.authOauth2': 'OAuth 2 (Google)',
+  'userForm.authOidc': 'Generic OIDC (SSO)',
   'userForm.authShibboleth': 'Shibboleth',
   'userForm.authWebservice': 'Autentikasi layanan web',
   'userForm.notConfigured': '{method} (belum dikonfigurasi)',
   'userForm.authHint':
     'Akun manual dan pendaftaran mandiri masuk dengan kata sandi. “Tanpa login” mencegah akun masuk sama sekali.',
+  'userForm.authExternalHint':
+    'Akun ini diautentikasi oleh penyedia eksternal (OIDC, LDAP/AD, atau CAS) dan tidak memakai kata sandi lokal.',
   'userForm.authOauth2Hint':
     'Pengguna masuk dengan akun Google yang alamat emailnya sama dengan akun ini.',
   'userForm.authSwitchToOauth2Hint':
@@ -49,6 +52,8 @@ export const accountsIdMessages = {
   'userForm.password': 'Kata sandi',
   'userForm.newPassword': 'Kata sandi baru',
   'userForm.passwordNotNeeded': 'Akun tanpa login tidak memerlukan kata sandi.',
+  'userForm.passwordExternalNotNeeded':
+    'Tidak memerlukan kata sandi lokal; pengguna masuk melalui penyedia SSO atau direktori yang dipilih.',
   'userForm.passwordOptionalOauth2':
     'Opsional. Isi hanya jika pengguna juga perlu masuk tanpa Google.',
   'userForm.clickToEditPassword': 'Klik untuk mengisi kata sandi baru',
@@ -58,6 +63,8 @@ export const accountsIdMessages = {
     'Pengguna harus mengganti kata sandi sebelum dapat memakai portal.',
   'userForm.forceNeedsPassword':
     'Akun ini masuk dengan Google. Isi kata sandi baru dulu untuk memakai opsi ini.',
+  'userForm.forceExternalDisabled':
+    'Tidak berlaku karena kata sandi akun ini dikelola oleh penyedia autentikasi eksternal.',
   'userForm.forcedByGeneratedPassword': 'Selalu aktif untuk kata sandi acak.',
   'userForm.firstName': 'Nama depan',
   'userForm.lastName': 'Nama belakang',
@@ -138,6 +145,12 @@ export const accountsIdMessages = {
   'account.profile.changePassword': 'Ganti kata sandi',
   'account.profile.googlePassword':
     'Akun ini masuk menggunakan Google. Kata sandinya dikelola di akun Google Anda, bukan di portal ini.',
+  'account.profile.oidcPassword':
+    'Akun ini masuk melalui Single Sign-On (OIDC). Kata sandi dikelola pada penyedia identitas institusi Anda.',
+  'account.profile.ldapPassword':
+    'Akun ini masuk melalui direktori LDAP / Active Directory. Ubah kata sandi melalui portal layanan IT institusi Anda.',
+  'account.profile.casPassword':
+    'Akun ini masuk melalui CAS SSO. Kata sandi dikelola pada layanan autentikasi terpusat institusi Anda.',
 
   'account.password.title': 'Ganti kata sandi',
   'account.password.description':

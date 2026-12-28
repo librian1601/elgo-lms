@@ -29,7 +29,13 @@ export function isAuthConfig(value: unknown): value is AuthConfig {
     isRegistrationMode(value['registration_mode']) &&
     typeof value['smtp_configured'] === 'boolean' &&
     isDomainList(value['allowed_email_domains']) &&
-    typeof value['google_oauth_enabled'] === 'boolean'
+    typeof value['google_oauth_enabled'] === 'boolean' &&
+    typeof value['oidc_enabled'] === 'boolean' &&
+    typeof value['oidc_display_name'] === 'string' &&
+    typeof value['ldap_enabled'] === 'boolean' &&
+    typeof value['ldap_display_name'] === 'string' &&
+    typeof value['cas_enabled'] === 'boolean' &&
+    typeof value['cas_display_name'] === 'string'
   )
 }
 

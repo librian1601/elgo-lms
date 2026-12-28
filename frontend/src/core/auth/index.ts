@@ -22,6 +22,7 @@ export {
   endSessionAfterSelfPasswordChange,
   ensureAuthChannel,
   loginWithCredentials,
+  loginWithLdap,
   logoutSession,
   refreshCurrentUser,
   refreshSessionSingleFlight,

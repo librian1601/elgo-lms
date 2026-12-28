@@ -195,6 +195,35 @@ type AuthSetting struct {
 	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
 	GoogleClientID              string    `json:"google_client_id"`
 	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	OidcEnabled                 bool      `json:"oidc_enabled"`
+	OidcDisplayName             string    `json:"oidc_display_name"`
+	OidcIssuerUrl               string    `json:"oidc_issuer_url"`
+	OidcClientID                string    `json:"oidc_client_id"`
+	OidcClientSecretEncrypted   []byte    `json:"oidc_client_secret_encrypted"`
+	OidcScopes                  string    `json:"oidc_scopes"`
+	LdapEnabled                 bool      `json:"ldap_enabled"`
+	LdapDisplayName             string    `json:"ldap_display_name"`
+	LdapHost                    string    `json:"ldap_host"`
+	LdapPort                    int32     `json:"ldap_port"`
+	LdapEncryption              string    `json:"ldap_encryption"`
+	LdapBindDn                  string    `json:"ldap_bind_dn"`
+	LdapBindPasswordEncrypted   []byte    `json:"ldap_bind_password_encrypted"`
+	LdapBaseDn                  string    `json:"ldap_base_dn"`
+	LdapUserFilter              string    `json:"ldap_user_filter"`
+	LdapAttrID                  string    `json:"ldap_attr_id"`
+	LdapAttrUsername            string    `json:"ldap_attr_username"`
+	LdapAttrEmail               string    `json:"ldap_attr_email"`
+	LdapAttrFirstName           string    `json:"ldap_attr_first_name"`
+	LdapAttrLastName            string    `json:"ldap_attr_last_name"`
+	LdapTlsSkipVerify           bool      `json:"ldap_tls_skip_verify"`
+	CasEnabled                  bool      `json:"cas_enabled"`
+	CasDisplayName              string    `json:"cas_display_name"`
+	CasBaseUrl                  string    `json:"cas_base_url"`
+	CasVersion                  string    `json:"cas_version"`
+	CasAttrEmail                string    `json:"cas_attr_email"`
+	CasAttrFirstName            string    `json:"cas_attr_first_name"`
+	CasAttrLastName             string    `json:"cas_attr_last_name"`
+	CasEmailDomainFallback      string    `json:"cas_email_domain_fallback"`
 }
 
 type BackgroundJob struct {

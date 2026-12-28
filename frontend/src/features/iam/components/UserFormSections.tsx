@@ -15,7 +15,12 @@ import { getLocaleDescriptor, useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import { countryOptions, timezoneOptions } from '../utils/regions.ts'
 import { useAuthConfigQuery } from '../registration/hooks.ts'
-import { canForcePasswordChange, forcesPasswordChange } from '../utils/userDraft.ts'
+import {
+  canForcePasswordChange,
+  forcesPasswordChange,
+  isExternalAuthMethod,
+  isStrictExternalAuthMethod,
+} from '../utils/userDraft.ts'
 import type { DraftChange, ProfileTextField, UserDraft } from '../utils/userDraft.ts'
 import { InterestsInput } from './InterestsInput.tsx'
 
@@ -35,9 +40,7 @@ interface FieldsProps {
  * administrators see what is missing.
  */
 const UNCONFIGURED_AUTH: readonly { readonly value: string; readonly label: TranslationKey }[] = [
-  { value: 'cas', label: 'userForm.authCas' },
   { value: 'db', label: 'userForm.authDb' },
-  { value: 'ldap', label: 'userForm.authLdap' },
   { value: 'lti', label: 'userForm.authLti' },
   { value: 'shibboleth', label: 'userForm.authShibboleth' },
   { value: 'webservice', label: 'userForm.authWebservice' },
@@ -77,11 +80,16 @@ export function AccessFields({
   const smtpConfigured = authConfig?.smtp_configured
   const noLogin = draft.authMethod === 'nologin'
   const withGoogle = draft.authMethod === 'oauth2'
+  const strictExternal = isStrictExternalAuthMethod(draft.authMethod)
+  const external = isExternalAuthMethod(draft.authMethod)
 
   const authOptions: readonly SelectOption[] = [
     { value: 'manual', label: t('userForm.authManual') },
     { value: 'email', label: t('userForm.authEmail') },
     { value: 'oauth2', label: t('userForm.authOauth2') },
+    { value: 'oidc', label: t('userForm.authOidc') },
+    { value: 'ldap', label: t('userForm.authLdap') },
+    { value: 'cas', label: t('userForm.authCas') },
     { value: 'nologin', label: t('userForm.authNoLogin') },
     ...UNCONFIGURED_AUTH.map((method) => ({
       value: method.value,
@@ -93,6 +101,9 @@ export function AccessFields({
   const authHint = (): string => {
     if (isSelf) {
       return t('userForm.cannotChangeOwnAuth')
+    }
+    if (strictExternal) {
+      return t('userForm.authExternalHint')
     }
     if (!withGoogle) {
       return t('userForm.authHint')
@@ -107,6 +118,9 @@ export function AccessFields({
     if (noLogin) {
       return t('userForm.passwordNotNeeded')
     }
+    if (strictExternal) {
+      return t('userForm.passwordExternalNotNeeded')
+    }
     if (mode === 'edit') {
       return isSelf ? t('users.edit.selfPasswordHint') : t('users.edit.otherPasswordHint')
     }
@@ -116,6 +130,9 @@ export function AccessFields({
   const forceHint = (): string => {
     if (draft.generatePassword) {
       return t('userForm.forcedByGeneratedPassword')
+    }
+    if (strictExternal) {
+      return t('userForm.forceExternalDisabled')
     }
     return withGoogle && !canForcePasswordChange(draft, initial)
       ? t('userForm.forceNeedsPassword')
@@ -132,7 +149,7 @@ export function AccessFields({
       hideLabel={t('auth.hidePassword')}
       hint={passwordHint()}
       error={errors['password']}
-      required={mode === 'create' && !noLogin && !withGoogle}
+      required={mode === 'create' && !noLogin && !external}
       autoComplete="new-password"
       autoFocus={mode === 'edit'}
     />
@@ -189,7 +206,7 @@ export function AccessFields({
         onChange={(event) => change({ suspended: event.target.checked })}
       />
 
-      {mode === 'create' && (
+      {mode === 'create' && !strictExternal && (
         <div className="space-y-3">
           <Checkbox
             label={t('userForm.generatePassword')}
@@ -216,9 +233,16 @@ export function AccessFields({
         </div>
       )}
 
-      {mode === 'create' && !draft.generatePassword && <div className="sm:w-96">{passwordField}</div>}
+      {mode === 'create' && !draft.generatePassword && !strictExternal && (
+        <div className="sm:w-96">{passwordField}</div>
+      )}
+
+      {mode === 'create' && strictExternal && (
+        <p className="text-xs text-text-muted">{t('userForm.passwordExternalNotNeeded')}</p>
+      )}
 
       {mode === 'edit' &&
+        !strictExternal &&
         (editingPassword ? (
           <div className="space-y-2 sm:w-96">
             {passwordField}

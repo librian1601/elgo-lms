@@ -265,6 +265,8 @@ type Service struct {
 	mail Mail
 	// google is not set in operator tools, where nobody signs in.
 	google GoogleOAuth
+	// enterprise wires Generic OIDC, LDAP / AD, and CAS providers.
+	enterprise EnterpriseAuth
 	// decoyHash is verified for unknown logins, so that response times do not
 	// reveal which accounts exist.
 	decoyHash string
@@ -360,7 +362,7 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 	if err != nil {
 		return Session{}, fmt.Errorf("iam.Login: %w", err)
 	}
-	if !found || !matches {
+	if !found || !matches || isStrictExternalAuth(user.AuthMethod) {
 		return Session{}, fmt.Errorf("iam.Login: %w", apperr.ErrUnauthorized)
 	}
 	if refusal := signInRefusal(user); refusal != nil {
@@ -381,7 +383,7 @@ func (s *Service) Login(ctx context.Context, login, password string, client Clie
 		if lockErr != nil {
 			return lockErr
 		}
-		if locked.PasswordHash != user.PasswordHash {
+		if locked.PasswordHash != user.PasswordHash || isStrictExternalAuth(locked.AuthMethod) {
 			return apperr.ErrUnauthorized
 		}
 		if refusal := signInRefusal(locked); refusal != nil {
