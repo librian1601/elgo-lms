@@ -10,5 +10,7 @@ export function PasswordChangeGuard() {
   const { pathname } = useLocation()
 
   const target = passwordChangeRedirect(mustChange, pathname)
-  return target !== null ? <Navigate to={target} replace /> : <Outlet />
+  // Keyed by pathname so an imperative navigate() racing with this guard still
+  // remounts <Navigate> and redirects instead of staying stuck on a blank Outlet.
+  return target !== null ? <Navigate key={pathname} to={target} replace /> : <Outlet />
 }

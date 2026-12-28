@@ -20,6 +20,8 @@ data/
 *.out
 frontend/node_modules/
 frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
 # Kubernetes manifests rendered by the web installer or copied from the
 # *.example.yaml templates: they hold real credentials.
 deploy/k8s/secret.yaml

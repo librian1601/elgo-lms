@@ -37,7 +37,10 @@ export function SyncStatus({ state }: { readonly state: ExamState }) {
       role="status"
       aria-live="polite"
       className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5"
+      data-testid="exam-sync-status"
       data-sync-state={tone}
+      data-online={state.online ? 'true' : 'false'}
+      data-unsynced={state.unsynced}
     >
       <StatusIndicator label={label} tone={tone} className="min-w-0" />
       {state.lastSavedAt !== null && tone === 'success' && (
