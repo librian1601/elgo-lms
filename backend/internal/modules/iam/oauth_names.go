@@ -22,29 +22,34 @@ const (
 	numberedUsernames = 20
 )
 
-// googleNames returns the first and last name of a new account, neither of them
-// ever empty: from the two names Google knows, else from the full name, else from
-// the email address. Someone with a single name has it as both.
-func googleNames(who googleoidc.Identity) (first, last string) {
-	first, last = cleanName(who.GivenName), cleanName(who.FamilyName)
+// externalNames returns the first and last name of a new account from an
+// external identity, neither ever empty: from given/family name, else full name,
+// else the email local part. Someone with a single name has it as both.
+func externalNames(givenName, familyName, fullName, email string) (first, last string) {
+	first, last = cleanName(givenName), cleanName(familyName)
 	if first != "" && last != "" {
 		return first, last
 	}
-	full := cleanName(who.Name)
+	full := cleanName(fullName)
 	if full == "" {
 		full = strings.TrimSpace(first + " " + last)
 	}
 	if full == "" {
-		local, _, _ := strings.Cut(who.Email, "@")
+		local, _, _ := strings.Cut(email, "@")
 		full = cleanName(strings.NewReplacer(".", " ", "_", " ", "-", " ", "+", " ").Replace(local))
 	}
 	if full == "" {
-		full = usernameBase(who.Email)
+		full = usernameBase(email)
 	}
 	if first, last = SplitFullName(full); last == "" {
 		last = first
 	}
 	return first, last
+}
+
+// googleNames keeps existing unit tests working directly.
+func googleNames(who googleoidc.Identity) (first, last string) {
+	return externalNames(who.GivenName, who.FamilyName, who.Name, who.Email)
 }
 
 // cleanName makes a name from outside one line of at most maxNameLen characters.
@@ -76,10 +81,38 @@ func usernameBase(email string) string {
 	return base[:min(len(base), maxUsernameBase)]
 }
 
-// freeUsername returns a username for an email address that no account has. Of
-// two that pick the same one at once, the unique index stops the second.
+func usernameBaseFrom(preferred, email string) string {
+	raw := strings.TrimSpace(preferred)
+	if raw != "" {
+		if idx := strings.IndexByte(raw, '@'); idx > 0 {
+			raw = raw[:idx]
+		}
+		base := cleanUsernameSegment(raw)
+		if len(base) >= minUsernameLen {
+			return base[:min(len(base), maxUsernameBase)]
+		}
+	}
+	return usernameBase(email)
+}
+
+func cleanUsernameSegment(raw string) string {
+	return strings.Trim(strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || strings.ContainsRune("._-", r) {
+			return r
+		}
+		return -1
+	}, strings.ToLower(raw)), "._-")
+}
+
+// freeUsername returns a username for an email address (or preferred handle)
+// that no account has. Of two that pick the same one at once, the unique index
+// stops the second.
 func freeUsername(ctx context.Context, q Querier, email string) (string, error) {
-	base := usernameBase(email)
+	return freeUsernamePreferred(ctx, q, "", email)
+}
+
+func freeUsernamePreferred(ctx context.Context, q Querier, preferred, email string) (string, error) {
+	base := usernameBaseFrom(preferred, email)
 	suffix := make([]byte, 4)
 	if _, err := rand.Read(suffix); err != nil {
 		return "", fmt.Errorf("iam.freeUsername: %w", err)

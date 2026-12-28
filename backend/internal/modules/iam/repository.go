@@ -485,10 +485,46 @@ func (s queries) UpdateSMTPSettings(ctx context.Context, settings SMTPSettings) 
 // authSettingsFrom converts the row of any auth settings query: they all select
 // the same columns.
 func authSettingsFrom(row sqlcdb.GetAuthSettingsRow) AuthSettings {
+	domains := row.AllowedEmailDomains
+	if domains == nil {
+		domains = []string{}
+	}
 	return AuthSettings{
-		RegistrationMode: row.RegistrationMode, AllowedEmailDomains: row.AllowedEmailDomains,
-		GoogleOAuthEnabled: row.GoogleOauthEnabled, GoogleClientID: row.GoogleClientID,
-		GoogleSecretSealed: row.GoogleClientSecretEncrypted, UpdatedAt: row.UpdatedAt,
+		RegistrationMode:       row.RegistrationMode,
+		AllowedEmailDomains:    domains,
+		GoogleOAuthEnabled:     row.GoogleOauthEnabled,
+		GoogleClientID:         row.GoogleClientID,
+		GoogleSecretSealed:     row.GoogleClientSecretEncrypted,
+		OIDCEnabled:            row.OidcEnabled,
+		OIDCDisplayName:        row.OidcDisplayName,
+		OIDCIssuerURL:          row.OidcIssuerUrl,
+		OIDCClientID:           row.OidcClientID,
+		OIDCSecretSealed:       row.OidcClientSecretEncrypted,
+		OIDCScopes:             row.OidcScopes,
+		LDAPEnabled:            row.LdapEnabled,
+		LDAPDisplayName:        row.LdapDisplayName,
+		LDAPHost:               row.LdapHost,
+		LDAPPort:               int(row.LdapPort),
+		LDAPEncryption:         row.LdapEncryption,
+		LDAPBindDN:             row.LdapBindDn,
+		LDAPBindPasswordSealed: row.LdapBindPasswordEncrypted,
+		LDAPBaseDN:             row.LdapBaseDn,
+		LDAPUserFilter:         row.LdapUserFilter,
+		LDAPAttrID:             row.LdapAttrID,
+		LDAPAttrUsername:       row.LdapAttrUsername,
+		LDAPAttrEmail:          row.LdapAttrEmail,
+		LDAPAttrFirstName:      row.LdapAttrFirstName,
+		LDAPAttrLastName:       row.LdapAttrLastName,
+		LDAPTLSSkipVerify:      row.LdapTlsSkipVerify,
+		CASEnabled:             row.CasEnabled,
+		CASDisplayName:         row.CasDisplayName,
+		CASBaseURL:             row.CasBaseUrl,
+		CASVersion:             row.CasVersion,
+		CASAttrEmail:           row.CasAttrEmail,
+		CASAttrFirstName:       row.CasAttrFirstName,
+		CASAttrLastName:        row.CasAttrLastName,
+		CASEmailDomainFallback: row.CasEmailDomainFallback,
+		UpdatedAt:              row.UpdatedAt,
 	}
 }
 
@@ -504,9 +540,40 @@ func (s queries) LockAuthSettings(ctx context.Context) (AuthSettings, error) {
 
 func (s queries) UpdateAuthSettings(ctx context.Context, settings AuthSettings) (AuthSettings, error) {
 	row, err := s.q.UpdateAuthSettings(ctx, sqlcdb.UpdateAuthSettingsParams{
-		RegistrationMode: settings.RegistrationMode, AllowedEmailDomains: settings.AllowedEmailDomains,
-		GoogleOauthEnabled: settings.GoogleOAuthEnabled, GoogleClientID: settings.GoogleClientID,
+		RegistrationMode:            settings.RegistrationMode,
+		AllowedEmailDomains:         settings.AllowedEmailDomains,
+		GoogleOauthEnabled:          settings.GoogleOAuthEnabled,
+		GoogleClientID:              settings.GoogleClientID,
 		GoogleClientSecretEncrypted: settings.GoogleSecretSealed,
+		OidcEnabled:                 settings.OIDCEnabled,
+		OidcDisplayName:             settings.OIDCDisplayName,
+		OidcIssuerUrl:               settings.OIDCIssuerURL,
+		OidcClientID:                settings.OIDCClientID,
+		OidcClientSecretEncrypted:   settings.OIDCSecretSealed,
+		OidcScopes:                  settings.OIDCScopes,
+		LdapEnabled:                 settings.LDAPEnabled,
+		LdapDisplayName:             settings.LDAPDisplayName,
+		LdapHost:                    settings.LDAPHost,
+		LdapPort:                    int32(settings.LDAPPort), // #nosec G115 -- validated 1..65535
+		LdapEncryption:              settings.LDAPEncryption,
+		LdapBindDn:                  settings.LDAPBindDN,
+		LdapBindPasswordEncrypted:   settings.LDAPBindPasswordSealed,
+		LdapBaseDn:                  settings.LDAPBaseDN,
+		LdapUserFilter:              settings.LDAPUserFilter,
+		LdapAttrID:                  settings.LDAPAttrID,
+		LdapAttrUsername:            settings.LDAPAttrUsername,
+		LdapAttrEmail:               settings.LDAPAttrEmail,
+		LdapAttrFirstName:           settings.LDAPAttrFirstName,
+		LdapAttrLastName:            settings.LDAPAttrLastName,
+		LdapTlsSkipVerify:           settings.LDAPTLSSkipVerify,
+		CasEnabled:                  settings.CASEnabled,
+		CasDisplayName:              settings.CASDisplayName,
+		CasBaseUrl:                  settings.CASBaseURL,
+		CasVersion:                  settings.CASVersion,
+		CasAttrEmail:                settings.CASAttrEmail,
+		CasAttrFirstName:            settings.CASAttrFirstName,
+		CasAttrLastName:             settings.CASAttrLastName,
+		CasEmailDomainFallback:      settings.CASEmailDomainFallback,
 	})
 	return authSettingsFrom(sqlcdb.GetAuthSettingsRow(row)), translate("UpdateAuthSettings", err)
 }

@@ -9,24 +9,55 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
-// Authentication methods. Other methods (LDAP, CAS, ...) are not configured on
-// this server.
+// Authentication methods supported by this server.
 const (
-	// AuthManual signs in with the account's password.
+	// AuthManual signs in with the account's local password.
 	AuthManual = "manual"
 	// AuthNoLogin never signs in; the account exists for its records.
 	AuthNoLogin = "nologin"
-	// AuthEmail signs in with the account's password too; its owner registered
+	// AuthEmail signs in with the account's local password; its owner registered
 	// it with an email address.
 	AuthEmail = "email"
 	// AuthOAuth2 signs in with Google. The account has a random password that
 	// nobody knows, until one is set for it. Accounts of the other methods may be
 	// linked to Google as well, and keep their method.
 	AuthOAuth2 = "oauth2"
+	// AuthOIDC signs in via Generic OpenID Connect (Entra ID, Keycloak, Okta, etc.).
+	AuthOIDC = "oidc"
+	// AuthLDAP signs in via institutional LDAP / Active Directory.
+	AuthLDAP = "ldap"
+	// AuthCAS signs in via CAS 2.0 / 3.0 SSO.
+	AuthCAS = "cas"
 )
 
-// ProviderGoogle is the provider of every OAuthIdentity so far.
-const ProviderGoogle = "google"
+// External identity provider keys stored in user_oauth_identities.provider.
+const (
+	ProviderGoogle = "google"
+	ProviderOIDC   = "oidc"
+	ProviderLDAP   = "ldap"
+	ProviderCAS    = "cas"
+)
+
+// isExternalAuth reports whether method authenticates via an external provider.
+func isExternalAuth(method string) bool {
+	switch method {
+	case AuthOAuth2, AuthOIDC, AuthLDAP, AuthCAS:
+		return true
+	default:
+		return false
+	}
+}
+
+// isStrictExternalAuth reports whether method is strictly forbidden from local
+// password login (POST /api/v1/auth/login).
+func isStrictExternalAuth(method string) bool {
+	switch method {
+	case AuthOIDC, AuthLDAP, AuthCAS:
+		return true
+	default:
+		return false
+	}
+}
 
 // Whether an administrator let an account in. Only registrations are ever
 // anything but approved.
@@ -164,8 +195,8 @@ type SMTPTestResult struct {
 	ServerReply string
 }
 
-// AuthSettings is who may register an account, and how users sign in with
-// Google.
+// AuthSettings is who may register an account, and how users sign in via
+// Google OAuth 2, Generic OIDC, LDAP / Active Directory, and CAS.
 type AuthSettings struct {
 	RegistrationMode string
 	// AllowedEmailDomains are in lower case; empty allows every domain.
@@ -174,10 +205,67 @@ type AuthSettings struct {
 	GoogleClientID      string
 	// GoogleSecretSealed is the client secret, encrypted by secretbox, or nil.
 	GoogleSecretSealed []byte
-	UpdatedAt          time.Time
+
+	OIDCEnabled      bool
+	OIDCDisplayName  string
+	OIDCIssuerURL    string
+	OIDCClientID     string
+	OIDCSecretSealed []byte
+	OIDCScopes       string
+
+	LDAPEnabled            bool
+	LDAPDisplayName        string
+	LDAPHost               string
+	LDAPPort               int
+	LDAPEncryption         string
+	LDAPBindDN             string
+	LDAPBindPasswordSealed []byte
+	LDAPBaseDN             string
+	LDAPUserFilter         string
+	LDAPAttrID             string
+	LDAPAttrUsername       string
+	LDAPAttrEmail          string
+	LDAPAttrFirstName      string
+	LDAPAttrLastName       string
+	LDAPTLSSkipVerify      bool
+
+	CASEnabled             bool
+	CASDisplayName         string
+	CASBaseURL             string
+	CASVersion             string
+	CASAttrEmail           string
+	CASAttrFirstName       string
+	CASAttrLastName        string
+	CASEmailDomainFallback string
+
+	UpdatedAt time.Time
 }
 
-// AuthConfig is AuthSettings with what of them works.
+// DefaultAuthSettings returns the initial auth_settings row matching migration defaults.
+func DefaultAuthSettings() AuthSettings {
+	return AuthSettings{
+		RegistrationMode:    RegistrationClosed,
+		AllowedEmailDomains: []string{},
+		OIDCDisplayName:     defaultOIDCDisplayName,
+		OIDCScopes:          defaultOIDCScopes,
+		LDAPDisplayName:     defaultLDAPDisplayName,
+		LDAPPort:            defaultLDAPPort,
+		LDAPEncryption:      defaultLDAPEncryption,
+		LDAPUserFilter:      defaultLDAPUserFilter,
+		LDAPAttrID:          defaultLDAPAttrID,
+		LDAPAttrUsername:    defaultLDAPAttrUsername,
+		LDAPAttrEmail:       defaultLDAPAttrEmail,
+		LDAPAttrFirstName:   defaultLDAPAttrFirstName,
+		LDAPAttrLastName:    defaultLDAPAttrLastName,
+		CASDisplayName:      defaultCASDisplayName,
+		CASVersion:          defaultCASVersion,
+		CASAttrEmail:        defaultCASAttrEmail,
+		CASAttrFirstName:    defaultCASAttrFirstName,
+		CASAttrLastName:     defaultCASAttrLastName,
+	}
+}
+
+// AuthConfig is AuthSettings enriched with runtime usability flags and callback URIs.
 type AuthConfig struct {
 	AuthSettings
 	// SMTPConfigured reports whether registrations by email can be verified.
@@ -186,18 +274,69 @@ type AuthConfig struct {
 	GoogleConfigured bool
 	// GoogleRedirectURI is the redirect URI to register at Google.
 	GoogleRedirectURI string
+	// OIDCConfigured reports whether Generic OIDC sign-in is enabled and usable.
+	OIDCConfigured bool
+	// OIDCRedirectURI is the callback URI to register with the OIDC IdP.
+	OIDCRedirectURI string
+	// LDAPConfigured reports whether LDAP / AD sign-in is enabled and usable.
+	LDAPConfigured bool
+	// CASConfigured reports whether CAS SSO sign-in is enabled and usable.
+	CASConfigured bool
+	// CASCallbackURI is the callback service URL registered with CAS.
+	CASCallbackURI string
 }
 
 // AuthSettingsChanges is the input of UpdateAuthSettings. It replaces the
-// registration settings; of the others, it changes those that are given.
+// registration settings; of the provider fields, omitted pointers stay unchanged.
 type AuthSettingsChanges struct {
-	RegistrationMode    string
-	AllowedEmailDomains []string
-	GoogleOAuthEnabled  *bool
-	GoogleClientID      *string
-	// GoogleClientSecret is kept as it is when empty.
+	RegistrationMode        string
+	AllowedEmailDomains     []string
+	GoogleOAuthEnabled      *bool
+	GoogleClientID          *string
 	GoogleClientSecret      string
 	ClearGoogleClientSecret bool
+
+	OIDCEnabled           *bool
+	OIDCDisplayName       *string
+	OIDCIssuerURL         *string
+	OIDCClientID          *string
+	OIDCClientSecret      string
+	ClearOIDCClientSecret bool
+	OIDCScopes            *string
+
+	LDAPEnabled           *bool
+	LDAPDisplayName       *string
+	LDAPHost              *string
+	LDAPPort              *int
+	LDAPEncryption        *string
+	LDAPBindDN            *string
+	LDAPBindPassword      string
+	ClearLDAPBindPassword bool
+	LDAPBaseDN            *string
+	LDAPUserFilter        *string
+	LDAPAttrID            *string
+	LDAPAttrUsername      *string
+	LDAPAttrEmail         *string
+	LDAPAttrFirstName     *string
+	LDAPAttrLastName      *string
+	LDAPTLSSkipVerify     *bool
+
+	CASEnabled             *bool
+	CASDisplayName         *string
+	CASBaseURL             *string
+	CASVersion             *string
+	CASAttrEmail           *string
+	CASAttrFirstName       *string
+	CASAttrLastName        *string
+	CASEmailDomainFallback *string
+}
+
+// AuthProviderTestResult is the safe diagnostic result of testing OIDC or LDAP.
+type AuthProviderTestResult struct {
+	Success bool
+	Issuer  string
+	Message string
+	Detail  string
 }
 
 // OAuthIdentity links an account to its account at a provider.

@@ -15,6 +15,17 @@ export const registrationIdMessages = {
   'auth.forgotPasswordLink': 'Lupa kata sandi?',
   'auth.or': 'atau',
   'auth.continueWithGoogle': 'Lanjutkan dengan Google',
+  'auth.continueWithProvider': 'Lanjutkan dengan {name}',
+  'auth.signInMethodAria': 'Pilih metode masuk',
+  'auth.localAccountTab': 'Akun Lokal',
+  'auth.ldapUsernameLabel': 'Nama pengguna atau email direktori',
+  'auth.ldapUsernamePlaceholder': 'Masukkan nama pengguna direktori…',
+  'auth.ldap.invalidCredentials': 'Nama pengguna atau kata sandi direktori tidak cocok.',
+  'auth.ldap.disabled': 'Masuk melalui LDAP / Active Directory sedang tidak aktif.',
+  'auth.ldap.unavailable':
+    'Server direktori LDAP sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+  'auth.ldap.registrationClosed':
+    'Akun direktori Anda belum terdaftar di portal ini dan pendaftaran mandiri ditutup. Hubungi administrator.',
 
   // Forgot & reset password
   'auth.forgot.title': 'Lupa kata sandi',
@@ -72,7 +83,21 @@ export const registrationIdMessages = {
   'oauth.error.domain':
     'Pendaftaran hanya untuk alamat email dari domain tertentu. Pilih akun Google dengan domain yang diizinkan.',
   'oauth.error.identityConflict':
-    'Akun portal dengan alamat email ini sudah tertaut ke akun Google lain. Hubungi administrator portal.',
+    'Akun portal dengan alamat email ini sudah tertaut ke akun penyedia lain. Hubungi administrator portal.',
+  'oauth.error.oidcDisabled': 'Masuk melalui Generic OIDC sedang tidak aktif di portal ini.',
+  'oauth.error.oidcUnavailable':
+    'Penyedia identitas OIDC sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+  'oauth.error.oidcFailed':
+    'Autentikasi OIDC tidak berhasil. Coba lagi atau hubungi administrator portal.',
+  'oauth.error.casDisabled': 'Masuk melalui CAS SSO sedang tidak aktif di portal ini.',
+  'oauth.error.casUnavailable':
+    'Server CAS sedang tidak dapat dihubungi. Coba lagi beberapa saat lagi.',
+  'oauth.error.casFailed':
+    'Autentikasi CAS tidak berhasil. Coba lagi atau hubungi administrator portal.',
+  'oauth.error.invalidTicket':
+    'Tiket masuk CAS tidak valid atau sudah kedaluwarsa. Ulangi proses masuk dari halaman masuk.',
+  'oauth.error.providerError':
+    'Penyedia identitas mengembalikan kesalahan saat autentikasi. Coba lagi atau hubungi administrator.',
 
   // Asking for another verification email
   'resend.action': 'Kirim ulang email verifikasi',
@@ -242,8 +267,8 @@ export const registrationIdMessages = {
   'admin.auth.googleRedirectUri': 'Authorized Redirect URI',
   'admin.auth.googleRedirectHint':
     'Tempelkan alamat ini di Google Cloud Console, pada OAuth client berjenis Web application.',
-  'admin.auth.googleRedirectMismatch':
-    'Browser Anda mengakses API lewat {address}, berbeda dari alamat di atas. Masuk dengan Google akan gagal sampai API_ORIGIN di konfigurasi server disamakan.',
+  'admin.auth.redirectOriginMismatch':
+    'Browser Anda mengakses API lewat {address}, berbeda dari alamat di atas. Masuk dengan {provider} akan gagal sampai API_ORIGIN di konfigurasi server disamakan.',
   'admin.auth.googleCopy': 'Salin',
   'admin.auth.googleCopied': 'Tersalin',
   'admin.auth.googleCopyFailed':
@@ -259,6 +284,112 @@ export const registrationIdMessages = {
     'Client Secret tersimpan tidak dapat dibaca lagi, biasanya karena JWT_SECRET berubah. Masuk dengan Google tidak aktif sampai Anda mengisinya ulang.',
   'admin.auth.googleIdMissing': 'Isi Client ID untuk mengaktifkan Google.',
   'admin.auth.googleSecretMissing': 'Isi Client Secret untuk mengaktifkan Google.',
+  'admin.auth.validationError': 'Periksa kolom yang ditandai sebelum menyimpan.',
+  'admin.auth.tabsAria': 'Pilih penyedia autentikasi',
+  'admin.auth.tabRegistration': 'Pendaftaran Mandiri',
+  'admin.auth.tabGoogle': 'Google OAuth 2',
+  'admin.auth.tabOidc': 'Generic OIDC',
+  'admin.auth.tabLdap': 'LDAP / AD',
+  'admin.auth.tabCas': 'CAS',
+  'admin.auth.displayName': 'Nama tampilan tombol',
+  'admin.auth.errInvalidUrl': 'Gunakan URL http:// atau https:// yang valid tanpa spasi atau query.',
+  'admin.auth.attrMappingHeading': 'Pemetaan atribut pengguna',
+  'admin.auth.attrEmail': 'Atribut email',
+  'admin.auth.attrFirstName': 'Atribut nama depan',
+  'admin.auth.attrLastName': 'Atribut nama belakang',
+
+  // Generic OIDC settings
+  'admin.auth.oidcHeading': 'Generic OpenID Connect (OIDC)',
+  'admin.auth.oidcDesc':
+    'Hubungkan Microsoft Entra ID, Keycloak, Google Workspace, Okta, atau penyedia OIDC 1.0 lainnya dengan PKCE (S256) dan verifikasi JWKS.',
+  'admin.auth.oidcEnabled': 'Aktifkan Generic OIDC',
+  'admin.auth.oidcEnabledHint': 'Menampilkan tombol SSO OIDC di halaman masuk dan pendaftaran.',
+  'admin.auth.oidcSecretUnreadable':
+    'Client Secret OIDC tersimpan tidak dapat didekripsi (mis. karena JWT_SECRET berubah). Isi ulang atau hapus rahasia tersebut.',
+  'admin.auth.oidcRedirectUri': 'OIDC Redirect URI',
+  'admin.auth.oidcRedirectHint':
+    'Daftarkan alamat ini sebagai Redirect URI pada aplikasi OIDC di penyedia identitas Anda.',
+  'admin.auth.oidcScopes': 'Scopes',
+  'admin.auth.oidcScopesHint': 'Pisahkan dengan spasi; wajib menyertakan openid.',
+  'admin.auth.oidcIssuerUrl': 'Issuer URL',
+  'admin.auth.oidcIssuerHint':
+    'URL dasar penyedia yang melayani /.well-known/openid-configuration (tanpa akhiran garis miring).',
+  'admin.auth.oidcClientId': 'Client ID',
+  'admin.auth.oidcClientSecret': 'Client Secret (opsional untuk klien publik PKCE)',
+  'admin.auth.oidcSecretHint':
+    'Disimpan terenkripsi AES-256-GCM dan tidak pernah ditampilkan kembali.',
+  'admin.auth.oidcIssuerMissing': 'Isi Issuer URL untuk mengaktifkan Generic OIDC.',
+  'admin.auth.oidcClientIdMissing': 'Isi Client ID untuk mengaktifkan Generic OIDC.',
+  'admin.auth.oidcScopesMissingOpenid': 'Daftar scope wajib menyertakan openid.',
+  'admin.auth.oidcTestTitle': 'Uji Koneksi OIDC',
+  'admin.auth.oidcTestHint':
+    'Memeriksa dokumen OIDC Discovery dan kunci penandatanganan JWKS dari pengaturan tersimpan.',
+  'admin.auth.oidcTestAction': 'Uji Koneksi OIDC',
+  'admin.auth.oidcTestNeedsIssuer': 'Simpan Issuer URL terlebih dahulu sebelum menguji.',
+  'admin.auth.oidcTestSuccess': 'Koneksi OIDC Discovery & JWKS berhasil.',
+  'admin.auth.oidcTestFailed': 'Pengujian OIDC gagal.',
+
+  // LDAP / Active Directory settings
+  'admin.auth.ldapHeading': 'LDAP / Active Directory',
+  'admin.auth.ldapDesc':
+    'Izinkan sivitas masuk menggunakan kredensial direktori institusi. Filter pengguna otomatis di-escape untuk mencegah injeksi LDAP.',
+  'admin.auth.ldapEnabled': 'Aktifkan LDAP / Active Directory',
+  'admin.auth.ldapEnabledHint': 'Menampilkan tab masuk direktori di halaman masuk.',
+  'admin.auth.ldapPasswordUnreadable':
+    'Kata sandi Bind DN tersimpan tidak dapat didekripsi (mis. karena JWT_SECRET berubah). Isi ulang atau hapus kata sandi tersebut.',
+  'admin.auth.ldapHost': 'Host LDAP',
+  'admin.auth.ldapPort': 'Port',
+  'admin.auth.ldapEncryption': 'Enkripsi koneksi',
+  'admin.auth.ldapEncLdaps': 'LDAPS (TLS sejak awal, biasanya port 636)',
+  'admin.auth.ldapEncStarttls': 'StartTLS (biasanya port 389)',
+  'admin.auth.ldapEncNone': 'Tanpa enkripsi (hanya jaringan lokal terpercaya)',
+  'admin.auth.ldapTlsSkipVerify': 'Lewati verifikasi sertifikat TLS',
+  'admin.auth.ldapTlsSkipVerifyHint':
+    'Aktifkan hanya jika direktori memakai sertifikat self-signed di jaringan internal.',
+  'admin.auth.ldapTlsSkipVerifyWarning':
+    'Peringatan keamanan: melewati verifikasi sertifikat TLS membuat koneksi rentan terhadap penyadapan Man-in-the-Middle. Gunakan sertifikat CA tepercaya di produksi.',
+  'admin.auth.ldapDirectoryHeading': 'Service Bind & Pencarian Direktori',
+  'admin.auth.ldapDirectoryDesc':
+    'Bind DN opsional untuk pencarian direktori; kredensial pengguna selalu diverifikasi melalui bind ulang memakai DN pengguna.',
+  'admin.auth.ldapBindDn': 'Bind DN (opsional)',
+  'admin.auth.ldapBindDnHint': 'Kosongkan jika direktori mengizinkan pencarian anonim.',
+  'admin.auth.ldapBindPassword': 'Kata sandi Bind DN',
+  'admin.auth.ldapBaseDn': 'Base DN',
+  'admin.auth.ldapUserFilter': 'Filter pencarian pengguna',
+  'admin.auth.ldapUserFilterHint':
+    'Wajib memuat placeholder {{username}} yang di-escape otomatis sesuai RFC 4515.',
+  'admin.auth.ldapAttrId': 'Atribut ID permanen (fallback ke DN)',
+  'admin.auth.ldapAttrUsername': 'Atribut nama pengguna',
+  'admin.auth.ldapHostMissing': 'Isi Host LDAP untuk mengaktifkan LDAP.',
+  'admin.auth.ldapPortInvalid': 'Port harus bilangan bulat antara 1 dan 65535.',
+  'admin.auth.ldapBaseDnMissing': 'Isi Base DN untuk mengaktifkan LDAP.',
+  'admin.auth.ldapFilterMissingToken': 'Filter pengguna wajib memuat placeholder {{username}}.',
+  'admin.auth.ldapTestTitle': 'Uji Koneksi LDAP',
+  'admin.auth.ldapTestHint':
+    'Menguji koneksi TCP/TLS, bind service account, dan keterbacaan Base DN dari pengaturan tersimpan.',
+  'admin.auth.ldapTestAction': 'Uji Koneksi LDAP',
+  'admin.auth.ldapTestNeedsConfig': 'Simpan Host, Base DN, dan filter pengguna dulu sebelum menguji.',
+  'admin.auth.ldapTestSuccess': 'Koneksi, bind, dan Base DN LDAP berhasil diverifikasi.',
+  'admin.auth.ldapTestFailed': 'Pengujian LDAP gagal.',
+
+  // CAS settings
+  'admin.auth.casHeading': 'CAS (Central Authentication Service)',
+  'admin.auth.casDesc':
+    'Autentikasi kampus terpusat CAS 2.0 / 3.0 dengan validasi tiket server-to-server dan proteksi XML anti-XXE.',
+  'admin.auth.casEnabled': 'Aktifkan CAS SSO',
+  'admin.auth.casEnabledHint': 'Menampilkan tombol masuk CAS di halaman masuk dan pendaftaran.',
+  'admin.auth.casCallbackUri': 'Service Callback URL',
+  'admin.auth.casCallbackHint':
+    'Daftarkan URL layanan ini pada daftar layanan yang diizinkan di server CAS Anda.',
+  'admin.auth.casVersion': 'Versi protokol CAS',
+  'admin.auth.casVersion30': 'CAS 3.0 (/p3/serviceValidate + atribut)',
+  'admin.auth.casVersion20': 'CAS 2.0 (/serviceValidate)',
+  'admin.auth.casBaseUrl': 'CAS Base URL',
+  'admin.auth.casBaseUrlHint': 'Contoh: https://sso.kampus.ac.id/cas (tanpa /login).',
+  'admin.auth.casBaseUrlMissing': 'Isi CAS Base URL untuk mengaktifkan CAS.',
+  'admin.auth.casEmailFallback': 'Domain email cadangan (opsional)',
+  'admin.auth.casEmailFallbackHint':
+    'Dipakai membentuk <username>@<domain> bila CAS (mis. CAS 2.0) tidak mengirim atribut email.',
 
   // Approval queue on the user list
   'users.tabsAria': 'Saring pengguna menurut status persetujuan',
