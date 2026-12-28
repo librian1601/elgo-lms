@@ -14,6 +14,12 @@ const BASE_CONFIG: AuthConfig = {
   smtp_configured: false,
   allowed_email_domains: [],
   google_oauth_enabled: false,
+  oidc_enabled: false,
+  oidc_display_name: 'Single Sign-On (OIDC)',
+  ldap_enabled: false,
+  ldap_display_name: 'LDAP / Active Directory',
+  cas_enabled: false,
+  cas_display_name: 'CAS SSO',
 }
 
 describe('canUsePasswordReset', () => {

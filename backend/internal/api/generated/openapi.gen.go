@@ -184,22 +184,31 @@ func (e AttendanceStatus) Valid() bool {
 
 // Defines values for AuthMethod.
 const (
+	Cas     AuthMethod = "cas"
 	Email   AuthMethod = "email"
+	Ldap    AuthMethod = "ldap"
 	Manual  AuthMethod = "manual"
 	Nologin AuthMethod = "nologin"
 	Oauth2  AuthMethod = "oauth2"
+	Oidc    AuthMethod = "oidc"
 )
 
 // Valid indicates whether the value is a known member of the AuthMethod enum.
 func (e AuthMethod) Valid() bool {
 	switch e {
+	case Cas:
+		return true
 	case Email:
+		return true
+	case Ldap:
 		return true
 	case Manual:
 		return true
 	case Nologin:
 		return true
 	case Oauth2:
+		return true
+	case Oidc:
 		return true
 	default:
 		return false
@@ -224,6 +233,24 @@ func (e BackgroundJobStatus) Valid() bool {
 	case BackgroundJobStatusQueued:
 		return true
 	case BackgroundJobStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CasVersion.
+const (
+	CasVersion20 CasVersion = "2.0"
+	CasVersion30 CasVersion = "3.0"
+)
+
+// Valid indicates whether the value is a known member of the CasVersion enum.
+func (e CasVersion) Valid() bool {
+	switch e {
+	case CasVersion20:
+		return true
+	case CasVersion30:
 		return true
 	default:
 		return false
@@ -1064,6 +1091,27 @@ func (e LanguageImportMode) Valid() bool {
 	case Merge:
 		return true
 	case Replace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LdapEncryption.
+const (
+	LdapEncryptionLdaps    LdapEncryption = "ldaps"
+	LdapEncryptionNone     LdapEncryption = "none"
+	LdapEncryptionStarttls LdapEncryption = "starttls"
+)
+
+// Valid indicates whether the value is a known member of the LdapEncryption enum.
+func (e LdapEncryption) Valid() bool {
+	switch e {
+	case LdapEncryptionLdaps:
+		return true
+	case LdapEncryptionNone:
+		return true
+	case LdapEncryptionStarttls:
 		return true
 	default:
 		return false
@@ -2596,9 +2644,21 @@ type AttendanceSummary struct {
 type AuthConfig struct {
 	// AllowedEmailDomains The email domains that may register; empty allows all.
 	AllowedEmailDomains []string `json:"allowed_email_domains"`
+	CasDisplayName      string   `json:"cas_display_name"`
+
+	// CasEnabled Whether CAS SSO sign-in is enabled and configured.
+	CasEnabled bool `json:"cas_enabled"`
 
 	// GoogleOauthEnabled Whether users can sign in with Google; enabled and completely set up.
-	GoogleOauthEnabled bool `json:"google_oauth_enabled"`
+	GoogleOauthEnabled bool   `json:"google_oauth_enabled"`
+	LdapDisplayName    string `json:"ldap_display_name"`
+
+	// LdapEnabled Whether LDAP / Active Directory sign-in is enabled and configured.
+	LdapEnabled     bool   `json:"ldap_enabled"`
+	OidcDisplayName string `json:"oidc_display_name"`
+
+	// OidcEnabled Whether Generic OIDC sign-in is enabled and configured.
+	OidcEnabled bool `json:"oidc_enabled"`
 
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
@@ -2607,13 +2667,33 @@ type AuthConfig struct {
 	SmtpConfigured bool `json:"smtp_configured"`
 }
 
-// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 type AuthMethod string
+
+// AuthProviderTestResponse defines model for AuthProviderTestResponse.
+type AuthProviderTestResponse struct {
+	Detail  *string `json:"detail,omitempty"`
+	Issuer  *string `json:"issuer,omitempty"`
+	Message *string `json:"message,omitempty"`
+	Success bool    `json:"success"`
+}
 
 // AuthSettings defines model for AuthSettings.
 type AuthSettings struct {
 	AllowedEmailDomains []string `json:"allowed_email_domains"`
-	GoogleClientId      string   `json:"google_client_id"`
+	CasAttrEmail        string   `json:"cas_attr_email"`
+	CasAttrFirstName    string   `json:"cas_attr_first_name"`
+	CasAttrLastName     string   `json:"cas_attr_last_name"`
+	CasBaseUrl          string   `json:"cas_base_url"`
+
+	// CasCallbackUri Read-only service callback URL registered with the CAS server.
+	CasCallbackUri         string     `json:"cas_callback_uri"`
+	CasConfigured          bool       `json:"cas_configured"`
+	CasDisplayName         string     `json:"cas_display_name"`
+	CasEmailDomainFallback string     `json:"cas_email_domain_fallback"`
+	CasEnabled             bool       `json:"cas_enabled"`
+	CasVersion             CasVersion `json:"cas_version"`
+	GoogleClientId         string     `json:"google_client_id"`
 
 	// GoogleConfigured Read-only. Whether users can sign in with Google. False although it is enabled when the stored secret was encrypted under another JWT_SECRET and has to be entered again.
 	GoogleConfigured   bool `json:"google_configured"`
@@ -2624,6 +2704,36 @@ type AuthSettings struct {
 
 	// HasGoogleClientSecret Whether a client secret is stored. The secret itself is never returned.
 	HasGoogleClientSecret bool `json:"has_google_client_secret"`
+
+	// HasLdapBindPassword Whether an LDAP service bind password is stored. Never returned in plaintext.
+	HasLdapBindPassword bool `json:"has_ldap_bind_password"`
+
+	// HasOidcClientSecret Whether an OIDC client secret is stored. Never returned in plaintext.
+	HasOidcClientSecret bool           `json:"has_oidc_client_secret"`
+	LdapAttrEmail       string         `json:"ldap_attr_email"`
+	LdapAttrFirstName   string         `json:"ldap_attr_first_name"`
+	LdapAttrId          string         `json:"ldap_attr_id"`
+	LdapAttrLastName    string         `json:"ldap_attr_last_name"`
+	LdapAttrUsername    string         `json:"ldap_attr_username"`
+	LdapBaseDn          string         `json:"ldap_base_dn"`
+	LdapBindDn          string         `json:"ldap_bind_dn"`
+	LdapConfigured      bool           `json:"ldap_configured"`
+	LdapDisplayName     string         `json:"ldap_display_name"`
+	LdapEnabled         bool           `json:"ldap_enabled"`
+	LdapEncryption      LdapEncryption `json:"ldap_encryption"`
+	LdapHost            string         `json:"ldap_host"`
+	LdapPort            int            `json:"ldap_port"`
+	LdapTlsSkipVerify   bool           `json:"ldap_tls_skip_verify"`
+	LdapUserFilter      string         `json:"ldap_user_filter"`
+	OidcClientId        string         `json:"oidc_client_id"`
+	OidcConfigured      bool           `json:"oidc_configured"`
+	OidcDisplayName     string         `json:"oidc_display_name"`
+	OidcEnabled         bool           `json:"oidc_enabled"`
+	OidcIssuerUrl       string         `json:"oidc_issuer_url"`
+
+	// OidcRedirectUri Read-only callback URI to register with the OIDC identity provider.
+	OidcRedirectUri string `json:"oidc_redirect_uri"`
+	OidcScopes      string `json:"oidc_scopes"`
 
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
@@ -2741,6 +2851,9 @@ type BulkDeleteQuestionsResponse struct {
 	Skipped      []SkippedQuestion    `json:"skipped"`
 	SkippedCount int64                `json:"skipped_count"`
 }
+
+// CasVersion defines model for CasVersion.
+type CasVersion string
 
 // Category defines model for Category.
 type Category struct {
@@ -3709,7 +3822,7 @@ type CreateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -3762,7 +3875,7 @@ type CreateUserResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -4800,6 +4913,15 @@ type LaunchScormRequest struct {
 	ScoId *string `json:"sco_id,omitempty"`
 }
 
+// LdapEncryption defines model for LdapEncryption.
+type LdapEncryption string
+
+// LdapLoginRequest defines model for LdapLoginRequest.
+type LdapLoginRequest struct {
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
+
 // LegalPage defines model for LegalPage.
 type LegalPage struct {
 	ContentHtmlEn string        `json:"content_html_en"`
@@ -5118,7 +5240,7 @@ type MeResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -6801,15 +6923,54 @@ type UpdateAttendanceSessionRequest struct {
 // UpdateAuthSettingsRequest defines model for UpdateAuthSettingsRequest.
 type UpdateAuthSettingsRequest struct {
 	// AllowedEmailDomains Domains such as example.org; empty allows all. Subdomains are not included.
-	AllowedEmailDomains []string `json:"allowed_email_domains"`
+	AllowedEmailDomains    []string    `json:"allowed_email_domains"`
+	CasAttrEmail           *string     `json:"cas_attr_email,omitempty"`
+	CasAttrFirstName       *string     `json:"cas_attr_first_name,omitempty"`
+	CasAttrLastName        *string     `json:"cas_attr_last_name,omitempty"`
+	CasBaseUrl             *string     `json:"cas_base_url,omitempty"`
+	CasDisplayName         *string     `json:"cas_display_name,omitempty"`
+	CasEmailDomainFallback *string     `json:"cas_email_domain_fallback,omitempty"`
+	CasEnabled             *bool       `json:"cas_enabled,omitempty"`
+	CasVersion             *CasVersion `json:"cas_version,omitempty"`
 
 	// ClearGoogleClientSecret Forget the stored secret; not together with a new one.
-	ClearGoogleClientSecret *bool   `json:"clear_google_client_secret,omitempty"`
-	GoogleClientId          *string `json:"google_client_id,omitempty"`
+	ClearGoogleClientSecret *bool `json:"clear_google_client_secret,omitempty"`
+
+	// ClearLdapBindPassword Forget the stored LDAP bind password; not together with a new one.
+	ClearLdapBindPassword *bool `json:"clear_ldap_bind_password,omitempty"`
+
+	// ClearOidcClientSecret Forget the stored OIDC client secret; not together with a new one.
+	ClearOidcClientSecret *bool   `json:"clear_oidc_client_secret,omitempty"`
+	GoogleClientId        *string `json:"google_client_id,omitempty"`
 
 	// GoogleClientSecret Write-only. Omitted or empty keeps the stored secret.
 	GoogleClientSecret *string `json:"google_client_secret,omitempty"`
 	GoogleOauthEnabled *bool   `json:"google_oauth_enabled,omitempty"`
+	LdapAttrEmail      *string `json:"ldap_attr_email,omitempty"`
+	LdapAttrFirstName  *string `json:"ldap_attr_first_name,omitempty"`
+	LdapAttrId         *string `json:"ldap_attr_id,omitempty"`
+	LdapAttrLastName   *string `json:"ldap_attr_last_name,omitempty"`
+	LdapAttrUsername   *string `json:"ldap_attr_username,omitempty"`
+	LdapBaseDn         *string `json:"ldap_base_dn,omitempty"`
+	LdapBindDn         *string `json:"ldap_bind_dn,omitempty"`
+
+	// LdapBindPassword Write-only. Omitted or empty keeps the stored password.
+	LdapBindPassword  *string         `json:"ldap_bind_password,omitempty"`
+	LdapDisplayName   *string         `json:"ldap_display_name,omitempty"`
+	LdapEnabled       *bool           `json:"ldap_enabled,omitempty"`
+	LdapEncryption    *LdapEncryption `json:"ldap_encryption,omitempty"`
+	LdapHost          *string         `json:"ldap_host,omitempty"`
+	LdapPort          *int            `json:"ldap_port,omitempty"`
+	LdapTlsSkipVerify *bool           `json:"ldap_tls_skip_verify,omitempty"`
+	LdapUserFilter    *string         `json:"ldap_user_filter,omitempty"`
+	OidcClientId      *string         `json:"oidc_client_id,omitempty"`
+
+	// OidcClientSecret Write-only. Omitted or empty keeps the stored secret.
+	OidcClientSecret *string `json:"oidc_client_secret,omitempty"`
+	OidcDisplayName  *string `json:"oidc_display_name,omitempty"`
+	OidcEnabled      *bool   `json:"oidc_enabled,omitempty"`
+	OidcIssuerUrl    *string `json:"oidc_issuer_url,omitempty"`
+	OidcScopes       *string `json:"oidc_scopes,omitempty"`
 
 	// RegistrationMode Who may register: nobody (`closed`), everyone (`open`), or everyone, but an administrator approves each account (`approval`).
 	RegistrationMode RegistrationMode `json:"registration_mode"`
@@ -7232,7 +7393,7 @@ type UpdateUserRequest struct {
 	Address       *string `json:"address,omitempty"`
 	AlternateName *string `json:"alternate_name,omitempty"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod        *AuthMethod `json:"auth_method,omitempty"`
 	AvatarDescription *string     `json:"avatar_description,omitempty"`
 	City              *string     `json:"city,omitempty"`
@@ -7343,7 +7504,7 @@ type User struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -7411,7 +7572,7 @@ type UserDetail struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
 	ApprovalStatus ApprovalStatus `json:"approval_status"`
 
-	// AuthMethod How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+	// AuthMethod How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
 	AuthMethod AuthMethod `json:"auth_method"`
 
 	// AvatarDescription Text alternative of the picture.
@@ -7902,6 +8063,9 @@ type WorkshopSubmissionList struct {
 	Items []WorkshopSubmission `json:"items"`
 }
 
+// CasStateCookie defines model for CasStateCookie.
+type CasStateCookie = string
+
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
 
@@ -7916,6 +8080,9 @@ type GroupFilter = openapi_types.UUID
 
 // OAuthStateCookie defines model for OAuthStateCookie.
 type OAuthStateCookie = string
+
+// OidcStateCookie defines model for OidcStateCookie.
+type OidcStateCookie = string
 
 // PageLimit defines model for PageLimit.
 type PageLimit = int
@@ -8004,6 +8171,13 @@ type GetAttendanceSummaryParams struct {
 	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
 }
 
+// CompleteCasAuthParams defines parameters for CompleteCasAuth.
+type CompleteCasAuthParams struct {
+	State        *string         `form:"state,omitempty" json:"state,omitempty"`
+	Ticket       *string         `form:"ticket,omitempty" json:"ticket,omitempty"`
+	ElgoCasState *CasStateCookie `form:"elgo_cas_state,omitempty" json:"elgo_cas_state,omitempty"`
+}
+
 // LogoutParams defines parameters for Logout.
 type LogoutParams struct {
 	ElgoRefreshToken *RefreshTokenCookie `form:"elgo_refresh_token,omitempty" json:"elgo_refresh_token,omitempty"`
@@ -8017,6 +8191,14 @@ type CompleteGoogleOAuthParams struct {
 	// Error Why Google did not grant the request, such as `access_denied`.
 	Error          *string           `form:"error,omitempty" json:"error,omitempty"`
 	ElgoOauthState *OAuthStateCookie `form:"elgo_oauth_state,omitempty" json:"elgo_oauth_state,omitempty"`
+}
+
+// CompleteOidcAuthParams defines parameters for CompleteOidcAuth.
+type CompleteOidcAuthParams struct {
+	State         *string          `form:"state,omitempty" json:"state,omitempty"`
+	Code          *string          `form:"code,omitempty" json:"code,omitempty"`
+	Error         *string          `form:"error,omitempty" json:"error,omitempty"`
+	ElgoOidcState *OidcStateCookie `form:"elgo_oidc_state,omitempty" json:"elgo_oidc_state,omitempty"`
 }
 
 // RefreshSessionParams defines parameters for RefreshSession.
@@ -8393,6 +8575,9 @@ type CreateAttendanceSessionJSONRequestBody = CreateAttendanceSessionRequest
 
 // ForgotPasswordJSONRequestBody defines body for ForgotPassword for application/json ContentType.
 type ForgotPasswordJSONRequestBody = ForgotPasswordRequest
+
+// LoginWithLdapJSONRequestBody defines body for LoginWithLdap for application/json ContentType.
+type LoginWithLdapJSONRequestBody = LdapLoginRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
@@ -8960,6 +9145,12 @@ type ServerInterface interface {
 	// UpdateAuthSettings Change the registration settings
 	// (PUT /api/v1/admin/auth-settings)
 	UpdateAuthSettings(w http.ResponseWriter, r *http.Request)
+	// TestLdapSettings Test stored LDAP / Active Directory connection
+	// (POST /api/v1/admin/auth-settings/ldap/test)
+	TestLdapSettings(w http.ResponseWriter, r *http.Request)
+	// TestOidcSettings Test stored Generic OIDC discovery and JWKS
+	// (POST /api/v1/admin/auth-settings/oidc/test)
+	TestOidcSettings(w http.ResponseWriter, r *http.Request)
 	// GetClusterStatus Live cluster topology and HA readiness
 	// (GET /api/v1/admin/cluster)
 	GetClusterStatus(w http.ResponseWriter, r *http.Request)
@@ -9068,12 +9259,21 @@ type ServerInterface interface {
 	// GetAttendanceSummary Get attendance summary and percentages
 	// (GET /api/v1/attendance/{activityId}/summary)
 	GetAttendanceSummary(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, params GetAttendanceSummaryParams)
+	// CompleteCasAuth Finish signing in with CAS
+	// (GET /api/v1/auth/cas/callback)
+	CompleteCasAuth(w http.ResponseWriter, r *http.Request, params CompleteCasAuthParams)
+	// StartCasAuth Start signing in with CAS
+	// (GET /api/v1/auth/cas/start)
+	StartCasAuth(w http.ResponseWriter, r *http.Request)
 	// GetAuthConfig How visitors may register and sign in
 	// (GET /api/v1/auth/config)
 	GetAuthConfig(w http.ResponseWriter, r *http.Request)
 	// ForgotPassword Request a password reset email
 	// (POST /api/v1/auth/forgot-password)
 	ForgotPassword(w http.ResponseWriter, r *http.Request)
+	// LoginWithLdap Sign in with LDAP / Active Directory
+	// (POST /api/v1/auth/ldap/login)
+	LoginWithLdap(w http.ResponseWriter, r *http.Request)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -9089,6 +9289,12 @@ type ServerInterface interface {
 	// StartGoogleOAuth Start signing in with Google
 	// (GET /api/v1/auth/oauth/google/start)
 	StartGoogleOAuth(w http.ResponseWriter, r *http.Request)
+	// CompleteOidcAuth Finish signing in with Generic OIDC
+	// (GET /api/v1/auth/oidc/callback)
+	CompleteOidcAuth(w http.ResponseWriter, r *http.Request, params CompleteOidcAuthParams)
+	// StartOidcAuth Start signing in with Generic OIDC
+	// (GET /api/v1/auth/oidc/start)
+	StartOidcAuth(w http.ResponseWriter, r *http.Request)
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
@@ -10096,6 +10302,18 @@ func (_ Unimplemented) UpdateAuthSettings(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// TestLdapSettings Test stored LDAP / Active Directory connection
+// (POST /api/v1/admin/auth-settings/ldap/test)
+func (_ Unimplemented) TestLdapSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestOidcSettings Test stored Generic OIDC discovery and JWKS
+// (POST /api/v1/admin/auth-settings/oidc/test)
+func (_ Unimplemented) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetClusterStatus Live cluster topology and HA readiness
 // (GET /api/v1/admin/cluster)
 func (_ Unimplemented) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
@@ -10312,6 +10530,18 @@ func (_ Unimplemented) GetAttendanceSummary(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// CompleteCasAuth Finish signing in with CAS
+// (GET /api/v1/auth/cas/callback)
+func (_ Unimplemented) CompleteCasAuth(w http.ResponseWriter, r *http.Request, params CompleteCasAuthParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartCasAuth Start signing in with CAS
+// (GET /api/v1/auth/cas/start)
+func (_ Unimplemented) StartCasAuth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetAuthConfig How visitors may register and sign in
 // (GET /api/v1/auth/config)
 func (_ Unimplemented) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
@@ -10321,6 +10551,12 @@ func (_ Unimplemented) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 // ForgotPassword Request a password reset email
 // (POST /api/v1/auth/forgot-password)
 func (_ Unimplemented) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LoginWithLdap Sign in with LDAP / Active Directory
+// (POST /api/v1/auth/ldap/login)
+func (_ Unimplemented) LoginWithLdap(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10351,6 +10587,18 @@ func (_ Unimplemented) CompleteGoogleOAuth(w http.ResponseWriter, r *http.Reques
 // StartGoogleOAuth Start signing in with Google
 // (GET /api/v1/auth/oauth/google/start)
 func (_ Unimplemented) StartGoogleOAuth(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CompleteOidcAuth Finish signing in with Generic OIDC
+// (GET /api/v1/auth/oidc/callback)
+func (_ Unimplemented) CompleteOidcAuth(w http.ResponseWriter, r *http.Request, params CompleteOidcAuthParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartOidcAuth Start signing in with Generic OIDC
+// (GET /api/v1/auth/oidc/start)
+func (_ Unimplemented) StartOidcAuth(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12676,6 +12924,34 @@ func (siw *ServerInterfaceWrapper) UpdateAuthSettings(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// TestLdapSettings operation middleware
+func (siw *ServerInterfaceWrapper) TestLdapSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestLdapSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestOidcSettings operation middleware
+func (siw *ServerInterfaceWrapper) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestOidcSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetClusterStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -13714,6 +13990,81 @@ func (siw *ServerInterfaceWrapper) GetAttendanceSummary(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// CompleteCasAuth operation middleware
+func (siw *ServerInterfaceWrapper) CompleteCasAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompleteCasAuthParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ticket" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ticket", r.URL.Query(), &params.Ticket, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ticket"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ticket", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("elgo_cas_state"); err == nil {
+			var value CasStateCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "elgo_cas_state", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "elgo_cas_state", Err: err})
+				return
+			}
+			params.ElgoCasState = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteCasAuth(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartCasAuth operation middleware
+func (siw *ServerInterfaceWrapper) StartCasAuth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCasAuth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAuthConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -13733,6 +14084,20 @@ func (siw *ServerInterfaceWrapper) ForgotPassword(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ForgotPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoginWithLdap operation middleware
+func (siw *ServerInterfaceWrapper) LoginWithLdap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoginWithLdap(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13884,6 +14249,94 @@ func (siw *ServerInterfaceWrapper) StartGoogleOAuth(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartGoogleOAuth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteOidcAuth operation middleware
+func (siw *ServerInterfaceWrapper) CompleteOidcAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CompleteOidcAuthParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("elgo_oidc_state"); err == nil {
+			var value OidcStateCookie
+			err = runtime.BindStyledParameterWithOptions("simple", "elgo_oidc_state", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "elgo_oidc_state", Err: err})
+				return
+			}
+			params.ElgoOidcState = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteOidcAuth(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartOidcAuth operation middleware
+func (siw *ServerInterfaceWrapper) StartOidcAuth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartOidcAuth(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23057,6 +23510,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/admin/auth-settings", wrapper.UpdateAuthSettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/auth-settings/oidc/test", wrapper.TestOidcSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/auth-settings/ldap/test", wrapper.TestLdapSettings)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/login", wrapper.Login)
 	})
 	r.Group(func(r chi.Router) {
@@ -23085,6 +23544,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/auth/oauth/google/callback", wrapper.CompleteGoogleOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/oidc/start", wrapper.StartOidcAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/oidc/callback", wrapper.CompleteOidcAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/auth/ldap/login", wrapper.LoginWithLdap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/cas/start", wrapper.StartCasAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/auth/cas/callback", wrapper.CompleteCasAuth)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
@@ -26716,6 +27190,178 @@ func (response UpdateAuthSettingsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type TestLdapSettingsRequestObject struct {
+}
+
+type TestLdapSettingsResponseObject interface {
+	VisitTestLdapSettingsResponse(w http.ResponseWriter) error
+}
+
+type TestLdapSettings200JSONResponse AuthProviderTestResponse
+
+func (response TestLdapSettings200JSONResponse) VisitTestLdapSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestLdapSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response TestLdapSettings400ApplicationProblemPlusJSONResponse) VisitTestLdapSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestLdapSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestLdapSettings401ApplicationProblemPlusJSONResponse) VisitTestLdapSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestLdapSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestLdapSettings403ApplicationProblemPlusJSONResponse) VisitTestLdapSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestLdapSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response TestLdapSettingsdefaultApplicationProblemPlusJSONResponse) VisitTestLdapSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestOidcSettingsRequestObject struct {
+}
+
+type TestOidcSettingsResponseObject interface {
+	VisitTestOidcSettingsResponse(w http.ResponseWriter) error
+}
+
+type TestOidcSettings200JSONResponse AuthProviderTestResponse
+
+func (response TestOidcSettings200JSONResponse) VisitTestOidcSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestOidcSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response TestOidcSettings400ApplicationProblemPlusJSONResponse) VisitTestOidcSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestOidcSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestOidcSettings401ApplicationProblemPlusJSONResponse) VisitTestOidcSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestOidcSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestOidcSettings403ApplicationProblemPlusJSONResponse) VisitTestOidcSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestOidcSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response TestOidcSettingsdefaultApplicationProblemPlusJSONResponse) VisitTestOidcSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetClusterStatusRequestObject struct {
 }
 
@@ -30329,6 +30975,144 @@ func (response GetAttendanceSummarydefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type CompleteCasAuthRequestObject struct {
+	Params CompleteCasAuthParams
+}
+
+type CompleteCasAuthResponseObject interface {
+	VisitCompleteCasAuthResponse(w http.ResponseWriter) error
+}
+
+type CompleteCasAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type CompleteCasAuth302Response struct {
+	Headers CompleteCasAuth302ResponseHeaders
+}
+
+func (response CompleteCasAuth302Response) VisitCompleteCasAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type CompleteCasAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CompleteCasAuthdefaultApplicationProblemPlusJSONResponse) VisitCompleteCasAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCasAuthRequestObject struct {
+}
+
+type StartCasAuthResponseObject interface {
+	VisitStartCasAuthResponse(w http.ResponseWriter) error
+}
+
+type StartCasAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type StartCasAuth302Response struct {
+	Headers StartCasAuth302ResponseHeaders
+}
+
+func (response StartCasAuth302Response) VisitStartCasAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type StartCasAuth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartCasAuth429ApplicationProblemPlusJSONResponse) VisitStartCasAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCasAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartCasAuthdefaultApplicationProblemPlusJSONResponse) VisitStartCasAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAuthConfigRequestObject struct {
 }
 
@@ -30452,6 +31236,150 @@ type ForgotPassworddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ForgotPassworddefaultApplicationProblemPlusJSONResponse) VisitForgotPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdapRequestObject struct {
+	Body *LoginWithLdapJSONRequestBody
+}
+
+type LoginWithLdapResponseObject interface {
+	VisitLoginWithLdapResponse(w http.ResponseWriter) error
+}
+
+type LoginWithLdap200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type LoginWithLdap200JSONResponse struct {
+	Body    SessionResponse
+	Headers LoginWithLdap200ResponseHeaders
+}
+
+func (response LoginWithLdap200JSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdap400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LoginWithLdap400ApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdap401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LoginWithLdap401ApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdap403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response LoginWithLdap403ApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdap429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response LoginWithLdap429ApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdap503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response LoginWithLdap503ApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginWithLdapdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response LoginWithLdapdefaultApplicationProblemPlusJSONResponse) VisitLoginWithLdapResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -30819,6 +31747,144 @@ type StartGoogleOAuthdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StartGoogleOAuthdefaultApplicationProblemPlusJSONResponse) VisitStartGoogleOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteOidcAuthRequestObject struct {
+	Params CompleteOidcAuthParams
+}
+
+type CompleteOidcAuthResponseObject interface {
+	VisitCompleteOidcAuthResponse(w http.ResponseWriter) error
+}
+
+type CompleteOidcAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type CompleteOidcAuth302Response struct {
+	Headers CompleteOidcAuth302ResponseHeaders
+}
+
+func (response CompleteOidcAuth302Response) VisitCompleteOidcAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type CompleteOidcAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response CompleteOidcAuthdefaultApplicationProblemPlusJSONResponse) VisitCompleteOidcAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartOidcAuthRequestObject struct {
+}
+
+type StartOidcAuthResponseObject interface {
+	VisitStartOidcAuthResponse(w http.ResponseWriter) error
+}
+
+type StartOidcAuth302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type StartOidcAuth302Response struct {
+	Headers StartOidcAuth302ResponseHeaders
+}
+
+func (response StartOidcAuth302Response) VisitStartOidcAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type StartOidcAuth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartOidcAuth429ApplicationProblemPlusJSONResponse) VisitStartOidcAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartOidcAuthdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response StartOidcAuthdefaultApplicationProblemPlusJSONResponse) VisitStartOidcAuthResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -61371,6 +62437,12 @@ type StrictServerInterface interface {
 	// UpdateAuthSettings Change the registration settings
 	// (PUT /api/v1/admin/auth-settings)
 	UpdateAuthSettings(ctx context.Context, request UpdateAuthSettingsRequestObject) (UpdateAuthSettingsResponseObject, error)
+	// TestLdapSettings Test stored LDAP / Active Directory connection
+	// (POST /api/v1/admin/auth-settings/ldap/test)
+	TestLdapSettings(ctx context.Context, request TestLdapSettingsRequestObject) (TestLdapSettingsResponseObject, error)
+	// TestOidcSettings Test stored Generic OIDC discovery and JWKS
+	// (POST /api/v1/admin/auth-settings/oidc/test)
+	TestOidcSettings(ctx context.Context, request TestOidcSettingsRequestObject) (TestOidcSettingsResponseObject, error)
 	// GetClusterStatus Live cluster topology and HA readiness
 	// (GET /api/v1/admin/cluster)
 	GetClusterStatus(ctx context.Context, request GetClusterStatusRequestObject) (GetClusterStatusResponseObject, error)
@@ -61479,12 +62551,21 @@ type StrictServerInterface interface {
 	// GetAttendanceSummary Get attendance summary and percentages
 	// (GET /api/v1/attendance/{activityId}/summary)
 	GetAttendanceSummary(ctx context.Context, request GetAttendanceSummaryRequestObject) (GetAttendanceSummaryResponseObject, error)
+	// CompleteCasAuth Finish signing in with CAS
+	// (GET /api/v1/auth/cas/callback)
+	CompleteCasAuth(ctx context.Context, request CompleteCasAuthRequestObject) (CompleteCasAuthResponseObject, error)
+	// StartCasAuth Start signing in with CAS
+	// (GET /api/v1/auth/cas/start)
+	StartCasAuth(ctx context.Context, request StartCasAuthRequestObject) (StartCasAuthResponseObject, error)
 	// GetAuthConfig How visitors may register and sign in
 	// (GET /api/v1/auth/config)
 	GetAuthConfig(ctx context.Context, request GetAuthConfigRequestObject) (GetAuthConfigResponseObject, error)
 	// ForgotPassword Request a password reset email
 	// (POST /api/v1/auth/forgot-password)
 	ForgotPassword(ctx context.Context, request ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error)
+	// LoginWithLdap Sign in with LDAP / Active Directory
+	// (POST /api/v1/auth/ldap/login)
+	LoginWithLdap(ctx context.Context, request LoginWithLdapRequestObject) (LoginWithLdapResponseObject, error)
 	// Login Log in
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -61500,6 +62581,12 @@ type StrictServerInterface interface {
 	// StartGoogleOAuth Start signing in with Google
 	// (GET /api/v1/auth/oauth/google/start)
 	StartGoogleOAuth(ctx context.Context, request StartGoogleOAuthRequestObject) (StartGoogleOAuthResponseObject, error)
+	// CompleteOidcAuth Finish signing in with Generic OIDC
+	// (GET /api/v1/auth/oidc/callback)
+	CompleteOidcAuth(ctx context.Context, request CompleteOidcAuthRequestObject) (CompleteOidcAuthResponseObject, error)
+	// StartOidcAuth Start signing in with Generic OIDC
+	// (GET /api/v1/auth/oidc/start)
+	StartOidcAuth(ctx context.Context, request StartOidcAuthRequestObject) (StartOidcAuthResponseObject, error)
 	// RefreshSession Rotate the refresh token
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
@@ -63164,6 +64251,54 @@ func (sh *strictHandler) UpdateAuthSettings(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// TestLdapSettings operation middleware
+func (sh *strictHandler) TestLdapSettings(w http.ResponseWriter, r *http.Request) {
+	var request TestLdapSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestLdapSettings(ctx, request.(TestLdapSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestLdapSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestLdapSettingsResponseObject); ok {
+		if err := validResponse.VisitTestLdapSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestOidcSettings operation middleware
+func (sh *strictHandler) TestOidcSettings(w http.ResponseWriter, r *http.Request) {
+	var request TestOidcSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestOidcSettings(ctx, request.(TestOidcSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestOidcSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestOidcSettingsResponseObject); ok {
+		if err := validResponse.VisitTestOidcSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetClusterStatus operation middleware
 func (sh *strictHandler) GetClusterStatus(w http.ResponseWriter, r *http.Request) {
 	var request GetClusterStatusRequestObject
@@ -64198,6 +65333,56 @@ func (sh *strictHandler) GetAttendanceSummary(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// CompleteCasAuth operation middleware
+func (sh *strictHandler) CompleteCasAuth(w http.ResponseWriter, r *http.Request, params CompleteCasAuthParams) {
+	var request CompleteCasAuthRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteCasAuth(ctx, request.(CompleteCasAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteCasAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteCasAuthResponseObject); ok {
+		if err := validResponse.VisitCompleteCasAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartCasAuth operation middleware
+func (sh *strictHandler) StartCasAuth(w http.ResponseWriter, r *http.Request) {
+	var request StartCasAuthRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartCasAuth(ctx, request.(StartCasAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartCasAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartCasAuthResponseObject); ok {
+		if err := validResponse.VisitStartCasAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAuthConfig operation middleware
 func (sh *strictHandler) GetAuthConfig(w http.ResponseWriter, r *http.Request) {
 	var request GetAuthConfigRequestObject
@@ -64246,6 +65431,37 @@ func (sh *strictHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ForgotPasswordResponseObject); ok {
 		if err := validResponse.VisitForgotPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoginWithLdap operation middleware
+func (sh *strictHandler) LoginWithLdap(w http.ResponseWriter, r *http.Request) {
+	var request LoginWithLdapRequestObject
+
+	var body LoginWithLdapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoginWithLdap(ctx, request.(LoginWithLdapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoginWithLdap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginWithLdapResponseObject); ok {
+		if err := validResponse.VisitLoginWithLdapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -64377,6 +65593,56 @@ func (sh *strictHandler) StartGoogleOAuth(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartGoogleOAuthResponseObject); ok {
 		if err := validResponse.VisitStartGoogleOAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteOidcAuth operation middleware
+func (sh *strictHandler) CompleteOidcAuth(w http.ResponseWriter, r *http.Request, params CompleteOidcAuthParams) {
+	var request CompleteOidcAuthRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteOidcAuth(ctx, request.(CompleteOidcAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteOidcAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteOidcAuthResponseObject); ok {
+		if err := validResponse.VisitCompleteOidcAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartOidcAuth operation middleware
+func (sh *strictHandler) StartOidcAuth(w http.ResponseWriter, r *http.Request) {
+	var request StartOidcAuthRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartOidcAuth(ctx, request.(StartOidcAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartOidcAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartOidcAuthResponseObject); ok {
+		if err := validResponse.VisitStartOidcAuthResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

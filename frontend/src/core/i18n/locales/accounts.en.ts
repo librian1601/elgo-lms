@@ -24,11 +24,14 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.authLdap': 'LDAP server',
   'userForm.authLti': 'LTI',
   'userForm.authOauth2': 'OAuth 2 (Google)',
+  'userForm.authOidc': 'Generic OIDC (SSO)',
   'userForm.authShibboleth': 'Shibboleth',
   'userForm.authWebservice': 'Web services authentication',
   'userForm.notConfigured': '{method} (not configured)',
   'userForm.authHint':
     'Manual and self-registration accounts sign in with a password. “No login” keeps the account from signing in at all.',
+  'userForm.authExternalHint':
+    'This account signs in through an external provider (OIDC, LDAP/AD, or CAS) and does not use a local portal password.',
   'userForm.authOauth2Hint':
     'The user signs in with the Google account that has the same email address as this one.',
   'userForm.authSwitchToOauth2Hint':
@@ -51,6 +54,8 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.password': 'Password',
   'userForm.newPassword': 'New password',
   'userForm.passwordNotNeeded': 'An account with no login needs no password.',
+  'userForm.passwordExternalNotNeeded':
+    'No local password is required; the user signs in through the selected external SSO or directory provider.',
   'userForm.passwordOptionalOauth2':
     'Optional. Enter one only if the user also needs to sign in without Google.',
   'userForm.clickToEditPassword': 'Click to enter a new password',
@@ -59,6 +64,8 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'userForm.forcePasswordChangeHint': 'The user must change their password before using the portal.',
   'userForm.forceNeedsPassword':
     'This account signs in with Google. Enter a new password first to use this option.',
+  'userForm.forceExternalDisabled':
+    'Not applicable because this account’s password is managed by an external identity provider.',
   'userForm.forcedByGeneratedPassword': 'Always on for a generated password.',
   'userForm.firstName': 'First name',
   'userForm.lastName': 'Last name',
@@ -138,6 +145,12 @@ export const accountsEnMessages: Readonly<Record<keyof typeof accountsIdMessages
   'account.profile.changePassword': 'Change password',
   'account.profile.googlePassword':
     'This account signs in with Google. Its password is managed in your Google account, not on this portal.',
+  'account.profile.oidcPassword':
+    'This account signs in via Single Sign-On (OIDC). Your password is managed by your institution’s identity provider.',
+  'account.profile.ldapPassword':
+    'This account signs in via LDAP / Active Directory. Change your password through your institution’s directory service.',
+  'account.profile.casPassword':
+    'This account signs in via CAS SSO. Your password is managed by your institution’s central authentication service.',
 
   'account.password.title': 'Change password',
   'account.password.description': 'Changing your password ends your sessions on other devices.',

@@ -112,6 +112,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/auth-settings/oidc/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test stored Generic OIDC discovery and JWKS
+         * @description Requires `system:manage`. Fetches the OpenID Connect Discovery document and JWKS from the stored `oidc_issuer_url` (even while OIDC is disabled) and reports whether the provider is reachable and exposes signing keys.
+         */
+        post: operations["testOidcSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/auth-settings/ldap/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test stored LDAP / Active Directory connection
+         * @description Requires `system:manage`. Dials the stored LDAP server with the saved encryption and service bind credentials (even while LDAP is disabled) and verifies that `ldap_base_dn` is readable. Never returns secrets.
+         */
+        post: operations["testLdapSettings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -306,6 +346,106 @@ export interface paths {
          *     `status` is `success`, `pending_approval` (the account waits for an administrator, no session), `cancelled` (the user went back at Google) or `error` with a `code`: `oauth_disabled`, `oauth_unavailable`, `oauth_failed`, `invalid_state`, `email_unverified`, `registration_closed`, `email_domain_not_allowed`, `account_suspended`, `login_disabled`, `account_rejected` or `identity_conflict`.
          */
         get: operations["completeGoogleOAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start signing in with Generic OIDC
+         * @description Public. Open it in the browser: redirects to the configured OpenID Connect provider (authorization code flow with PKCE S256, `state` and `nonce`) and binds the attempt to this browser with `elgo_oidc_state`.
+         */
+        get: operations["startOidcAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish signing in with Generic OIDC
+         * @description Public. Handles the redirect from the OpenID Connect provider, validates single-use `state` and `nonce`, verifies the ID token against the provider's JWKS, links or provisions the user per `registration_mode`, sets the `elgo_refresh_token` cookie on success, and redirects to `{FRONTEND_ORIGIN}/auth/oauth/callback` without placing any token in the URL.
+         */
+        get: operations["completeOidcAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/ldap/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with LDAP / Active Directory
+         * @description Public. Authenticates a user against the configured institutional LDAP or Active Directory server (escaping the username filter input and rejecting empty passwords before bind), applies account linking and registration rules, returns an access token, and sets the refresh token cookie. Strictly rate-limited per IP and username.
+         */
+        post: operations["loginWithLdap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cas/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Start signing in with CAS
+         * @description Public. Open it in the browser: binds a short-lived anti-CSRF state cookie (`elgo_cas_state`) and redirects to `<cas_base_url>/login?service=…`.
+         */
+        get: operations["startCasAuth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/cas/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Finish signing in with CAS
+         * @description Public. Validates the anti-CSRF state cookie and CAS service ticket via server-to-server `/p3/serviceValidate` (CAS 3.0) or `/serviceValidate` (CAS 2.0) with strict XXE rejection, links or provisions the user per `registration_mode`, sets `elgo_refresh_token` on success, and redirects to `{FRONTEND_ORIGIN}/auth/oauth/callback` without any token in the URL.
+         */
+        get: operations["completeCasAuth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6138,10 +6278,25 @@ export interface components {
             user: components["schemas"]["User"];
         };
         /**
-         * @description How the account signs in: `manual` with its password, `nologin` never, `email` with its password after registering by email, `oauth2` with Google; it has no password unless one is set for it. A `manual` or `email` account may be linked to Google too, and keeps its method. Other methods (CAS, external database, LDAP, LTI, Shibboleth, web services) are not configured on this server.
+         * @description How the account signs in: `manual` or `email` with its local password, `nologin` never, `oauth2` with Google, `oidc` with Generic OpenID Connect, `ldap` with LDAP / Active Directory, and `cas` with CAS SSO. External accounts (`oidc`, `ldap`, `cas`) cannot sign in via local password login or trigger local password resets.
          * @enum {string}
          */
-        AuthMethod: "manual" | "nologin" | "email" | "oauth2";
+        AuthMethod: "manual" | "nologin" | "email" | "oauth2" | "oidc" | "ldap" | "cas";
+        /** @enum {string} */
+        LdapEncryption: "ldaps" | "starttls" | "none";
+        /** @enum {string} */
+        CasVersion: "2.0" | "3.0";
+        LdapLoginRequest: {
+            username: string;
+            /** Format: password */
+            password: string;
+        };
+        AuthProviderTestResponse: {
+            success: boolean;
+            issuer?: string;
+            message?: string;
+            detail?: string;
+        };
         /**
          * @description Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
          * @enum {string}
@@ -6158,6 +6313,15 @@ export interface components {
             smtp_configured: boolean;
             /** @description Whether users can sign in with Google; enabled and completely set up. */
             google_oauth_enabled: boolean;
+            /** @description Whether Generic OIDC sign-in is enabled and configured. */
+            oidc_enabled: boolean;
+            oidc_display_name: string;
+            /** @description Whether LDAP / Active Directory sign-in is enabled and configured. */
+            ldap_enabled: boolean;
+            ldap_display_name: string;
+            /** @description Whether CAS SSO sign-in is enabled and configured. */
+            cas_enabled: boolean;
+            cas_display_name: string;
             /** @description The email domains that may register; empty allows all. */
             allowed_email_domains: string[];
         };
@@ -6268,6 +6432,44 @@ export interface components {
             google_configured: boolean;
             /** @description Read-only. The authorized redirect URI to register at Google, exactly as the server sends it: `API_ORIGIN` (`FRONTEND_ORIGIN` by default) and the path of the callback. */
             google_redirect_uri: string;
+            oidc_enabled: boolean;
+            oidc_display_name: string;
+            oidc_issuer_url: string;
+            oidc_client_id: string;
+            /** @description Whether an OIDC client secret is stored. Never returned in plaintext. */
+            has_oidc_client_secret: boolean;
+            oidc_configured: boolean;
+            oidc_scopes: string;
+            /** @description Read-only callback URI to register with the OIDC identity provider. */
+            oidc_redirect_uri: string;
+            ldap_enabled: boolean;
+            ldap_display_name: string;
+            ldap_host: string;
+            ldap_port: number;
+            ldap_encryption: components["schemas"]["LdapEncryption"];
+            ldap_bind_dn: string;
+            /** @description Whether an LDAP service bind password is stored. Never returned in plaintext. */
+            has_ldap_bind_password: boolean;
+            ldap_configured: boolean;
+            ldap_base_dn: string;
+            ldap_user_filter: string;
+            ldap_attr_id: string;
+            ldap_attr_username: string;
+            ldap_attr_email: string;
+            ldap_attr_first_name: string;
+            ldap_attr_last_name: string;
+            ldap_tls_skip_verify: boolean;
+            cas_enabled: boolean;
+            cas_display_name: string;
+            cas_base_url: string;
+            cas_version: components["schemas"]["CasVersion"];
+            cas_attr_email: string;
+            cas_attr_first_name: string;
+            cas_attr_last_name: string;
+            cas_email_domain_fallback: string;
+            cas_configured: boolean;
+            /** @description Read-only service callback URL registered with the CAS server. */
+            cas_callback_uri: string;
             /** Format: date-time */
             updated_at: string;
         };
@@ -6284,6 +6486,47 @@ export interface components {
             google_client_secret?: string;
             /** @description Forget the stored secret; not together with a new one. */
             clear_google_client_secret?: boolean;
+            oidc_enabled?: boolean;
+            oidc_display_name?: string;
+            oidc_issuer_url?: string;
+            oidc_client_id?: string;
+            /**
+             * Format: password
+             * @description Write-only. Omitted or empty keeps the stored secret.
+             */
+            oidc_client_secret?: string;
+            /** @description Forget the stored OIDC client secret; not together with a new one. */
+            clear_oidc_client_secret?: boolean;
+            oidc_scopes?: string;
+            ldap_enabled?: boolean;
+            ldap_display_name?: string;
+            ldap_host?: string;
+            ldap_port?: number;
+            ldap_encryption?: components["schemas"]["LdapEncryption"];
+            ldap_bind_dn?: string;
+            /**
+             * Format: password
+             * @description Write-only. Omitted or empty keeps the stored password.
+             */
+            ldap_bind_password?: string;
+            /** @description Forget the stored LDAP bind password; not together with a new one. */
+            clear_ldap_bind_password?: boolean;
+            ldap_base_dn?: string;
+            ldap_user_filter?: string;
+            ldap_attr_id?: string;
+            ldap_attr_username?: string;
+            ldap_attr_email?: string;
+            ldap_attr_first_name?: string;
+            ldap_attr_last_name?: string;
+            ldap_tls_skip_verify?: boolean;
+            cas_enabled?: boolean;
+            cas_display_name?: string;
+            cas_base_url?: string;
+            cas_version?: components["schemas"]["CasVersion"];
+            cas_attr_email?: string;
+            cas_attr_first_name?: string;
+            cas_attr_last_name?: string;
+            cas_email_domain_fallback?: string;
         };
         ApproveUserRequest: {
             /** @description Also mark the email as verified, on the administrator's word. */
@@ -11557,6 +11800,8 @@ export interface components {
         UserId: string;
         RefreshTokenCookie: string;
         OAuthStateCookie: string;
+        OidcStateCookie: string;
+        CasStateCookie: string;
     };
     requestBodies: never;
     headers: {
@@ -11564,6 +11809,10 @@ export interface components {
         RedirectLocation: string;
         /** @description The `elgo_oauth_state` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth/oauth, Max-Age=600, and Secure in production. */
         OAuthStateCookie: string;
+        /** @description The `elgo_oidc_state` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth/oidc, Max-Age=600, and Secure in production. */
+        OidcStateCookie: string;
+        /** @description The `elgo_cas_state` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth/cas, Max-Age=600, and Secure in production. */
+        CasStateCookie: string;
         /** @description The `elgo_refresh_token` cookie: HttpOnly, SameSite=Lax, Path=/api/v1/auth, and Secure in production. */
         RefreshCookie: string;
     };
@@ -11746,6 +11995,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    testOidcSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result of the OIDC discovery check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProviderTestResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    testLdapSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Result of the LDAP connectivity check */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProviderTestResponse"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -12020,6 +12317,136 @@ export interface operations {
                 headers: {
                     Location: components["headers"]["RedirectLocation"];
                     /** @description Always clears `elgo_oauth_state`; on success a second Set-Cookie holds `elgo_refresh_token`, as at login. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startOidcAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the OIDC provider, or to `{FRONTEND_ORIGIN}/auth/oauth/callback?status=error&code=…` */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    "Set-Cookie": components["headers"]["OidcStateCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeOidcAuth: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                elgo_oidc_state?: components["parameters"]["OidcStateCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the callback page of the frontend */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    /** @description Always clears `elgo_oidc_state`; on success a second Set-Cookie holds `elgo_refresh_token`, as at login. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    loginWithLdap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LdapLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Logged in */
+            200: {
+                headers: {
+                    "Set-Cookie": components["headers"]["RefreshCookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    startCasAuth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the CAS server, or to `{FRONTEND_ORIGIN}/auth/oauth/callback?status=error&code=…` */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    "Set-Cookie": components["headers"]["CasStateCookie"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    completeCasAuth: {
+        parameters: {
+            query?: {
+                state?: string;
+                ticket?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                elgo_cas_state?: components["parameters"]["CasStateCookie"];
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the callback page of the frontend */
+            302: {
+                headers: {
+                    Location: components["headers"]["RedirectLocation"];
+                    /** @description Always clears `elgo_cas_state`; on success a second Set-Cookie holds `elgo_refresh_token`, as at login. */
                     "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };

@@ -8,7 +8,7 @@ import {
   readJsonSafely,
   toApiError,
 } from '../../api/types.ts'
-import type { LoginRequest, MeResponse, SessionResponse } from '../../api/types.ts'
+import type { LdapLoginRequest, LoginRequest, MeResponse, SessionResponse } from '../../api/types.ts'
 import { clearLastCourse } from '../../features/courses/utils/lastCourse.ts'
 import { resetEditMode } from '../editmode/editModeStore.ts'
 import { preloadLocaleDictionary } from '../i18n/translator.ts'
@@ -356,6 +356,33 @@ export async function loginWithCredentials(input: LoginRequest): Promise<MeRespo
   ensureAuthChannel()
 
   const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  })
+  const payload = await readJsonSafely(response)
+  if (!response.ok) {
+    throw toApiError(response.status, payload)
+  }
+  if (!isSessionResponse(payload)) {
+    throw new ApiError(
+      response.status,
+      'invalid_response',
+      'Server returned an unexpected login response.',
+    )
+  }
+
+  return adoptSession(payload)
+}
+
+export async function loginWithLdap(input: LdapLoginRequest): Promise<MeResponse> {
+  ensureAuthChannel()
+
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/ldap/login`, {
     method: 'POST',
     credentials: 'include',
     headers: {

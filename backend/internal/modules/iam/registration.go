@@ -58,9 +58,19 @@ func (s *Service) authConfigOf(ctx context.Context, settings AuthSettings) (Auth
 		return AuthConfig{}, fmt.Errorf("iam.AuthConfig: %w", err)
 	}
 	_, googleErr := s.googleClient(settings)
+	_, oidcErr := s.oidcCredentials(settings)
+	_, ldapErr := s.ldapConfig(settings, true)
+	_, casErr := s.casConfig(settings)
 	return AuthConfig{
-		AuthSettings: settings, SMTPConfigured: smtp.Configured(),
-		GoogleConfigured: googleErr == nil, GoogleRedirectURI: s.google.RedirectURI,
+		AuthSettings:      settings,
+		SMTPConfigured:    smtp.Configured(),
+		GoogleConfigured:  googleErr == nil,
+		GoogleRedirectURI: s.google.RedirectURI,
+		OIDCConfigured:    oidcErr == nil,
+		OIDCRedirectURI:   s.enterprise.OIDCRedirectURI,
+		LDAPConfigured:    ldapErr == nil,
+		CASConfigured:     casErr == nil,
+		CASCallbackURI:    s.enterprise.CASCallbackURI,
 	}, nil
 }
 

@@ -539,8 +539,17 @@ func (q *Queries) EnsureInterestTag(ctx context.Context, arg EnsureInterestTagPa
 }
 
 const getAuthSettings = `-- name: GetAuthSettings :one
-SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at
+SELECT registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at
 FROM auth_settings
 WHERE id = 1
 `
@@ -551,6 +560,35 @@ type GetAuthSettingsRow struct {
 	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
 	GoogleClientID              string    `json:"google_client_id"`
 	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	OidcEnabled                 bool      `json:"oidc_enabled"`
+	OidcDisplayName             string    `json:"oidc_display_name"`
+	OidcIssuerUrl               string    `json:"oidc_issuer_url"`
+	OidcClientID                string    `json:"oidc_client_id"`
+	OidcClientSecretEncrypted   []byte    `json:"oidc_client_secret_encrypted"`
+	OidcScopes                  string    `json:"oidc_scopes"`
+	LdapEnabled                 bool      `json:"ldap_enabled"`
+	LdapDisplayName             string    `json:"ldap_display_name"`
+	LdapHost                    string    `json:"ldap_host"`
+	LdapPort                    int32     `json:"ldap_port"`
+	LdapEncryption              string    `json:"ldap_encryption"`
+	LdapBindDn                  string    `json:"ldap_bind_dn"`
+	LdapBindPasswordEncrypted   []byte    `json:"ldap_bind_password_encrypted"`
+	LdapBaseDn                  string    `json:"ldap_base_dn"`
+	LdapUserFilter              string    `json:"ldap_user_filter"`
+	LdapAttrID                  string    `json:"ldap_attr_id"`
+	LdapAttrUsername            string    `json:"ldap_attr_username"`
+	LdapAttrEmail               string    `json:"ldap_attr_email"`
+	LdapAttrFirstName           string    `json:"ldap_attr_first_name"`
+	LdapAttrLastName            string    `json:"ldap_attr_last_name"`
+	LdapTlsSkipVerify           bool      `json:"ldap_tls_skip_verify"`
+	CasEnabled                  bool      `json:"cas_enabled"`
+	CasDisplayName              string    `json:"cas_display_name"`
+	CasBaseUrl                  string    `json:"cas_base_url"`
+	CasVersion                  string    `json:"cas_version"`
+	CasAttrEmail                string    `json:"cas_attr_email"`
+	CasAttrFirstName            string    `json:"cas_attr_first_name"`
+	CasAttrLastName             string    `json:"cas_attr_last_name"`
+	CasEmailDomainFallback      string    `json:"cas_email_domain_fallback"`
 	UpdatedAt                   time.Time `json:"updated_at"`
 }
 
@@ -563,6 +601,35 @@ func (q *Queries) GetAuthSettings(ctx context.Context) (GetAuthSettingsRow, erro
 		&i.GoogleOauthEnabled,
 		&i.GoogleClientID,
 		&i.GoogleClientSecretEncrypted,
+		&i.OidcEnabled,
+		&i.OidcDisplayName,
+		&i.OidcIssuerUrl,
+		&i.OidcClientID,
+		&i.OidcClientSecretEncrypted,
+		&i.OidcScopes,
+		&i.LdapEnabled,
+		&i.LdapDisplayName,
+		&i.LdapHost,
+		&i.LdapPort,
+		&i.LdapEncryption,
+		&i.LdapBindDn,
+		&i.LdapBindPasswordEncrypted,
+		&i.LdapBaseDn,
+		&i.LdapUserFilter,
+		&i.LdapAttrID,
+		&i.LdapAttrUsername,
+		&i.LdapAttrEmail,
+		&i.LdapAttrFirstName,
+		&i.LdapAttrLastName,
+		&i.LdapTlsSkipVerify,
+		&i.CasEnabled,
+		&i.CasDisplayName,
+		&i.CasBaseUrl,
+		&i.CasVersion,
+		&i.CasAttrEmail,
+		&i.CasAttrFirstName,
+		&i.CasAttrLastName,
+		&i.CasEmailDomainFallback,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -1553,8 +1620,17 @@ func (q *Queries) ListUsersDeletedBefore(ctx context.Context, arg ListUsersDelet
 }
 
 const lockAuthSettings = `-- name: LockAuthSettings :one
-SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at
+SELECT registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at
 FROM auth_settings
 WHERE id = 1
 FOR UPDATE
@@ -1566,6 +1642,35 @@ type LockAuthSettingsRow struct {
 	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
 	GoogleClientID              string    `json:"google_client_id"`
 	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	OidcEnabled                 bool      `json:"oidc_enabled"`
+	OidcDisplayName             string    `json:"oidc_display_name"`
+	OidcIssuerUrl               string    `json:"oidc_issuer_url"`
+	OidcClientID                string    `json:"oidc_client_id"`
+	OidcClientSecretEncrypted   []byte    `json:"oidc_client_secret_encrypted"`
+	OidcScopes                  string    `json:"oidc_scopes"`
+	LdapEnabled                 bool      `json:"ldap_enabled"`
+	LdapDisplayName             string    `json:"ldap_display_name"`
+	LdapHost                    string    `json:"ldap_host"`
+	LdapPort                    int32     `json:"ldap_port"`
+	LdapEncryption              string    `json:"ldap_encryption"`
+	LdapBindDn                  string    `json:"ldap_bind_dn"`
+	LdapBindPasswordEncrypted   []byte    `json:"ldap_bind_password_encrypted"`
+	LdapBaseDn                  string    `json:"ldap_base_dn"`
+	LdapUserFilter              string    `json:"ldap_user_filter"`
+	LdapAttrID                  string    `json:"ldap_attr_id"`
+	LdapAttrUsername            string    `json:"ldap_attr_username"`
+	LdapAttrEmail               string    `json:"ldap_attr_email"`
+	LdapAttrFirstName           string    `json:"ldap_attr_first_name"`
+	LdapAttrLastName            string    `json:"ldap_attr_last_name"`
+	LdapTlsSkipVerify           bool      `json:"ldap_tls_skip_verify"`
+	CasEnabled                  bool      `json:"cas_enabled"`
+	CasDisplayName              string    `json:"cas_display_name"`
+	CasBaseUrl                  string    `json:"cas_base_url"`
+	CasVersion                  string    `json:"cas_version"`
+	CasAttrEmail                string    `json:"cas_attr_email"`
+	CasAttrFirstName            string    `json:"cas_attr_first_name"`
+	CasAttrLastName             string    `json:"cas_attr_last_name"`
+	CasEmailDomainFallback      string    `json:"cas_email_domain_fallback"`
 	UpdatedAt                   time.Time `json:"updated_at"`
 }
 
@@ -1578,6 +1683,35 @@ func (q *Queries) LockAuthSettings(ctx context.Context) (LockAuthSettingsRow, er
 		&i.GoogleOauthEnabled,
 		&i.GoogleClientID,
 		&i.GoogleClientSecretEncrypted,
+		&i.OidcEnabled,
+		&i.OidcDisplayName,
+		&i.OidcIssuerUrl,
+		&i.OidcClientID,
+		&i.OidcClientSecretEncrypted,
+		&i.OidcScopes,
+		&i.LdapEnabled,
+		&i.LdapDisplayName,
+		&i.LdapHost,
+		&i.LdapPort,
+		&i.LdapEncryption,
+		&i.LdapBindDn,
+		&i.LdapBindPasswordEncrypted,
+		&i.LdapBaseDn,
+		&i.LdapUserFilter,
+		&i.LdapAttrID,
+		&i.LdapAttrUsername,
+		&i.LdapAttrEmail,
+		&i.LdapAttrFirstName,
+		&i.LdapAttrLastName,
+		&i.LdapTlsSkipVerify,
+		&i.CasEnabled,
+		&i.CasDisplayName,
+		&i.CasBaseUrl,
+		&i.CasVersion,
+		&i.CasAttrEmail,
+		&i.CasAttrFirstName,
+		&i.CasAttrLastName,
+		&i.CasEmailDomainFallback,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -2181,10 +2315,48 @@ SET registration_mode = $1,
     google_oauth_enabled = $3,
     google_client_id = $4,
     google_client_secret_encrypted = $5,
+    oidc_enabled = $6,
+    oidc_display_name = $7,
+    oidc_issuer_url = $8,
+    oidc_client_id = $9,
+    oidc_client_secret_encrypted = $10,
+    oidc_scopes = $11,
+    ldap_enabled = $12,
+    ldap_display_name = $13,
+    ldap_host = $14,
+    ldap_port = $15,
+    ldap_encryption = $16,
+    ldap_bind_dn = $17,
+    ldap_bind_password_encrypted = $18,
+    ldap_base_dn = $19,
+    ldap_user_filter = $20,
+    ldap_attr_id = $21,
+    ldap_attr_username = $22,
+    ldap_attr_email = $23,
+    ldap_attr_first_name = $24,
+    ldap_attr_last_name = $25,
+    ldap_tls_skip_verify = $26,
+    cas_enabled = $27,
+    cas_display_name = $28,
+    cas_base_url = $29,
+    cas_version = $30,
+    cas_attr_email = $31,
+    cas_attr_first_name = $32,
+    cas_attr_last_name = $33,
+    cas_email_domain_fallback = $34,
     updated_at = NOW()
 WHERE id = 1
-RETURNING registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at
+RETURNING registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at
 `
 
 type UpdateAuthSettingsParams struct {
@@ -2193,6 +2365,35 @@ type UpdateAuthSettingsParams struct {
 	GoogleOauthEnabled          bool     `json:"google_oauth_enabled"`
 	GoogleClientID              string   `json:"google_client_id"`
 	GoogleClientSecretEncrypted []byte   `json:"google_client_secret_encrypted"`
+	OidcEnabled                 bool     `json:"oidc_enabled"`
+	OidcDisplayName             string   `json:"oidc_display_name"`
+	OidcIssuerUrl               string   `json:"oidc_issuer_url"`
+	OidcClientID                string   `json:"oidc_client_id"`
+	OidcClientSecretEncrypted   []byte   `json:"oidc_client_secret_encrypted"`
+	OidcScopes                  string   `json:"oidc_scopes"`
+	LdapEnabled                 bool     `json:"ldap_enabled"`
+	LdapDisplayName             string   `json:"ldap_display_name"`
+	LdapHost                    string   `json:"ldap_host"`
+	LdapPort                    int32    `json:"ldap_port"`
+	LdapEncryption              string   `json:"ldap_encryption"`
+	LdapBindDn                  string   `json:"ldap_bind_dn"`
+	LdapBindPasswordEncrypted   []byte   `json:"ldap_bind_password_encrypted"`
+	LdapBaseDn                  string   `json:"ldap_base_dn"`
+	LdapUserFilter              string   `json:"ldap_user_filter"`
+	LdapAttrID                  string   `json:"ldap_attr_id"`
+	LdapAttrUsername            string   `json:"ldap_attr_username"`
+	LdapAttrEmail               string   `json:"ldap_attr_email"`
+	LdapAttrFirstName           string   `json:"ldap_attr_first_name"`
+	LdapAttrLastName            string   `json:"ldap_attr_last_name"`
+	LdapTlsSkipVerify           bool     `json:"ldap_tls_skip_verify"`
+	CasEnabled                  bool     `json:"cas_enabled"`
+	CasDisplayName              string   `json:"cas_display_name"`
+	CasBaseUrl                  string   `json:"cas_base_url"`
+	CasVersion                  string   `json:"cas_version"`
+	CasAttrEmail                string   `json:"cas_attr_email"`
+	CasAttrFirstName            string   `json:"cas_attr_first_name"`
+	CasAttrLastName             string   `json:"cas_attr_last_name"`
+	CasEmailDomainFallback      string   `json:"cas_email_domain_fallback"`
 }
 
 type UpdateAuthSettingsRow struct {
@@ -2201,6 +2402,35 @@ type UpdateAuthSettingsRow struct {
 	GoogleOauthEnabled          bool      `json:"google_oauth_enabled"`
 	GoogleClientID              string    `json:"google_client_id"`
 	GoogleClientSecretEncrypted []byte    `json:"google_client_secret_encrypted"`
+	OidcEnabled                 bool      `json:"oidc_enabled"`
+	OidcDisplayName             string    `json:"oidc_display_name"`
+	OidcIssuerUrl               string    `json:"oidc_issuer_url"`
+	OidcClientID                string    `json:"oidc_client_id"`
+	OidcClientSecretEncrypted   []byte    `json:"oidc_client_secret_encrypted"`
+	OidcScopes                  string    `json:"oidc_scopes"`
+	LdapEnabled                 bool      `json:"ldap_enabled"`
+	LdapDisplayName             string    `json:"ldap_display_name"`
+	LdapHost                    string    `json:"ldap_host"`
+	LdapPort                    int32     `json:"ldap_port"`
+	LdapEncryption              string    `json:"ldap_encryption"`
+	LdapBindDn                  string    `json:"ldap_bind_dn"`
+	LdapBindPasswordEncrypted   []byte    `json:"ldap_bind_password_encrypted"`
+	LdapBaseDn                  string    `json:"ldap_base_dn"`
+	LdapUserFilter              string    `json:"ldap_user_filter"`
+	LdapAttrID                  string    `json:"ldap_attr_id"`
+	LdapAttrUsername            string    `json:"ldap_attr_username"`
+	LdapAttrEmail               string    `json:"ldap_attr_email"`
+	LdapAttrFirstName           string    `json:"ldap_attr_first_name"`
+	LdapAttrLastName            string    `json:"ldap_attr_last_name"`
+	LdapTlsSkipVerify           bool      `json:"ldap_tls_skip_verify"`
+	CasEnabled                  bool      `json:"cas_enabled"`
+	CasDisplayName              string    `json:"cas_display_name"`
+	CasBaseUrl                  string    `json:"cas_base_url"`
+	CasVersion                  string    `json:"cas_version"`
+	CasAttrEmail                string    `json:"cas_attr_email"`
+	CasAttrFirstName            string    `json:"cas_attr_first_name"`
+	CasAttrLastName             string    `json:"cas_attr_last_name"`
+	CasEmailDomainFallback      string    `json:"cas_email_domain_fallback"`
 	UpdatedAt                   time.Time `json:"updated_at"`
 }
 
@@ -2211,6 +2441,35 @@ func (q *Queries) UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettings
 		arg.GoogleOauthEnabled,
 		arg.GoogleClientID,
 		arg.GoogleClientSecretEncrypted,
+		arg.OidcEnabled,
+		arg.OidcDisplayName,
+		arg.OidcIssuerUrl,
+		arg.OidcClientID,
+		arg.OidcClientSecretEncrypted,
+		arg.OidcScopes,
+		arg.LdapEnabled,
+		arg.LdapDisplayName,
+		arg.LdapHost,
+		arg.LdapPort,
+		arg.LdapEncryption,
+		arg.LdapBindDn,
+		arg.LdapBindPasswordEncrypted,
+		arg.LdapBaseDn,
+		arg.LdapUserFilter,
+		arg.LdapAttrID,
+		arg.LdapAttrUsername,
+		arg.LdapAttrEmail,
+		arg.LdapAttrFirstName,
+		arg.LdapAttrLastName,
+		arg.LdapTlsSkipVerify,
+		arg.CasEnabled,
+		arg.CasDisplayName,
+		arg.CasBaseUrl,
+		arg.CasVersion,
+		arg.CasAttrEmail,
+		arg.CasAttrFirstName,
+		arg.CasAttrLastName,
+		arg.CasEmailDomainFallback,
 	)
 	var i UpdateAuthSettingsRow
 	err := row.Scan(
@@ -2219,6 +2478,35 @@ func (q *Queries) UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettings
 		&i.GoogleOauthEnabled,
 		&i.GoogleClientID,
 		&i.GoogleClientSecretEncrypted,
+		&i.OidcEnabled,
+		&i.OidcDisplayName,
+		&i.OidcIssuerUrl,
+		&i.OidcClientID,
+		&i.OidcClientSecretEncrypted,
+		&i.OidcScopes,
+		&i.LdapEnabled,
+		&i.LdapDisplayName,
+		&i.LdapHost,
+		&i.LdapPort,
+		&i.LdapEncryption,
+		&i.LdapBindDn,
+		&i.LdapBindPasswordEncrypted,
+		&i.LdapBaseDn,
+		&i.LdapUserFilter,
+		&i.LdapAttrID,
+		&i.LdapAttrUsername,
+		&i.LdapAttrEmail,
+		&i.LdapAttrFirstName,
+		&i.LdapAttrLastName,
+		&i.LdapTlsSkipVerify,
+		&i.CasEnabled,
+		&i.CasDisplayName,
+		&i.CasBaseUrl,
+		&i.CasVersion,
+		&i.CasAttrEmail,
+		&i.CasAttrFirstName,
+		&i.CasAttrLastName,
+		&i.CasEmailDomainFallback,
 		&i.UpdatedAt,
 	)
 	return i, err

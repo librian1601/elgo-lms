@@ -147,9 +147,14 @@ var routeAccess = map[string]iam.Access{
 	resendVerificationRoute:          iam.AccessPublic,
 	forgotPasswordRoute:              iam.AccessPublic,
 	resetPasswordRoute:               iam.AccessPublic,
-	// Signing in with Google: pages the browser is sent through.
+	// Signing in with Google, Generic OIDC, LDAP / AD, and CAS.
 	oauthStartRoute:                          iam.AccessPublic,
 	"GET /api/v1/auth/oauth/google/callback": iam.AccessPublic,
+	oidcStartRoute:                           iam.AccessPublic,
+	"GET /api/v1/auth/oidc/callback":         iam.AccessPublic,
+	ldapLoginRoute:                           iam.AccessPublic,
+	casStartRoute:                            iam.AccessPublic,
+	"GET /api/v1/auth/cas/callback":          iam.AccessPublic,
 	"POST /api/v1/auth/refresh":              iam.AccessPublic,
 	"POST /api/v1/auth/logout":               iam.AccessPublic,
 	"GET /api/v1/categories":                 iam.AccessOptional,

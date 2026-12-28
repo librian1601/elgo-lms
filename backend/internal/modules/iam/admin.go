@@ -39,7 +39,7 @@ var (
 	errDisableOwnLogin = apperr.Conflict("cannot_disable_own_login", "you cannot take away your own sign-in")
 	// Without a password the user would be held at changing one they do not know.
 	errForceNeedsPassword = apperr.Invalid("force_password_change",
-		"needs a new password for an account that signs in with Google")
+		"needs a new password for an account managed by an external provider")
 )
 
 // NewUser is the input of CreateUser.
@@ -194,7 +194,7 @@ func normalizeNewUserFields(input NewUser) (NewUser, UserProfile, fieldErrors) {
 	input.AvatarDescription = f.line("avatar_description", input.AvatarDescription, maxAvatarDescriptionLen)
 	switch {
 	case input.GeneratePassword:
-	case input.Password == "" && (input.AuthMethod == AuthNoLogin || input.AuthMethod == AuthOAuth2):
+	case input.Password == "" && (input.AuthMethod == AuthNoLogin || isExternalAuth(input.AuthMethod)):
 	default:
 		f.password("password", input.Password)
 	}
@@ -399,11 +399,11 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 		// Someone else has seen it.
 		input.ForcePasswordChange = true
 	case password == "":
-		// A nologin or oauth2 account: its password is never used, nor known.
+		// A nologin or external auth account: its password is never used, nor known.
 		if password, err = generatePassword(); err != nil {
 			return CreatedUser{}, err
 		}
-		if input.AuthMethod == AuthOAuth2 {
+		if isExternalAuth(input.AuthMethod) {
 			// Nobody could change a password they do not know.
 			input.ForcePasswordChange = false
 		}
@@ -462,7 +462,8 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 		s.invalidate(ctx, id)
 		s.publish(ctx, RoleAssigned{s.roleChange(assignment, actorID)})
 	}
-	if input.GeneratePassword && input.NotifyUser && !created.User.Suspended && created.User.AuthMethod != AuthNoLogin {
+	if input.GeneratePassword && input.NotifyUser && !created.User.Suspended &&
+		created.User.AuthMethod != AuthNoLogin && !isStrictExternalAuth(created.User.AuthMethod) {
 		created.EmailNotified = s.notify(ctx, created.User, func(site mailer.Site) (mailer.Message, error) {
 			return mailer.GeneratedPasswordEmail(
 				site,
@@ -493,12 +494,13 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, cha
 		if changes.AuthMethod != nil && *changes.AuthMethod == AuthNoLogin {
 			return Profile{}, fmt.Errorf("iam.UpdateUser: %w", errDisableOwnLogin)
 		}
-		if changes.AuthMethod != nil && *changes.AuthMethod == AuthOAuth2 && changes.Password == nil {
+		if changes.AuthMethod != nil && isExternalAuth(*changes.AuthMethod) &&
+			(changes.Password == nil || isStrictExternalAuth(*changes.AuthMethod)) {
 			self, err := s.store.GetUser(ctx, actorID)
 			if err != nil {
 				return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
 			}
-			if self.AuthMethod != AuthOAuth2 {
+			if self.AuthMethod != *changes.AuthMethod {
 				return Profile{}, fmt.Errorf("iam.UpdateUser: %w", errDisableOwnLogin)
 			}
 		}
@@ -523,13 +525,13 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 	}
 	var err error
 	var hash string
-	toOAuth2 := changes.AuthMethod != nil && *changes.AuthMethod == AuthOAuth2
+	toExternal := changes.AuthMethod != nil && isExternalAuth(*changes.AuthMethod)
 	switch {
 	case changes.Password != nil:
 		if hash, err = s.hash(ctx, *changes.Password); err != nil {
 			return Profile{}, err
 		}
-	case toOAuth2:
+	case toExternal:
 		if hash, err = s.unusableHash(ctx); err != nil {
 			return Profile{}, err
 		}
@@ -544,11 +546,11 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 		}
 		before := user
 		applyUserChanges(&user, changes, hash)
-		dropsPassword := toOAuth2 && before.AuthMethod != AuthOAuth2 && changes.Password == nil
+		dropsPassword := toExternal && before.AuthMethod != *changes.AuthMethod && changes.Password == nil
 		if dropsPassword {
 			user.PasswordHash, user.ForcePasswordChange = hash, false
 		}
-		if user.AuthMethod == AuthOAuth2 && changes.Password == nil &&
+		if isExternalAuth(user.AuthMethod) && changes.Password == nil &&
 			!before.ForcePasswordChange && user.ForcePasswordChange {
 			return errForceNeedsPassword
 		}

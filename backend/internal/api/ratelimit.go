@@ -61,6 +61,9 @@ const (
 	forgotPasswordRoute          = "POST /api/v1/auth/forgot-password" // #nosec G101 -- a route, not a credential
 	resetPasswordRoute           = "POST /api/v1/auth/reset-password"  // #nosec G101 -- a route, not a credential
 	oauthStartRoute              = "GET /api/v1/auth/oauth/google/start"
+	oidcStartRoute               = "GET /api/v1/auth/oidc/start"
+	casStartRoute                = "GET /api/v1/auth/cas/start"
+	ldapLoginRoute               = "POST /api/v1/auth/ldap/login"
 )
 
 // oauthStartsPerLogin is how many attempts to sign in with Google one address
@@ -125,8 +128,11 @@ type RateLimits struct {
 	ForgotPassword   ratelimit.Rule
 	ForgotPasswordTo ratelimit.Rule
 	ResetPassword    ratelimit.Rule
-	// OAuthStart counts per client address.
-	OAuthStart     ratelimit.Rule
+	// OAuthStart counts per client address (Google, OIDC, CAS starts).
+	OAuthStart ratelimit.Rule
+	// LdapLogin counts per client address + username; LdapLoginIP caps spraying per IP.
+	LdapLogin      ratelimit.Rule
+	LdapLoginIP    ratelimit.Rule
 	TrustedProxies []netip.Prefix
 }
 
@@ -182,6 +188,8 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		ForgotPasswordTo:        forgotTo,
 		ResetPassword:           ratelimit.PerMinute("reset_password", loginsPerMinute),
 		OAuthStart:              ratelimit.PerMinute("oauth_start", loginsPerMinute*oauthStartsPerLogin),
+		LdapLogin:               ratelimit.PerMinute("ldap_login", loginsPerMinute),
+		LdapLoginIP:             ratelimit.PerMinute("ldap_login_ip", loginsPerMinute*3),
 		TrustedProxies:          trustedProxies,
 	}
 }
@@ -214,8 +222,18 @@ func (l RateLimits) check(r *http.Request) error {
 		return l.Limiter.Allow(r.Context(), l.Login, loginKey(httpserver.ClientIP(r, l.TrustedProxies), request.Login))
 	case registerRoute:
 		return l.Limiter.Allow(r.Context(), l.Register, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
-	case oauthStartRoute:
+	case oauthStartRoute, oidcStartRoute, casStartRoute:
 		return l.Limiter.Allow(r.Context(), l.OAuthStart, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
+	case ldapLoginRoute:
+		ip := httpserver.ClientIP(r, l.TrustedProxies)
+		if err := l.Limiter.Allow(r.Context(), l.LdapLoginIP, loginKey(ip, "")); err != nil {
+			return err
+		}
+		var request struct {
+			Username string `json:"username"`
+		}
+		peekJSON(r, &request)
+		return l.Limiter.Allow(r.Context(), l.LdapLogin, loginKey(ip, request.Username))
 	case resendVerificationRoute:
 		if err := l.Limiter.Allow(r.Context(), l.Resend, loginKey(httpserver.ClientIP(r, l.TrustedProxies), "")); err != nil {
 			return err
