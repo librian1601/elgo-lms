@@ -108,9 +108,10 @@ export function saveFile(blob: Blob, filename: string): void {
   link.href = url
   link.download = filename
   link.rel = 'noopener'
+  link.style.display = 'none'
   document.body.append(link)
   link.click()
   link.remove()
-  // Kept a while: some browsers start reading the file after click() returns.
-  window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  // Kept 60s: download managers (e.g. Chrono) and Safari/Firefox may read the blob: URL asynchronously after click() returns.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
