@@ -720,3 +720,226 @@ func TestIntegrationCAS20And30FlowsAndXXEProtection(t *testing.T) {
 		t.Fatalf("CAS closed = %q/%q", status, code)
 	}
 }
+
+func TestIntegrationEnterpriseAuthConcurrentSignIn(t *testing.T) {
+	it, admin, oidcSrv, ldapDir, casSrv := setupEnterprise(t, "campus.edu")
+	it.expect(t, http.StatusOK, call{
+		method: http.MethodPut, path: "/api/v1/admin/auth-settings", token: admin,
+		body: generated.UpdateAuthSettingsRequest{
+			RegistrationMode:       generated.Open,
+			AllowedEmailDomains:    []string{"campus.edu"},
+			OidcEnabled:            refOf(true),
+			OidcIssuerUrl:          refOf(oidcSrv.server.URL),
+			OidcClientId:           refOf("client-oidc"),
+			OidcClientSecret:       refOf("sec-oidc"),
+			LdapEnabled:            refOf(true),
+			LdapHost:               refOf("ldap.campus.edu"),
+			LdapPort:               refOf(636),
+			LdapEncryption:         refOf(generated.LdapEncryptionLdaps),
+			LdapBindDn:             refOf(ldapDir.serviceBindDN),
+			LdapBindPassword:       refOf(ldapDir.serviceBindPass),
+			LdapBaseDn:             refOf("dc=campus,dc=edu"),
+			LdapUserFilter:         refOf("(&(objectClass=person)(|(uid={{username}})(mail={{username}})))"),
+			CasEnabled:             refOf(true),
+			CasBaseUrl:             refOf(casSrv.server.URL),
+			CasVersion:             refOf(generated.CasVersion30),
+			CasEmailDomainFallback: refOf("campus.edu"),
+		},
+	})
+
+	countIdentities := func(provider, subject string) int {
+		t.Helper()
+		var n int
+		err := it.pool.QueryRow(t.Context(),
+			`SELECT COUNT(*) FROM user_oauth_identities WHERE provider = $1 AND provider_subject = $2`,
+			provider, subject,
+		).Scan(&n)
+		if err != nil {
+			t.Fatalf("countIdentities(%s, %s): %v", provider, subject, err)
+		}
+		return n
+	}
+
+	const concurrency = 6
+
+	t.Run("OIDC", func(t *testing.T) {
+		sub := "oidc-race-" + uniqueName()
+		email := uniqueName() + "@campus.edu"
+		callbacks := make([]string, concurrency)
+		browsers := make([]*browser, concurrency)
+		for i := range concurrency {
+			browsers[i] = it.browser(t)
+			_, authTarget := browsers[i].open(t, it.server.URL+"/api/v1/auth/oidc/start")
+			callbacks[i] = oidcSrv.approve(authTarget, sub, email, "oidc."+uniqueName(), "Rina", "Race")
+		}
+		locations := make([]string, concurrency)
+		var wg sync.WaitGroup
+		for i, cb := range callbacks {
+			wg.Go(func() {
+				res, err := browsers[i].do(t.Context(), http.MethodGet, cb)
+				if err != nil {
+					t.Errorf("oidc callback %d: %v", i, err)
+					return
+				}
+				locations[i] = res.header.Get("Location")
+			})
+		}
+		wg.Wait()
+		uid := it.userIDOf(t, email)
+		it.removeAfterTest(t, uid)
+		for i, loc := range locations {
+			if loc != frontendOrigin+"/auth/oauth/callback?status=success" {
+				t.Errorf("oidc[%d] outcome = %s", i, loc)
+			}
+		}
+		if got := countIdentities("oidc", sub); got != 1 {
+			t.Errorf("oidc identities = %d, want 1", got)
+		}
+		// Genuine conflict: different OIDC subject for the same email is rejected.
+		bConflict := it.browser(t)
+		_, authTarget := bConflict.open(t, it.server.URL+"/api/v1/auth/oidc/start")
+		cb := oidcSrv.approve(authTarget, "oidc-other-"+uniqueName(), email, "other", "Other", "Sub")
+		_, final := bConflict.open(t, cb)
+		if final.Query().Get("code") != "identity_conflict" {
+			t.Errorf("oidc conflict code = %q, want identity_conflict", final.Query().Get("code"))
+		}
+	})
+
+	t.Run("LDAP", func(t *testing.T) {
+		uid := "ldap_race_" + uniqueName()
+		email := uid + "@campus.edu"
+		dn := "uid=" + uid + ",ou=users,dc=campus,dc=edu"
+		ldapDir.mu.Lock()
+		ldapDir.entries[uid] = &ldap.Entry{
+			DN: dn,
+			Attributes: []*ldap.EntryAttribute{
+				{Name: "entryUUID", Values: []string{"uuid-" + uid}, ByteValues: [][]byte{[]byte("uuid-" + uid)}},
+				{Name: "uid", Values: []string{uid}},
+				{Name: "mail", Values: []string{email}},
+				{Name: "givenName", Values: []string{"Adi"}},
+				{Name: "sn", Values: []string{"Race"}},
+			},
+		}
+		ldapDir.passwords[dn] = "DirPass!2026"
+		ldapDir.mu.Unlock()
+
+		results := make([]reply, concurrency)
+		var wg sync.WaitGroup
+		for i := range concurrency {
+			wg.Go(func() {
+				res, err := it.send(t.Context(), call{
+					method: http.MethodPost,
+					path:   "/api/v1/auth/ldap/login",
+					body:   generated.LdapLoginRequest{Username: uid, Password: "DirPass!2026"},
+				})
+				if err != nil {
+					t.Errorf("ldap[%d]: %v", i, err)
+					return
+				}
+				results[i] = res
+			})
+		}
+		wg.Wait()
+		userID := it.userIDOf(t, email)
+		it.removeAfterTest(t, userID)
+		for i, res := range results {
+			if res.status != http.StatusOK {
+				t.Errorf("ldap[%d] status = %d body = %s", i, res.status, res.body)
+				continue
+			}
+			sess := decode[generated.SessionResponse](t, res)
+			if sess.User.Id != userID {
+				t.Errorf("ldap[%d] user = %s, want %s", i, sess.User.Id, userID)
+			}
+		}
+		if got := countIdentities("ldap", "uuid-"+uid); got != 1 {
+			t.Errorf("ldap identities = %d, want 1", got)
+		}
+		// Genuine conflict: different LDAP entryUUID with the same email is rejected.
+		uidOther := "ldap_other_" + uniqueName()
+		dnOther := "uid=" + uidOther + ",ou=users,dc=campus,dc=edu"
+		ldapDir.mu.Lock()
+		ldapDir.entries[uidOther] = &ldap.Entry{
+			DN: dnOther,
+			Attributes: []*ldap.EntryAttribute{
+				{Name: "entryUUID", Values: []string{"uuid-" + uidOther}, ByteValues: [][]byte{[]byte("uuid-" + uidOther)}},
+				{Name: "uid", Values: []string{uidOther}},
+				{Name: "mail", Values: []string{email}},
+				{Name: "givenName", Values: []string{"Other"}},
+				{Name: "sn", Values: []string{"Sub"}},
+			},
+		}
+		ldapDir.passwords[dnOther] = "DirPass!2026"
+		ldapDir.mu.Unlock()
+		wantCode(t, it.expect(t, http.StatusForbidden, call{
+			method: http.MethodPost,
+			path:   "/api/v1/auth/ldap/login",
+			body:   generated.LdapLoginRequest{Username: uidOther, Password: "DirPass!2026"},
+		}), "identity_conflict")
+	})
+
+	t.Run("CAS", func(t *testing.T) {
+		casUser := "cas_race_" + uniqueName()
+		casEmail := casUser + "@campus.edu"
+		xmlBody := `<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
+  <cas:authenticationSuccess>
+    <cas:user>` + casUser + `</cas:user>
+    <cas:attributes>
+      <cas:mail>` + casEmail + `</cas:mail>
+      <cas:givenName>Dian</cas:givenName>
+      <cas:sn>Race</cas:sn>
+    </cas:attributes>
+  </cas:authenticationSuccess>
+</cas:serviceResponse>`
+		callbacks := make([]string, concurrency)
+		browsers := make([]*browser, concurrency)
+		for i := range concurrency {
+			browsers[i] = it.browser(t)
+			_, casLogin := browsers[i].open(t, it.server.URL+"/api/v1/auth/cas/start")
+			serviceURL := casLogin.Query().Get("service")
+			ticket := casSrv.issue(xmlBody)
+			sep := "&"
+			if !strings.Contains(serviceURL, "?") {
+				sep = "?"
+			}
+			callbacks[i] = serviceURL + sep + "ticket=" + ticket
+		}
+		locations := make([]string, concurrency)
+		var wg sync.WaitGroup
+		for i, cb := range callbacks {
+			wg.Go(func() {
+				res, err := browsers[i].do(t.Context(), http.MethodGet, cb)
+				if err != nil {
+					t.Errorf("cas callback %d: %v", i, err)
+					return
+				}
+				locations[i] = res.header.Get("Location")
+			})
+		}
+		wg.Wait()
+		userID := it.userIDOf(t, casEmail)
+		it.removeAfterTest(t, userID)
+		for i, loc := range locations {
+			if loc != frontendOrigin+"/auth/oauth/callback?status=success" {
+				t.Errorf("cas[%d] outcome = %s", i, loc)
+			}
+		}
+		if got := countIdentities("cas", casUser); got != 1 {
+			t.Errorf("cas identities = %d, want 1", got)
+		}
+		// Genuine conflict: different CAS user with the same email is rejected.
+		bConflict := it.browser(t)
+		_, casLogin := bConflict.open(t, it.server.URL+"/api/v1/auth/cas/start")
+		serviceURL := casLogin.Query().Get("service")
+		ticket := casSrv.issue(`<cas:serviceResponse xmlns:cas="http://www.yale.edu/tp/cas">
+  <cas:authenticationSuccess>
+    <cas:user>cas_other_` + uniqueName() + `</cas:user>
+    <cas:attributes><cas:mail>` + casEmail + `</cas:mail></cas:attributes>
+  </cas:authenticationSuccess>
+</cas:serviceResponse>`)
+		_, final := bConflict.open(t, serviceURL+"&ticket="+ticket)
+		if final.Query().Get("code") != "identity_conflict" {
+			t.Errorf("cas conflict code = %q, want identity_conflict", final.Query().Get("code"))
+		}
+	})
+}
