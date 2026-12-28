@@ -299,7 +299,11 @@ export function QuizProctoringPage() {
             </h1>
             <p className="text-sm text-text-muted">{t('quiz.proctor.subtitle')}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="flex flex-wrap items-center gap-3"
+            data-testid="proctor-ws-status"
+            data-ws-state={socketState}
+          >
             <StatusIndicator label={wsStatus.label} tone={wsStatus.tone} />
             <Button
               variant="secondary"
@@ -436,7 +440,15 @@ export function QuizProctoringPage() {
               const finalMeta = getAttemptStatusMeta(row.status, locale)
 
               return (
-                <TableRow key={row.attempt_id} data-attempt-id={row.attempt_id}>
+                <TableRow
+                  key={row.attempt_id}
+                  data-testid="proctor-attempt-row"
+                  data-attempt-id={row.attempt_id}
+                  data-attempt-status={row.status}
+                  data-presence={row.presence}
+                  data-answered={row.answered_count}
+                  data-total={row.total_questions}
+                >
                   <TableCell compact>
                     <div className="max-w-48 min-w-32">
                       <p className="truncate font-medium text-foreground" title={name}>

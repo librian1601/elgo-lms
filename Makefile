@@ -5,7 +5,7 @@ export PATH
 -include .env
 export
 
-.PHONY: gen migrate-up migrate-down migrate-status seed-admin lint test check dev-backend dev-frontend build-release loadtest-exam
+.PHONY: gen migrate-up migrate-down migrate-status seed-admin lint test check dev-backend dev-frontend build-release loadtest-exam test-e2e
 
 gen:
 	@mkdir -p backend/internal/api/generated/installapi backend/internal/db frontend/src/api/generated
@@ -61,3 +61,11 @@ build-release:
 LOADTEST_ARGS ?=
 loadtest-exam:
 	cd backend && go run ./cmd/loadtest-exam $(LOADTEST_ARGS)
+
+# Frontend Playwright E2E QA suite against the embedded-UI release binary on
+# an isolated elgo_lms_e2e database and Redis DB 14 (never touches elgo_lms_dev).
+# Set SKIP_BUILD=1 to reuse ./bin/elgo-lms; pass Playwright flags via E2E_ARGS.
+E2E_ARGS ?=
+SKIP_BUILD ?=
+test-e2e:
+	SKIP_BUILD=$(SKIP_BUILD) E2E_ARGS="$(E2E_ARGS)" node frontend/e2e/run-e2e.mjs

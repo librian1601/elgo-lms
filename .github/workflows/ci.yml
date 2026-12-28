@@ -100,3 +100,93 @@ jobs:
           go test -tags embed_ui -race -count=1 ./internal/webui/...
           cd ..
           ./bin/elgo-lms --version
+
+  e2e:
+    name: Frontend E2E QA (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: elgo_lms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d elgo_lms_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Typecheck Playwright E2E suite
+        working-directory: frontend
+        run: npm run typecheck:e2e
+
+      - name: Install goose migration CLI
+        run: go install -tags='no_clickhouse no_libsql no_mssql no_mysql no_sqlite no_turso no_vertica no_ydb' github.com/pressly/goose/v3/cmd/goose@v3.30.2
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Playwright Chromium & system dependencies
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build release single binary
+        run: make build-release
+
+      - name: Run Playwright E2E QA suite
+        env:
+          E2E_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elgo_lms_e2e?sslmode=disable
+          REDIS_ADDR: 127.0.0.1:6379
+          E2E_REDIS_DB: "14"
+          SKIP_BUILD: "1"
+        run: make test-e2e
+
+      - name: Upload Playwright report and traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
