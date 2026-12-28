@@ -280,16 +280,19 @@ export async function refreshSessionSingleFlight(failedAccessToken: string | nul
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
         const clearedAt = Date.now()
-        const hadUser = useAuthStore.getState().user !== null
-        const notice = hadUser ? (refusalOf(error) ?? 'session_expired') : undefined
+        const hadSession =
+          useAuthStore.getState().user !== null || useAuthStore.getState().accessToken !== null
+        const notice = hadSession ? (refusalOf(error) ?? 'session_expired') : undefined
         useAuthStore.getState().clearSession(notice)
-        queryClient.clear()
-        broadcast({
-          type: 'session_cleared',
-          clearedAt,
-          ...(notice !== undefined ? { notice } : {}),
-        })
-        await delay(BROADCAST_SETTLE_DELAY_MS)
+        if (hadSession) {
+          queryClient.clear()
+          broadcast({
+            type: 'session_cleared',
+            clearedAt,
+            ...(notice !== undefined ? { notice } : {}),
+          })
+          await delay(BROADCAST_SETTLE_DELAY_MS)
+        }
       }
       throw error
     }
@@ -338,8 +341,12 @@ export function bootstrapAuth(): Promise<void> {
         .setSession(accessToken, expiresInSeconds, me, refreshed.lastRefreshedAt ?? Date.now())
     } catch (error: unknown) {
       if (error instanceof ApiError && error.status === 401) {
+        const hadSession =
+          useAuthStore.getState().user !== null || useAuthStore.getState().accessToken !== null
         useAuthStore.getState().clearSession()
-        queryClient.clear()
+        if (hadSession) {
+          queryClient.clear()
+        }
       } else {
         // Backend unreachable or 5xx during cold boot: allow login view without crashing.
         // A backend in Setup Mode sends the router to the web installer.

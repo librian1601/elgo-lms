@@ -30,6 +30,7 @@ export function EditModeToggle({
       role="switch"
       aria-checked={effectiveEditMode}
       aria-label={label}
+      data-testid="edit-mode-toggle"
       onClick={toggleEnabled}
       className={cn(
         'inline-flex h-9 cursor-pointer items-center gap-2.5 rounded-sm border px-2.5 text-sm font-medium transition-colors',
