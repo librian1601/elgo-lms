@@ -5,12 +5,12 @@ import { Link, useNavigate } from 'react-router'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { Button, buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { saveFile } from '../../gradebook/utils/format.ts'
 import { exportCourseBackup } from '../api.ts'
 import { useCreatableCategories } from '../hooks/useCoursePermissions.ts'
 import { courseKeys, useCourseMutations } from '../hooks/useCourseQueries.ts'
 import type { Course } from '../types.ts'
 import type { CategoryNode } from '../utils/categoryTree.ts'
+import { triggerBlobDownload } from '../utils/courseTransfer.ts'
 import { slugify, toFormError } from '../utils/format.ts'
 import { courseSettingsRoute } from '../utils/routes.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
@@ -69,7 +69,7 @@ export function CourseActions({
       const file = await exportCourseBackup(course.id)
       const fallbackSlug = slugify(course.short_name || course.code || 'course') || 'course'
       const filename = file.filename ?? `${fallbackSlug}-backup.elgo`
-      saveFile(file.blob, filename)
+      triggerBlobDownload(file.blob, filename)
       setExportNotice(t('course.transfer.exportSuccess', { filename }))
     } catch (cause: unknown) {
       setExportError(

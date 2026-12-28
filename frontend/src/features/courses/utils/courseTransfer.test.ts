@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  BLOB_REVOKE_DELAY_MS,
   buildCloneCourseRequest,
   formatBackupFileSize,
   mapBackupErrorCode,
   MAX_BACKUP_BYTES,
   suggestCloneDraft,
+  triggerBlobDownloadWithEnv,
   validateBackupFile,
   validateCloneDraft,
   validateRestoreDraft,
@@ -142,5 +144,62 @@ describe('courseTransfer utils', () => {
     assert.equal(formatBackupFileSize(512), '512 B')
     assert.equal(formatBackupFileSize(2048), '2.0 KB')
     assert.equal(formatBackupFileSize(5 * 1024 * 1024), '5.00 MB')
+  })
+
+  it('triggerBlobDownloadWithEnv appends anchor before click and defers URL.revokeObjectURL by 60s', () => {
+    const events: string[] = []
+    let scheduledCallback: (() => void) | null = null
+    let scheduledDelay = -1
+    const anchor = {
+      href: '',
+      download: '',
+      rel: '',
+      style: { display: '' },
+      click() {
+        events.push('click')
+      },
+      remove() {
+        events.push('remove')
+      },
+    }
+
+    const blob = new Blob(['backup-bytes'], { type: 'application/zip' })
+    triggerBlobDownloadWithEnv(blob, 'math-backup.elgo', {
+      createObjectURL: () => {
+        events.push('createObjectURL')
+        return 'blob:https://elgo.local/fake-id'
+      },
+      revokeObjectURL: (url) => {
+        events.push(`revoke:${url}`)
+      },
+      createAnchor: () => anchor,
+      appendToBody: (el) => {
+        assert.equal(el, anchor)
+        assert.equal(el.href, 'blob:https://elgo.local/fake-id')
+        assert.equal(el.download, 'math-backup.elgo')
+        assert.equal(el.rel, 'noopener')
+        assert.equal(el.style.display, 'none')
+        events.push('appendToBody')
+      },
+      scheduleRevoke: (cb, delayMs) => {
+        events.push(`schedule:${delayMs}`)
+        scheduledCallback = cb
+        scheduledDelay = delayMs
+      },
+    })
+
+    // Revocation must NOT happen synchronously after click().
+    assert.deepEqual(events, [
+      'createObjectURL',
+      'appendToBody',
+      'click',
+      'remove',
+      `schedule:${BLOB_REVOKE_DELAY_MS}`,
+    ])
+    assert.equal(scheduledDelay, 60_000)
+    assert.ok(scheduledCallback !== null)
+
+    ;(scheduledCallback as () => void)()
+    assert.deepEqual(events.at(-1), 'revoke:blob:https://elgo.local/fake-id')
   })
 })

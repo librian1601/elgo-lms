@@ -208,3 +208,63 @@ export const BACKUP_ERROR_CODE_KEYS: Readonly<Record<string, TranslationKey>> = 
 export function mapBackupErrorCode(code: string): TranslationKey | undefined {
   return BACKUP_ERROR_CODE_KEYS[code]
 }
+
+/**
+ * Delay before revoking blob: object URLs so Chrome download managers (e.g. Chrono),
+ * Safari, and Firefox can finish reading large .elgo backups asynchronously.
+ */
+export const BLOB_REVOKE_DELAY_MS = 60_000
+
+export interface DownloadAnchorLike {
+  href: string
+  download: string
+  rel: string
+  style: { display: string }
+  click(): void
+  remove(): void
+}
+
+export interface BlobDownloadEnv<TAnchor extends DownloadAnchorLike = DownloadAnchorLike> {
+  readonly createObjectURL: (blob: Blob) => string
+  readonly revokeObjectURL: (url: string) => void
+  readonly createAnchor: () => TAnchor
+  readonly appendToBody: (anchor: TAnchor) => void
+  readonly scheduleRevoke: (callback: () => void, delayMs: number) => void
+}
+
+/**
+ * Attaches a temporary hidden <a> element to document.body before calling .click()
+ * and schedules URL.revokeObjectURL after BLOB_REVOKE_DELAY_MS (60s) instead of
+ * revoking synchronously.
+ */
+export function triggerBlobDownloadWithEnv<TAnchor extends DownloadAnchorLike>(
+  blob: Blob,
+  filename: string,
+  env: BlobDownloadEnv<TAnchor>,
+): void {
+  const objectUrl = env.createObjectURL(blob)
+  const anchor = env.createAnchor()
+  anchor.href = objectUrl
+  anchor.download = filename
+  anchor.rel = 'noopener'
+  anchor.style.display = 'none'
+  env.appendToBody(anchor)
+  anchor.click()
+  anchor.remove()
+  env.scheduleRevoke(() => env.revokeObjectURL(objectUrl), BLOB_REVOKE_DELAY_MS)
+}
+
+/** Browser-backed wrapper for downloading a generated .elgo backup Blob. */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  triggerBlobDownloadWithEnv(blob, filename, {
+    createObjectURL: (value) => URL.createObjectURL(value),
+    revokeObjectURL: (url) => URL.revokeObjectURL(url),
+    createAnchor: () => document.createElement('a'),
+    appendToBody: (anchor) => {
+      document.body.append(anchor)
+    },
+    scheduleRevoke: (callback, delayMs) => {
+      window.setTimeout(callback, delayMs)
+    },
+  })
+}

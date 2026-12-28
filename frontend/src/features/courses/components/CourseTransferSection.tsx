@@ -2,10 +2,10 @@ import { Copy, Download } from 'lucide-react'
 import { lazy, Suspense, useState } from 'react'
 import { Button } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { saveFile } from '../../gradebook/utils/format.ts'
 import { exportCourseBackup } from '../api.ts'
 import type { Course } from '../types.ts'
 import type { CategoryNode } from '../utils/categoryTree.ts'
+import { triggerBlobDownload } from '../utils/courseTransfer.ts'
 import { slugify, toFormError } from '../utils/format.ts'
 import { ErrorNotice } from './Feedback.tsx'
 
@@ -44,7 +44,7 @@ export function CourseTransferSection({
       const file = await exportCourseBackup(course.id)
       const fallbackSlug = slugify(course.short_name || course.code || 'course') || 'course'
       const filename = file.filename ?? `${fallbackSlug}-backup.elgo`
-      saveFile(file.blob, filename)
+      triggerBlobDownload(file.blob, filename)
       setExportNotice(t('course.transfer.exportSuccess', { filename }))
     } catch (cause: unknown) {
       setExportError(
