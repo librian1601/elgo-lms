@@ -33,7 +33,9 @@ func TestRoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, plaintext := range []string{"", "p", "hunter2 with spaces", "kata sandi – ünïcødé"} {
 		sealed := seal(t, newBox(t, testSecret), plaintext)
-		if plaintext != "" && bytes.Contains(sealed, []byte(plaintext)) {
+		// Short plaintexts (e.g. 1 byte) legitimately appear by chance inside a
+		// random 29-byte AES-GCM nonce+ciphertext+tag; only guard multi-byte values.
+		if len(plaintext) >= 8 && bytes.Contains(sealed, []byte(plaintext)) {
 			t.Errorf("sealed %q contains the plaintext", plaintext)
 		}
 		// Another Box of the same secret, such as after a restart, opens it.

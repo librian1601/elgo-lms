@@ -58,10 +58,11 @@ export function useMyCoursesQuery(params: PageParams) {
 
 export function useCourseQuery(courseId: string, enabled = true) {
   const viewer = useViewerKey()
+  const isBooting = useAuthStore((state) => state.status === 'booting')
   return useQuery({
     queryKey: [...courseKeys.detail(courseId), viewer],
     queryFn: ({ signal }) => api.getCourse(courseId, { signal }),
-    enabled: enabled && courseId !== '',
+    enabled: enabled && courseId !== '' && !isBooting,
     retry: false,
   })
 }
