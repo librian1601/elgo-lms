@@ -815,3 +815,54 @@ WHERE course_id = @course_id;
 SELECT DISTINCT created_by
 FROM questions
 WHERE created_by = ANY(@user_ids::uuid[]);
+
+-- Bulk & single attempt deletion ----------------------------------------------
+
+-- name: LockQuizAttemptsForDelete :many
+-- Locks the selected real attempts of a quiz in deterministic ID order so
+-- concurrent autosave, submit, or grading operations cannot race deletion.
+SELECT id, quiz_id, user_id, attempt_number, status, is_preview
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND NOT is_preview
+  AND id = ANY(@ids::uuid[])
+ORDER BY id
+FOR UPDATE;
+
+-- name: DeleteQuizResponsesByAttempts :execrows
+DELETE FROM quiz_responses
+WHERE attempt_id = ANY(@attempt_ids::uuid[]);
+
+-- name: DeleteQuizProctorActionsByAttempts :execrows
+DELETE FROM quiz_proctor_actions
+WHERE attempt_id = ANY(@attempt_ids::uuid[]);
+
+-- name: DeleteQuizAttemptsByIDs :execrows
+DELETE FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND NOT is_preview
+  AND id = ANY(@attempt_ids::uuid[]);
+
+-- Course clone & backup/restore (.elgo) ---------------------------------------
+
+-- name: ListCourseQuestionCategoriesForTransfer :many
+SELECT id, course_id, parent_id, name, description, position, is_default,
+       created_by, created_at, updated_at
+FROM question_categories
+WHERE course_id = @course_id AND deleted_at IS NULL
+ORDER BY is_default DESC, position ASC, id ASC;
+
+-- name: CreateQuestionCategoryForTransfer :one
+INSERT INTO question_categories (
+    id, course_id, parent_id, name, description, position, is_default, created_by
+)
+VALUES (@id, @course_id, @parent_id, @name, @description, @position, @is_default, @created_by)
+RETURNING id, course_id, parent_id, name, description, position, is_default,
+          created_by, created_at, updated_at;
+
+-- name: ListCourseQuestionsForTransfer :many
+SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags,
+       created_by, created_at, updated_at
+FROM questions
+WHERE course_id = @course_id AND deleted_at IS NULL
+ORDER BY created_at ASC, id ASC;

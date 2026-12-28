@@ -134,6 +134,9 @@ type Grade struct {
 	// for (grade_item_id, user_id) when its GradedAt is not older than the
 	// newest stored source record.
 	ReplaceSources bool
+	// ForceReplace overrides the latest-timestamp staleness guard when an
+	// authoritative recalculation occurs after deleting attempts.
+	ForceReplace bool
 }
 
 // Course is what this module needs to know about a course.

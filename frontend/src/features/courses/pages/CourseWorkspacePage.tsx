@@ -276,6 +276,7 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             course={course}
             canEdit={canManage && effectiveEditMode}
             canDelete={canDelete && effectiveEditMode}
+            categories={categories}
           />
         </div>
       </header>

@@ -58,16 +58,23 @@ func (e *ValidationError) Error() string {
 
 func (e *ValidationError) Unwrap() error { return ErrValidation }
 
-// ConflictError is an ErrConflict that tells clients which rule was broken. Code
-// and Message are shown to them, so they must not contain internal details.
+// ConflictError is an ErrConflict that tells clients which rule was broken. Code,
+// Message, and optional Details are shown to them, so they must not contain
+// internal details.
 type ConflictError struct {
 	Code    string
 	Message string
+	Details map[string]string
 }
 
 // Conflict returns a ConflictError.
 func Conflict(code, message string) error {
 	return &ConflictError{Code: code, Message: message}
+}
+
+// ConflictWithDetails returns a ConflictError with client-safe detail fields.
+func ConflictWithDetails(code, message string, details map[string]string) error {
+	return &ConflictError{Code: code, Message: message, Details: details}
 }
 
 func (e *ConflictError) Error() string {

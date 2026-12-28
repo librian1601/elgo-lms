@@ -1104,6 +1104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a course from a portable .elgo backup archive
+         * @description Requires `course:create` on the target category. Accepts a multipart upload containing a portable `.elgo` ZIP backup archive (at most 100 MiB) validated under strict ZIP, safe-raster, HTML sanitization, and interactive content package security rules. Restores sections, activities, question bank, media, and completion rules into a new course with zero learner data, and enrols the caller as teacher.
+         */
+        post: operations["restoreCourseBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{id}": {
         parameters: {
             query?: never;
@@ -1172,6 +1192,50 @@ export interface paths {
          * @description Requires `course:edit`. Archiving an archived course changes nothing.
          */
         post: operations["archiveCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CourseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clone a course without learner data
+         * @description Requires `course:edit` on the source course and `course:create` on the target category. Duplicates course settings, cover image, active sections, course media (rewriting media URLs), question bank categories and questions, active activities and their configurations/assets, and completion rules/prerequisites into a brand-new course. Copies zero student enrolments, submissions, quiz attempts, grades, attendance records, completion progress, or groups.
+         */
+        post: operations["cloneCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CourseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a course as a portable .elgo backup archive
+         * @description Requires `course:edit` on the source course. Streams a self-contained `.elgo` ZIP archive containing `manifest.json`, `course.json`, `question_bank.json`, `activities.json`, and `assets/` with zero personal or learner data.
+         */
+        post: operations["exportCourseBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2493,6 +2557,51 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/attempts/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete multiple quiz attempts atomically
+         * @description Requires `quiz:manage` or `quiz:grade` on the activity. Deletes up to 500 real attempts (and their responses and proctor actions) in one audited transaction, then recalculates or clears each affected participant's gradebook score and completion state via post-commit events. Rejects with `409 active_attempts_present` if any selected attempt is `in_progress` and `force_active` is false; when `force_active` is true, terminates active realtime sessions cleanly.
+         */
+        post: operations["bulkDeleteQuizAttempts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a single quiz attempt
+         * @description Requires `quiz:manage` or `quiz:grade` on the activity. Deletes one real attempt (and its responses and proctor actions) atomically, then recalculates or clears the participant's gradebook score and completion state via post-commit events. Rejects with `409 active_attempts_present` when the attempt is `in_progress` unless `force_active=true`.
+         */
+        delete: operations["deleteQuizAttempt"];
         options?: never;
         head?: never;
         patch?: never;
@@ -7047,6 +7156,38 @@ export interface components {
             /** @description null removes the limit. */
             max_students?: number | null;
         };
+        CloneCourseRequest: {
+            title: string;
+            short_name: string;
+            /** @description Optional unique course code. Defaults to `short_name` (up to 50 characters) when omitted. */
+            code?: string;
+            /**
+             * Format: uuid
+             * @description Target category; defaults to the source course's category.
+             */
+            category_id?: string;
+            status?: components["schemas"]["CourseStatus"];
+            visibility?: components["schemas"]["CourseVisibility"];
+            visible?: boolean;
+        };
+        RestoreCourseBackupRequest: {
+            /**
+             * Format: binary
+             * @description Portable `.elgo` course backup ZIP archive (at most 100 MiB).
+             */
+            file: string;
+            /**
+             * Format: uuid
+             * @description Target category ID. Required unless the backup's original category exists on this server.
+             */
+            category_id?: string;
+            title?: string;
+            short_name?: string;
+            code?: string;
+            status?: components["schemas"]["CourseStatus"];
+            visibility?: components["schemas"]["CourseVisibility"];
+            visible?: boolean;
+        };
         Section: {
             /** Format: uuid */
             id: string;
@@ -9697,6 +9838,20 @@ export interface components {
         };
         ForceSubmitResult: {
             attempt_ids: string[];
+        };
+        BulkDeleteQuizAttemptsRequest: {
+            attempt_ids: string[];
+            /**
+             * @description Must be true to terminate and delete any selected attempt currently in `in_progress` status.
+             * @default false
+             */
+            force_active: boolean;
+        };
+        DeleteQuizAttemptsResponse: {
+            deleted_count: number;
+            deleted_ids: string[];
+            affected_user_ids: string[];
+            terminated_active_count: number;
         };
         RealtimeTicket: {
             ticket: string;
@@ -13637,6 +13792,36 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    restoreCourseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["RestoreCourseBackupRequest"];
+            };
+        };
+        responses: {
+            /** @description Course restored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getCourse: {
         parameters: {
             query?: never;
@@ -13766,6 +13951,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Course"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    cloneCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloneCourseRequest"];
+            };
+        };
+        responses: {
+            /** @description Cloned course */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportCourseBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Portable .elgo backup archive */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -16157,6 +16404,69 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    bulkDeleteQuizAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteQuizAttemptsRequest"];
+            };
+        };
+        responses: {
+            /** @description Attempts deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteQuizAttemptsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteQuizAttempt: {
+        parameters: {
+            query?: {
+                force_active?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+                attemptId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt deleted */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteQuizAttemptsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["UnexpectedError"];
         };
     };

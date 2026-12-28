@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -240,6 +241,31 @@ func (h *Hub) ForceSubmit(ctx context.Context, room string, attemptID uuid.UUID,
 	return h.Publish(ctx, room, msg)
 }
 
+// TerminateAttempt announces that an active attempt is being deleted to both
+// AttemptRoom(attemptID) and QuizRoom(quizID) on every instance. Clients
+// subscribed to the attempt room receive the closing frame and are disconnected
+// cleanly immediately afterwards so autosave and timers stop.
+func (h *Hub) TerminateAttempt(ctx context.Context, quizID, attemptID uuid.UUID, reason string) error {
+	if reason == "" {
+		reason = ReasonDeleted
+	}
+	payload := AttemptDeletedPayload{AttemptID: attemptID, QuizID: quizID, Reason: reason}
+	attemptRoom := AttemptRoom(attemptID)
+	attemptMsg, err := NewMessage(TypeAttemptDeleted, attemptRoom, payload)
+	if err != nil {
+		return err
+	}
+	quizRoom := QuizRoom(quizID)
+	quizMsg, err := NewMessage(TypeAttemptDeleted, quizRoom, payload)
+	if err != nil {
+		return err
+	}
+	return errors.Join(
+		h.Publish(ctx, attemptRoom, attemptMsg),
+		h.Publish(ctx, quizRoom, quizMsg),
+	)
+}
+
 // TimerSync publishes an updated authoritative exam deadline to room on every
 // instance (for example immediately after a proctor extends an attempt's time).
 func (h *Hub) TimerSync(ctx context.Context, room string, deadlineAt time.Time) error {
@@ -322,12 +348,26 @@ func (h *Hub) isClosing() bool {
 }
 
 // deliver queues data for the local connections of room. It never blocks.
+// An exam.attempt_deleted notification on an attempt room delivers the frame
+// and then closes those connections cleanly across every cluster node.
 func (h *Hub) deliver(room string, data []byte) {
+	closeRoom := strings.HasPrefix(room, "attempt:") && isAttemptDeletedFrame(data)
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	for c := range h.rooms[room] {
+		if closeRoom {
+			c.enqueueAndClose(data, websocket.StatusNormalClosure, "attempt deleted")
+			continue
+		}
 		c.enqueue(data)
 	}
+}
+
+func isAttemptDeletedFrame(data []byte) bool {
+	var env struct {
+		Type MessageType `json:"type"`
+	}
+	return json.Unmarshal(data, &env) == nil && env.Type == TypeAttemptDeleted
 }
 
 // reserve claims a connection slot before the upgrade within the given

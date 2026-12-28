@@ -489,6 +489,9 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'exam.lock.submittedBody': 'Answers in this tab are locked. Loading exam results…',
   'exam.lock.closedTitle': 'Exam closed',
   'exam.lock.closedBody': 'The server no longer accepts answers for this exam. Loading latest status…',
+  'exam.lock.deletedTitle': 'This exam attempt was deleted by an instructor',
+  'exam.lock.deletedBody':
+    'This session has been terminated and the attempt was removed. Autosave and timers have been stopped.',
 
   'exam.submitDialog.title': 'Submit exam?',
   'exam.submitDialog.desc': 'Once submitted, you cannot change your answers.',
@@ -1007,6 +1010,38 @@ export const quizzesEnMessages: QuizzesTranslationDictionary = {
   'quiz.attempts.exportCsv': 'Export CSV',
   'quiz.attempts.exporting': 'Preparing CSV…',
   'quiz.attempts.exportForbidden': 'You are not allowed to export the results of this quiz.',
+  'quiz.attempts.selectAllAria': 'Select all attempts on this page',
+  'quiz.attempts.selectOneAria': 'Select attempt #{number} by {name}',
+  'quiz.attempts.selectedCount': '{count} attempt(s) selected',
+  'quiz.attempts.selectedWithActive': '{count} attempt(s) selected ({active} in progress)',
+  'quiz.attempts.deleteSelected': 'Delete selected ({count})',
+  'quiz.attempts.clearSelection': 'Clear selection',
+  'quiz.attempts.deleteOne': 'Delete',
+  'quiz.attempts.deleteOneAria': 'Delete attempt #{number} by {name}',
+  'quiz.attempts.deleteOneTitle': 'Delete quiz attempt?',
+  'quiz.attempts.deleteManyTitle': 'Delete {count} quiz attempts?',
+  'quiz.attempts.deleteOneBody':
+    'Attempt #{number} by {name} and all of its recorded responses will be permanently deleted.',
+  'quiz.attempts.deleteManyBody':
+    '{count} selected quiz attempts and all of their recorded responses will be permanently deleted.',
+  'quiz.attempts.deleteGradebookWarning':
+    'This action cannot be undone. Participant scores in the Gradebook will be recalculated from remaining attempts, or cleared if no attempts remain.',
+  'quiz.attempts.deleteActiveWarningTitle': '{count} attempt(s) currently in progress',
+  'quiz.attempts.deleteActiveWarningBody':
+    'Deleting active attempts immediately terminates the live exam session in the participant’s browser, stops autosave and timers, and removes all recorded responses.',
+  'quiz.attempts.deleteActiveConfirmLabel':
+    'I understand that in-progress attempts will be forcibly terminated and permanently deleted.',
+  'quiz.attempts.deleteConfirm': 'Delete Permanently',
+  'quiz.attempts.deleting': 'Deleting…',
+  'quiz.attempts.deletedCount':
+    '{count} quiz attempt(s) deleted and the Gradebook has been updated.',
+  'quiz.attempts.deletedWithActiveCount':
+    '{count} quiz attempt(s) deleted ({terminated} active session(s) terminated) and the Gradebook has been updated.',
+  'quiz.attempts.deleteForbidden': 'You do not have permission to delete attempts for this quiz.',
+  'quiz.attempts.deleteNotFound':
+    'One or more attempts could not be found. The list has been refreshed.',
+  'quiz.attempts.deleteActiveConflict':
+    '{count} attempt(s) are currently in progress. Check the confirmation box below to terminate those live sessions and continue.',
   'exam.sectionLabel': 'Sub-test: {title}',
   'exam.nav.sectionAnswered': '{answered} of {total} questions answered',
 }

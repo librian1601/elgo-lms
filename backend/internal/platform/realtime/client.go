@@ -13,6 +13,16 @@ import (
 	"github.com/coder/websocket"
 )
 
+// outboundFrame is one frame queued for a client's writeLoop. When closeAfter
+// is set, writeLoop performs a clean close handshake immediately after sending
+// data so the client receives the final notification before disconnect.
+type outboundFrame struct {
+	data        []byte
+	closeAfter  bool
+	closeCode   websocket.StatusCode
+	closeReason string
+}
+
 // client is one WebSocket connection. Three goroutines serve it: the upgrading
 // one reads, writeLoop owns data frames and the close handshake, and pingLoop
 // detects dead peers.
@@ -23,7 +33,7 @@ type client struct {
 	namespace string
 	logger    *slog.Logger
 
-	send chan []byte
+	send chan outboundFrame
 
 	// done is closed by shutdown/drop after closeCode, closeReason, and
 	// forceClose are set. cancelWrite interrupts an in-flight Write when a
@@ -53,7 +63,7 @@ func newClient(h *Hub, conn *websocket.Conn, info ConnInfo, namespace string, lo
 		namespace: normalizeNamespace(namespace),
 		logger: logger.With(
 			slog.String("connection_id", info.ID.String()), slog.String("user_id", info.UserID.String())),
-		send:    make(chan []byte, h.opts.SendBuffer),
+		send:    make(chan outboundFrame, h.opts.SendBuffer),
 		done:    make(chan struct{}),
 		expired: make(map[string]time.Time),
 	}
@@ -207,6 +217,17 @@ func (c *client) replyError(ctx context.Context, room, code, message string) {
 // enqueue never blocks. A connection whose buffer is full cannot keep up and is
 // dropped; it reconnects and resynchronizes.
 func (c *client) enqueue(data []byte) {
+	c.enqueueFrame(outboundFrame{data: data})
+}
+
+// enqueueAndClose queues one final frame and closes the connection cleanly
+// immediately after writing it. If the send buffer is full, it falls back to
+// immediate shutdown so termination never blocks.
+func (c *client) enqueueAndClose(data []byte, code websocket.StatusCode, reason string) {
+	c.enqueueFrame(outboundFrame{data: data, closeAfter: true, closeCode: code, closeReason: reason})
+}
+
+func (c *client) enqueueFrame(frame outboundFrame) {
 	select {
 	case <-c.done:
 		return
@@ -214,8 +235,12 @@ func (c *client) enqueue(data []byte) {
 	}
 	select {
 	case <-c.done:
-	case c.send <- data:
+	case c.send <- frame:
 	default:
+		if frame.closeAfter {
+			c.drop(frame.closeCode, frame.closeReason)
+			return
+		}
 		c.drop(websocket.StatusTryAgainLater, "slow consumer")
 	}
 }
@@ -254,10 +279,14 @@ func (c *client) writeLoop(ctx context.Context) {
 
 		select {
 		case <-c.done:
-		case data := <-c.send:
-			if err := c.write(ctx, data); err != nil {
+		case frame := <-c.send:
+			if err := c.write(ctx, frame.data); err != nil {
 				c.logger.DebugContext(ctx, "realtime: write failed", slog.Any("error", err))
 				c.drop(websocket.StatusInternalError, "write failed")
+				continue
+			}
+			if frame.closeAfter {
+				c.shutdown(frame.closeCode, frame.closeReason)
 			}
 		}
 	}

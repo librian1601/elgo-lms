@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { activityKeys, useViewerId } from '../../activities/hooks/useActivityQueries.ts'
+import { gradebookKeys } from '../../gradebook/hooks/useGradebookQueries.ts'
+import { proctorKeys } from '../proctoring/useProctorQueries.ts'
 import * as api from '../api.ts'
 import type {
   ListAttemptsParams,
@@ -8,6 +10,7 @@ import type {
 } from '../api.ts'
 import type {
   BulkDeleteQuestionsRequest,
+  BulkDeleteQuizAttemptsRequest,
   CreateQuestionCategoryRequest,
   CreateQuestionRequest,
   CreateQuizSectionRequest,
@@ -321,4 +324,32 @@ export function useForceSubmitMutation(quizId: string) {
         client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
       ]),
   })
+}
+
+export function useDeleteQuizAttemptsMutations(quizId: string, courseId: string) {
+  const client = useQueryClient()
+  const invalidate = () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) }),
+      client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
+      client.invalidateQueries({ queryKey: proctorKeys.snapshot(quizId) }),
+      client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
+    ])
+  return {
+    removeOne: useMutation({
+      mutationFn: ({
+        attemptId,
+        forceActive = false,
+      }: {
+        readonly attemptId: string
+        readonly forceActive?: boolean
+      }) => api.deleteQuizAttempt(quizId, attemptId, forceActive),
+      onSuccess: invalidate,
+    }),
+    bulkRemove: useMutation({
+      mutationFn: (body: BulkDeleteQuizAttemptsRequest) =>
+        api.bulkDeleteQuizAttempts(quizId, body),
+      onSuccess: invalidate,
+    }),
+  }
 }

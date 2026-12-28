@@ -42,6 +42,9 @@ type Querier interface {
 	// idx_quiz_attempts_deadline_in_progress.
 	ClaimExpiredAttempt(ctx context.Context, arg ClaimExpiredAttemptParams) (ClaimExpiredAttemptRow, error)
 	ClearCourseGroupMembers(ctx context.Context, groupID uuid.UUID) error
+	// Clears the derived raw score of a user's grade entry when all source records
+	// (such as quiz attempts) have been removed, leaving any manual override intact.
+	ClearGradeEntryRawScore(ctx context.Context, arg ClearGradeEntryRawScoreParams) error
 	CloseActivityGap(ctx context.Context, arg CloseActivityGapParams) error
 	// Ends an open attempt. score and graded_at stay NULL until every answer is
 	// graded.
@@ -100,6 +103,7 @@ type Querier interface {
 	CountUsers(ctx context.Context, arg CountUsersParams) (int64, error)
 	CountWikiPages(ctx context.Context, activityID uuid.UUID) (int64, error)
 	CountWorkshopCriteria(ctx context.Context, activityID uuid.UUID) (int32, error)
+	CourseCodeExists(ctx context.Context, code string) (bool, error)
 	// Whether a live course other than id already holds the code or the ID number.
 	CourseIdentityTaken(ctx context.Context, arg CourseIdentityTakenParams) (CourseIdentityTakenRow, error)
 	// Appends. The caller holds LockSectionActivities, so positions cannot collide.
@@ -205,6 +209,7 @@ type Querier interface {
 	// Questions -------------------------------------------------------------------
 	CreateQuestion(ctx context.Context, arg CreateQuestionParams) (CreateQuestionRow, error)
 	CreateQuestionCategory(ctx context.Context, arg CreateQuestionCategoryParams) (CreateQuestionCategoryRow, error)
+	CreateQuestionCategoryForTransfer(ctx context.Context, arg CreateQuestionCategoryForTransferParams) (CreateQuestionCategoryForTransferRow, error)
 	// Quizzes ---------------------------------------------------------------------
 	CreateQuiz(ctx context.Context, arg CreateQuizParams) (CreateQuizRow, error)
 	CreateQuizSection(ctx context.Context, arg CreateQuizSectionParams) (CreateQuizSectionRow, error)
@@ -261,6 +266,9 @@ type Querier interface {
 	DeleteDatabaseEntry(ctx context.Context, arg DeleteDatabaseEntryParams) (int64, error)
 	DeleteDatabaseEntryValue(ctx context.Context, arg DeleteDatabaseEntryValueParams) error
 	DeleteDatabaseField(ctx context.Context, arg DeleteDatabaseFieldParams) (int64, error)
+	// Removes a grade entry once neither a derived raw score nor a teacher
+	// override/feedback remains.
+	DeleteEmptyGradeEntry(ctx context.Context, arg DeleteEmptyGradeEntryParams) error
 	DeleteEnrollment(ctx context.Context, arg DeleteEnrollmentParams) (int64, error)
 	DeleteFeedbackQuestion(ctx context.Context, arg DeleteFeedbackQuestionParams) (int64, error)
 	DeleteFolderFile(ctx context.Context, arg DeleteFolderFileParams) (DeleteFolderFileRow, error)
@@ -273,9 +281,12 @@ type Querier interface {
 	DeleteLessonPage(ctx context.Context, arg DeleteLessonPageParams) (int64, error)
 	// Removes the branches of a page that are not among keep_ids.
 	DeleteOtherLessonBranches(ctx context.Context, arg DeleteOtherLessonBranchesParams) error
+	DeleteQuizAttemptsByIDs(ctx context.Context, arg DeleteQuizAttemptsByIDsParams) (int64, error)
 	// Every preview of the quiz, once its questions changed.
 	DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID) (int64, error)
+	DeleteQuizProctorActionsByAttempts(ctx context.Context, attemptIds []uuid.UUID) (int64, error)
 	DeleteQuizQuestions(ctx context.Context, quizID uuid.UUID) error
+	DeleteQuizResponsesByAttempts(ctx context.Context, attemptIds []uuid.UUID) (int64, error)
 	// The slots of the sub-test stay, with section_id NULL.
 	DeleteQuizSection(ctx context.Context, arg DeleteQuizSectionParams) (int64, error)
 	DeleteRoleAssignment(ctx context.Context, id uuid.UUID) (int64, error)
@@ -367,6 +378,7 @@ type Querier interface {
 	GetImscpPackage(ctx context.Context, activityID uuid.UUID) (GetImscpPackageRow, error)
 	// One file of a revision, only while that revision is the current one.
 	GetImscpPackageFile(ctx context.Context, arg GetImscpPackageFileParams) ([]byte, error)
+	GetImscpPackageFiles(ctx context.Context, activityID uuid.UUID) ([]byte, error)
 	GetImscpProgress(ctx context.Context, arg GetImscpProgressParams) (GetImscpProgressRow, error)
 	GetInstitutionSetting(ctx context.Context, key string) (InstitutionSetting, error)
 	GetLanguagePack(ctx context.Context, code string) (GetLanguagePackRow, error)
@@ -549,9 +561,13 @@ type Querier interface {
 	ListCourseGroups(ctx context.Context, arg ListCourseGroupsParams) ([]ListCourseGroupsRow, error)
 	// The cover images of the courses, deleted ones included.
 	ListCourseImageFiles(ctx context.Context, ids []uuid.UUID) ([]ListCourseImageFilesRow, error)
+	ListCourseMediaForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseMediaForTransferRow, error)
+	// Course clone & backup/restore (.elgo) ---------------------------------------
+	ListCourseQuestionCategoriesForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionCategoriesForTransferRow, error)
 	// The category of every live question of a course. Served by
 	// questions_course_category_idx.
 	ListCourseQuestionPlaces(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionPlacesRow, error)
+	ListCourseQuestionsForTransfer(ctx context.Context, courseID uuid.UUID) ([]ListCourseQuestionsForTransferRow, error)
 	ListCourseResources(ctx context.Context, courseID uuid.UUID) ([]ActivityResource, error)
 	// Course Tags -----------------------------------------------------------------
 	ListCourseTags(ctx context.Context, courseID uuid.UUID) ([]string, error)
@@ -872,6 +888,10 @@ type Querier interface {
 	// questions, moving them between categories and saving random slots take it too:
 	// each counts on the pools the others change.
 	LockQuestionCategoryTree(ctx context.Context, courseID string) error
+	// Bulk & single attempt deletion ----------------------------------------------
+	// Locks the selected real attempts of a quiz in deterministic ID order so
+	// concurrent autosave, submit, or grading operations cannot race deletion.
+	LockQuizAttemptsForDelete(ctx context.Context, arg LockQuizAttemptsForDeleteParams) ([]LockQuizAttemptsForDeleteRow, error)
 	// Keeps the settings and the question list still while an attempt starts.
 	LockQuizForShare(ctx context.Context, activityID uuid.UUID) (LockQuizForShareRow, error)
 	LockQuizForUpdate(ctx context.Context, activityID uuid.UUID) (LockQuizForUpdateRow, error)

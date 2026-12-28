@@ -820,6 +820,48 @@ func (s queries) DeleteQuizPreviewAttempts(ctx context.Context, quizID uuid.UUID
 	return translate("DeleteQuizPreviewAttempts", err)
 }
 
+func (s queries) LockAttemptsForDelete(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) ([]AttemptDeleteTarget, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q.LockQuizAttemptsForDelete(ctx, sqlcdb.LockQuizAttemptsForDeleteParams{
+		QuizID: quizID,
+		Ids:    ids,
+	})
+	if err != nil {
+		return nil, translate("LockAttemptsForDelete", err)
+	}
+	out := make([]AttemptDeleteTarget, len(rows))
+	for i, row := range rows {
+		out[i] = AttemptDeleteTarget{
+			ID:        row.ID,
+			QuizID:    row.QuizID,
+			UserID:    row.UserID,
+			Number:    row.AttemptNumber,
+			Status:    row.Status,
+			IsPreview: row.IsPreview,
+		}
+	}
+	return out, nil
+}
+
+func (s queries) DeleteAttemptsByIDs(ctx context.Context, quizID uuid.UUID, ids []uuid.UUID) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	if _, err := s.q.DeleteQuizResponsesByAttempts(ctx, ids); err != nil {
+		return 0, translate("DeleteAttemptsByIDs.responses", err)
+	}
+	if _, err := s.q.DeleteQuizProctorActionsByAttempts(ctx, ids); err != nil {
+		return 0, translate("DeleteAttemptsByIDs.proctor_actions", err)
+	}
+	deleted, err := s.q.DeleteQuizAttemptsByIDs(ctx, sqlcdb.DeleteQuizAttemptsByIDsParams{
+		QuizID:     quizID,
+		AttemptIds: ids,
+	})
+	return deleted, translate("DeleteAttemptsByIDs.attempts", err)
+}
+
 func (s queries) CreateAttempt(ctx context.Context, attempt Attempt) (Attempt, error) {
 	order, err := json.Marshal(attempt.Slots)
 	if err != nil {

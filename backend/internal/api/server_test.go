@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/coursetransfer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/feedback"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
@@ -59,7 +60,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	router := chi.NewRouter()
 	Mount(router, NewServer(system.NewHandler(nil, nil, logger), iam.NewHandler(nil, false),
-		cohort.NewHandler(nil), course.NewHandler(nil),
+		cohort.NewHandler(nil), course.NewHandler(nil), coursetransfer.NewHandler(nil, logger),
 		activity.NewHandler(nil, logger), assignment.NewHandler(nil, logger), quiz.NewHandler(nil),
 		gradebook.NewHandler(nil), theme.NewHandler(nil, logger), site.NewHandler(nil), forum.NewHandler(nil),
 		choice.NewHandler(nil), attendance.NewHandler(nil), feedback.NewHandler(nil),
@@ -160,8 +161,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 324 before the 2 protected operations of M7-04b: test OIDC settings and
 	// test LDAP settings (oidc/start, oidc/callback, ldap/login, cas/start, and
 	// cas/callback are public).
-	if protected != 326 {
-		t.Errorf("protected routes = %d, want 326", protected)
+	// 326 before the 5 protected operations of M7-05: delete quiz attempt,
+	// bulk-delete quiz attempts, clone course, export .elgo backup, and restore .elgo backup.
+	if protected != 331 {
+		t.Errorf("protected routes = %d, want 331", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {
