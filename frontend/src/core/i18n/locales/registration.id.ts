@@ -12,8 +12,40 @@ export const registrationIdMessages = {
   'auth.haveAccount': 'Sudah punya akun?',
   'auth.goToSignIn': 'Masuk',
   'auth.backToSignIn': 'Kembali ke halaman masuk',
+  'auth.forgotPasswordLink': 'Lupa kata sandi?',
   'auth.or': 'atau',
   'auth.continueWithGoogle': 'Lanjutkan dengan Google',
+
+  // Forgot & reset password
+  'auth.forgot.title': 'Lupa kata sandi',
+  'auth.forgot.subtitle':
+    'Masukkan alamat email akun Anda untuk menerima tautan atur ulang kata sandi.',
+  'auth.forgot.loading': 'Memuat halaman atur ulang kata sandi…',
+  'auth.forgot.loadError': 'Pengaturan autentikasi tidak dapat dimuat.',
+  'auth.forgot.unavailableTitle': 'Atur ulang kata sandi belum tersedia',
+  'auth.forgot.unavailableBody':
+    'Layanan email portal belum dikonfigurasi, sehingga tautan atur ulang kata sandi tidak dapat dikirim. Hubungi administrator situs untuk bantuan.',
+  'auth.forgot.submit': 'Kirim tautan atur ulang',
+  'auth.forgot.submitting': 'Mengirim…',
+  'auth.forgot.sentTitle': 'Periksa kotak masuk email Anda',
+  'auth.forgot.sentBody':
+    'Jika alamat {email} terdaftar dan aktif, tautan atur ulang kata sandi telah dikirim. Tautan berlaku selama 1 jam.',
+  'auth.forgot.sentHint':
+    'Tidak menemukan emailnya? Periksa folder spam atau hubungi administrator portal.',
+  'auth.forgot.rateLimited': 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.',
+  'auth.reset.title': 'Atur ulang kata sandi',
+  'auth.reset.loading': 'Memuat halaman atur ulang kata sandi…',
+  'auth.reset.subtitle':
+    'Buat kata sandi baru untuk akun Anda. Seluruh sesi aktif di perangkat lain akan dikeluarkan.',
+  'auth.reset.submit': 'Simpan kata sandi baru',
+  'auth.reset.submitting': 'Menyimpan…',
+  'auth.reset.successTitle': 'Kata sandi diperbarui',
+  'auth.reset.successBody':
+    'Kata sandi Anda berhasil diubah dan seluruh sesi sebelumnya telah diakhiri. Silakan masuk dengan kata sandi baru.',
+  'auth.reset.invalidTitle': 'Tautan atur ulang tidak berlaku',
+  'auth.reset.invalidBody':
+    'Tautan ini sudah kedaluwarsa, sudah pernah digunakan, atau tidak lengkap. Minta tautan baru untuk melanjutkan.',
+  'auth.reset.requestNewLink': 'Minta tautan baru',
 
   // Back from Google
   'oauth.title': 'Masuk dengan Google',

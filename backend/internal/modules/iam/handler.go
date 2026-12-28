@@ -157,7 +157,9 @@ func (h *Handler) CreateUser(ctx context.Context, request generated.CreateUserRe
 	created, err := h.service.CreateUser(ctx, actorID, NewUser{
 		Email: body.Email, Username: body.Username, FirstName: body.FirstName, LastName: body.LastName,
 		Password: deref(body.Password), GeneratePassword: isSet(body.GeneratePassword),
-		AuthMethod: string(deref(body.AuthMethod)), Suspended: isSet(body.Suspended),
+		NotifyUser: isSet(body.NotifyUser),
+		NotifyUser:          isSet(body.NotifyUser),
+		AuthMethod:          string(deref(body.AuthMethod)), Suspended: isSet(body.Suspended),
 		ForcePasswordChange: isSet(body.ForcePasswordChange),
 		EmailVisibility:     string(deref(body.EmailVisibility)), AvatarDescription: deref(body.AvatarDescription),
 		Profile: profileChanges, Interests: deref(body.Interests), RoleSlug: deref(body.RoleSlug),
@@ -174,8 +176,7 @@ func (h *Handler) CreateUser(ctx context.Context, request generated.CreateUserRe
 		AvatarUrl: d.AvatarUrl, AvatarDescription: d.AvatarDescription,
 		CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Roles: d.Roles, Profile: d.Profile,
 		GeneratedPassword: optional(created.GeneratedPassword),
-		// New accounts are not announced by email.
-		EmailNotified: false,
+		EmailNotified:     created.EmailNotified,
 	}, nil
 }
 

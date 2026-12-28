@@ -1,8 +1,10 @@
 import type {
   AuthConfig,
+  ForgotPasswordResponse,
   RegisterResponse,
   RegistrationMode,
   ResendVerificationResponse,
+  ResetPasswordResponse,
   VerifyEmailResponse,
 } from './types.ts'
 
@@ -52,4 +54,12 @@ export function isVerifyEmailResponse(value: unknown): value is VerifyEmailRespo
 
 export function isResendVerificationResponse(value: unknown): value is ResendVerificationResponse {
   return isRecord(value) && typeof value['message'] === 'string'
+}
+
+export function isForgotPasswordResponse(value: unknown): value is ForgotPasswordResponse {
+  return isRecord(value) && typeof value['message'] === 'string'
+}
+
+export function isResetPasswordResponse(value: unknown): value is ResetPasswordResponse {
+  return isRecord(value) && typeof value['reset'] === 'boolean'
 }

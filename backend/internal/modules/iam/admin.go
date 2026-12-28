@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/mailer"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
@@ -56,6 +57,8 @@ type NewUser struct {
 	// GeneratePassword makes a random password, returned once in CreatedUser,
 	// and has it changed at the first sign-in.
 	GeneratePassword bool
+	// NotifyUser emails the generated temporary password when SMTP is enabled.
+	NotifyUser bool
 	// AuthMethod is manual when empty.
 	AuthMethod          string
 	Suspended           bool
@@ -76,6 +79,9 @@ type CreatedUser struct {
 	// GeneratedPassword is the password made for NewUser.GeneratePassword. It is
 	// shown once, and neither stored nor logged.
 	GeneratedPassword string
+	// EmailNotified reports whether the credentials email was successfully
+	// handed to the configured SMTP server.
+	EmailNotified bool
 }
 
 // UserChanges is the input of UpdateUser; nil fields are left unchanged.
@@ -455,6 +461,18 @@ func (s *Service) createUser(ctx context.Context, actorID *uuid.UUID, input NewU
 	for _, assignment := range created.Roles {
 		s.invalidate(ctx, id)
 		s.publish(ctx, RoleAssigned{s.roleChange(assignment, actorID)})
+	}
+	if input.GeneratePassword && input.NotifyUser && !created.User.Suspended && created.User.AuthMethod != AuthNoLogin {
+		created.EmailNotified = s.notify(ctx, created.User, func(site mailer.Site) (mailer.Message, error) {
+			return mailer.GeneratedPasswordEmail(
+				site,
+				created.User.Email,
+				created.User.FullName,
+				created.User.Username,
+				created.GeneratedPassword,
+				s.mail.FrontendOrigin+"/login",
+			)
+		})
 	}
 	return created, nil
 }

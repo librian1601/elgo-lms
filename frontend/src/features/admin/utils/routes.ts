@@ -5,6 +5,8 @@ export const LANGUAGES_ROUTE = '/admin/languages'
 export const IMPORT_LANGUAGE_ROUTE = `${LANGUAGES_ROUTE}/import`
 /** The email server, below the General section. */
 export const SMTP_ROUTE = '/admin/general/smtp'
+/** Admin-editable legal pages (Privacy Policy & Terms of Service), below General. */
+export const LEGAL_PAGES_ROUTE = '/admin/general/legal'
 /** Who may register, below the Users section. */
 export const AUTH_SETTINGS_ROUTE = '/admin/people/auth'
 export const THEME_ROUTE = '/admin/theme'

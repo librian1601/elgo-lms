@@ -34,6 +34,7 @@ type Querier interface {
 	BulkCreateUsers(ctx context.Context, arg BulkCreateUsersParams) ([]uuid.UUID, error)
 	BulkMoveQuestions(ctx context.Context, arg BulkMoveQuestionsParams) (int64, error)
 	CancelEmailVerificationTokens(ctx context.Context, userID uuid.UUID) error
+	CancelPasswordResetTokens(ctx context.Context, userID uuid.UUID) error
 	CategorySlugTaken(ctx context.Context, arg CategorySlugTakenParams) (bool, error)
 	// The open attempt whose deadline passed longest ago, skipping those another
 	// worker or request holds and those in exclude_ids, which the sweeper failed to
@@ -187,6 +188,7 @@ type Querier interface {
 	CreateLessonSettings(ctx context.Context, arg CreateLessonSettingsParams) (LessonSetting, error)
 	// A nil position appends the item.
 	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
+	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error
 	CreatePortalAgendaItem(ctx context.Context, arg CreatePortalAgendaItemParams) (CreatePortalAgendaItemRow, error)
 	CreatePortalAnnouncement(ctx context.Context, arg CreatePortalAnnouncementParams) (CreatePortalAnnouncementRow, error)
 	CreateProctorAction(ctx context.Context, arg CreateProctorActionParams) (QuizProctorAction, error)
@@ -373,6 +375,8 @@ type Querier interface {
 	GetLatestGradeEntrySourceTime(ctx context.Context, arg GetLatestGradeEntrySourceTimeParams) (time.Time, error)
 	// Served by idx_quiz_attempts_user_quiz.
 	GetLatestPreviewAttempt(ctx context.Context, arg GetLatestPreviewAttemptParams) (GetLatestPreviewAttemptRow, error)
+	// Admin-editable Legal Pages (owned by modules/site)
+	GetLegalPage(ctx context.Context, slug string) (GetLegalPageRow, error)
 	GetLessonAttempt(ctx context.Context, arg GetLessonAttemptParams) (LessonAttempt, error)
 	GetLessonSettings(ctx context.Context, activityID uuid.UUID) (LessonSetting, error)
 	// The account a provider's user belongs to. One whose account was deleted
@@ -649,6 +653,7 @@ type Querier interface {
 	ListImscpPackageFiles(ctx context.Context) ([][]byte, error)
 	// Dynamic Language Packs (owned by modules/site)
 	ListLanguagePacks(ctx context.Context) ([]ListLanguagePacksRow, error)
+	ListLegalPages(ctx context.Context) ([]ListLegalPagesRow, error)
 	ListLessonAttemptSteps(ctx context.Context, attemptID uuid.UUID) ([]LessonAttemptStep, error)
 	ListLessonAttempts(ctx context.Context, arg ListLessonAttemptsParams) ([]LessonAttempt, error)
 	ListLessonAttemptsOfUsers(ctx context.Context, arg ListLessonAttemptsOfUsersParams) ([]LessonAttempt, error)
@@ -1117,6 +1122,7 @@ type Querier interface {
 	UpdateGradeItem(ctx context.Context, arg UpdateGradeItemParams) (UpdateGradeItemRow, error)
 	UpdateH5pWindow(ctx context.Context, arg UpdateH5pWindowParams) error
 	UpdateLanguagePackMeta(ctx context.Context, arg UpdateLanguagePackMetaParams) (UpdateLanguagePackMetaRow, error)
+	UpdateLegalPage(ctx context.Context, arg UpdateLegalPageParams) (UpdateLegalPageRow, error)
 	UpdateLessonPage(ctx context.Context, arg UpdateLessonPageParams) (LessonPage, error)
 	UpdateLessonSettings(ctx context.Context, arg UpdateLessonSettingsParams) (LessonSetting, error)
 	// Keeps the address the provider last reported, for administrators to see.
@@ -1164,6 +1170,9 @@ type Querier interface {
 	// Checks and spends the token in one statement: of two requests with the same
 	// token, the second waits for the first and then matches no row.
 	UseEmailVerificationToken(ctx context.Context, arg UseEmailVerificationTokenParams) (uuid.UUID, error)
+	// Atomically verifies and consumes a single-use password reset token so
+	// concurrent requests with the same token cannot both succeed.
+	UsePasswordResetToken(ctx context.Context, arg UsePasswordResetTokenParams) (uuid.UUID, error)
 	UserHasOAuthIdentity(ctx context.Context, arg UserHasOAuthIdentityParams) (bool, error)
 	UserNamesTaken(ctx context.Context, arg UserNamesTakenParams) (UserNamesTakenRow, error)
 	WikiSlugTaken(ctx context.Context, arg WikiSlugTakenParams) (bool, error)

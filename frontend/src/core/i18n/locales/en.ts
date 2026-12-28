@@ -8,6 +8,7 @@ import { gradebookEnMessages } from './gradebook.en.ts'
 import { groupsEnMessages } from './groups.en.ts'
 import { installerEnMessages } from './installer.en.ts'
 import { languagesEnMessages } from './languages.en.ts'
+import { legalEnMessages } from './legal.en.ts'
 import { portalEnMessages } from './portal.en.ts'
 import { quizzesEnMessages } from './quizzes.en.ts'
 import { registrationEnMessages } from './registration.en.ts'
@@ -29,6 +30,7 @@ export const enMessages: TranslationDictionary = {
   ...registrationEnMessages,
   ...trashEnMessages,
   ...adminNavEnMessages,
+  ...legalEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
