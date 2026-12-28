@@ -22,6 +22,8 @@ export const PENDING_USERS_ROUTE = `${USERS_ROUTE}?approval=pending`
 export const LOGIN_ROUTE = '/login'
 export const REGISTER_ROUTE = '/register'
 export const VERIFY_EMAIL_ROUTE = '/verify-email'
+export const FORGOT_PASSWORD_ROUTE = '/forgot-password'
+export const RESET_PASSWORD_ROUTE = '/reset-password'
 export const OAUTH_CALLBACK_ROUTE = '/auth/oauth/callback'
 
 /** The signed-in user's own profile. */

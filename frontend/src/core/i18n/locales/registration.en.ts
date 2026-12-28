@@ -13,8 +13,40 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'auth.haveAccount': 'Already have an account?',
   'auth.goToSignIn': 'Sign in',
   'auth.backToSignIn': 'Back to sign-in',
+  'auth.forgotPasswordLink': 'Forgot password?',
   'auth.or': 'or',
   'auth.continueWithGoogle': 'Continue with Google',
+
+  // Forgot & reset password
+  'auth.forgot.title': 'Forgot password',
+  'auth.forgot.subtitle':
+    'Enter your account email address to receive a password reset link.',
+  'auth.forgot.loading': 'Loading password reset…',
+  'auth.forgot.loadError': 'Could not load authentication settings.',
+  'auth.forgot.unavailableTitle': 'Password reset is unavailable',
+  'auth.forgot.unavailableBody':
+    'Portal email delivery is not configured yet, so reset links cannot be sent. Contact a site administrator for assistance.',
+  'auth.forgot.submit': 'Send reset link',
+  'auth.forgot.submitting': 'Sending…',
+  'auth.forgot.sentTitle': 'Check your inbox',
+  'auth.forgot.sentBody':
+    'If {email} belongs to an active account, a password reset link has been sent. The link is valid for 1 hour.',
+  'auth.forgot.sentHint':
+    'Can’t find the email? Check your spam folder or contact a portal administrator.',
+  'auth.forgot.rateLimited': 'Too many requests. Wait a few minutes and try again.',
+  'auth.reset.title': 'Reset password',
+  'auth.reset.loading': 'Loading password reset…',
+  'auth.reset.subtitle':
+    'Choose a new password for your account. All active sessions on other devices will be signed out.',
+  'auth.reset.submit': 'Save new password',
+  'auth.reset.submitting': 'Saving…',
+  'auth.reset.successTitle': 'Password updated',
+  'auth.reset.successBody':
+    'Your password has been updated and all previous sessions have been signed out. Sign in with your new password.',
+  'auth.reset.invalidTitle': 'Reset link is invalid',
+  'auth.reset.invalidBody':
+    'This link has expired, was already used, or is incomplete. Request a new reset link to continue.',
+  'auth.reset.requestNewLink': 'Request a new link',
 
   // Back from Google
   'oauth.title': 'Sign in with Google',

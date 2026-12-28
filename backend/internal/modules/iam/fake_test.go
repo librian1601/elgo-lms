@@ -33,8 +33,10 @@ type fakeData struct {
 	interests   map[uuid.UUID][]string
 	// verifications are the usable tokens, by hash; used ones are removed.
 	verifications map[string]EmailVerificationToken
-	smtp          SMTPSettings
-	auth          AuthSettings
+	// resets are the usable password reset tokens, by hash; used ones are removed.
+	resets map[string]PasswordResetToken
+	smtp   SMTPSettings
+	auth   AuthSettings
 	// identities are the linked accounts, by subject; all of them at Google.
 	identities map[string]OAuthIdentity
 }
@@ -44,7 +46,7 @@ func (d *fakeData) snapshot() fakeData {
 		users: maps.Clone(d.users), deleted: maps.Clone(d.deleted),
 		tokens: maps.Clone(d.tokens), assignments: maps.Clone(d.assignments),
 		profiles: maps.Clone(d.profiles), interests: maps.Clone(d.interests),
-		verifications: maps.Clone(d.verifications), smtp: d.smtp, auth: d.auth,
+		verifications: maps.Clone(d.verifications), resets: maps.Clone(d.resets), smtp: d.smtp, auth: d.auth,
 		identities: maps.Clone(d.identities),
 	}
 }
@@ -62,6 +64,7 @@ func newFakeStore() *fakeStore {
 		tokens: map[uuid.UUID]RefreshToken{}, assignments: map[uuid.UUID]RoleAssignment{},
 		profiles: map[uuid.UUID]UserProfile{}, interests: map[uuid.UUID][]string{},
 		verifications: map[string]EmailVerificationToken{},
+		resets:        map[string]PasswordResetToken{},
 		smtp:          SMTPSettings{Port: 587, Encryption: mailer.EncryptionSTARTTLS},
 		auth:          AuthSettings{RegistrationMode: RegistrationClosed},
 		identities:    map[string]OAuthIdentity{},
@@ -170,6 +173,25 @@ func (d *fakeData) UseEmailVerificationToken(_ context.Context, hash string, now
 
 func (d *fakeData) CancelEmailVerificationTokens(_ context.Context, userID uuid.UUID) error {
 	maps.DeleteFunc(d.verifications, func(_ string, t EmailVerificationToken) bool { return t.UserID == userID })
+	return nil
+}
+
+func (d *fakeData) CreatePasswordResetToken(_ context.Context, token PasswordResetToken) error {
+	d.resets[token.TokenHash] = token
+	return nil
+}
+
+func (d *fakeData) UsePasswordResetToken(_ context.Context, hash string, now time.Time) (uuid.UUID, error) {
+	token, ok := d.resets[hash]
+	if !ok || !now.Before(token.ExpiresAt) {
+		return uuid.Nil, apperr.ErrNotFound
+	}
+	delete(d.resets, hash)
+	return token.UserID, nil
+}
+
+func (d *fakeData) CancelPasswordResetTokens(_ context.Context, userID uuid.UUID) error {
+	maps.DeleteFunc(d.resets, func(_ string, t PasswordResetToken) bool { return t.UserID == userID })
 	return nil
 }
 

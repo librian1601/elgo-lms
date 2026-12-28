@@ -67,3 +67,16 @@ type LanguagePackChanged struct {
 
 // EventName implements eventbus.Event.
 func (LanguagePackChanged) EventName() string { return EventLanguagePackChanged }
+
+// EventLegalPageUpdated is published after an administrator saves a legal page.
+const EventLegalPageUpdated = "site.legal_page_updated"
+
+// LegalPageUpdated describes a committed change to a public legal page.
+type LegalPageUpdated struct {
+	Slug       string
+	ActorID    uuid.UUID
+	OccurredAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (LegalPageUpdated) EventName() string { return EventLegalPageUpdated }

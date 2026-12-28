@@ -164,3 +164,26 @@ RETURNING code, name, native_name, bcp47, dir, is_enabled, key_count, version, u
 -- name: DeleteLanguagePack :execrows
 DELETE FROM language_packs
 WHERE code = $1;
+
+-- Admin-editable Legal Pages (owned by modules/site)
+
+-- name: GetLegalPage :one
+SELECT slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at
+FROM site_legal_pages
+WHERE slug = $1;
+
+-- name: ListLegalPages :many
+SELECT slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at
+FROM site_legal_pages
+ORDER BY CASE slug WHEN 'privacy' THEN 0 ELSE 1 END, slug ASC;
+
+-- name: UpdateLegalPage :one
+UPDATE site_legal_pages
+SET title_id        = $2,
+    title_en        = $3,
+    content_html_id = $4,
+    content_html_en = $5,
+    updated_by      = $6,
+    updated_at      = NOW()
+WHERE slug = $1
+RETURNING slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at;

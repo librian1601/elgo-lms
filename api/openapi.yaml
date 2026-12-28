@@ -508,6 +508,74 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/auth/forgot-password:
+    post:
+      tags:
+        - Auth
+      operationId: forgotPassword
+      summary: Request a password reset email
+      description: >-
+        Public. Validates basic email syntax and requires SMTP to be configured
+        (503 `smtp_not_configured` when off). Always answers 200 with the same
+        generic message whether or not the address belongs to an eligible
+        account (zero account enumeration). When an eligible local-password
+        account exists (active, approved, verified, `manual` or `email`), prior
+        unused reset tokens are invalidated and a single-use 1-hour reset link
+        is emailed. Rate limited per client IP and per recipient address.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "200":
+          description: The request was accepted; nothing is revealed about the account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/auth/reset-password:
+    post:
+      tags:
+        - Auth
+      operationId: resetPassword
+      summary: Reset password using a single-use token
+      description: >-
+        Public. Atomically spends a valid, unexpired password reset token,
+        updates the user's password, clears `force_password_change`, and
+        revokes all active refresh tokens for that account. Unknown, used, or
+        expired tokens fail with 400 `invalid_or_expired_token`. Rate limited
+        per client IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: Password was reset and previous sessions were revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResetPasswordResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/auth/oauth/google/start:
     get:
       tags:
@@ -695,10 +763,13 @@ paths:
         Requires `user:manage`; `role_slug` additionally requires `role:assign`.
         With `generate_password` the server makes a random password, returns it
         once as `generated_password`, and requires it to be changed at the first
-        sign-in. No email is sent for it (`email_notified` is false). The account
-        counts as verified and approved. The username and email must not belong
-        to another account that is not deleted, in any letter case (409); a
-        deleted account frees both.
+        sign-in. When `notify_user` is also true and SMTP is configured, the
+        credentials are emailed to the user (`email_notified: true`); if SMTP is
+        disabled or delivery fails, account creation still succeeds with
+        `email_notified: false` so the administrator can share the one-time
+        password manually. The account counts as verified and approved. The
+        username and email must not belong to another account that is not
+        deleted, in any letter case (409); a deleted account frees both.
       security:
         - bearerAuth: []
       requestBody:
@@ -6749,6 +6820,102 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/site/legal/{slug}:
+    get:
+      tags:
+        - Site
+      operationId: getLegalPage
+      summary: Get a public legal page (Privacy Policy or Terms of Service)
+      description: >-
+        Public endpoint returning the bilingual (`id`/`en`) title and sanitized
+        HTML content of the requested legal document (`privacy` or `terms`).
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/LegalPageSlug"
+      responses:
+        "200":
+          description: The requested legal document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/site/legal:
+    get:
+      tags:
+        - Site
+      operationId: listAdminLegalPages
+      summary: List all editable legal pages
+      description: >-
+        Requires `system:manage` in the system context. Returns both editable
+        legal documents (`privacy` and `terms`).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Editable legal pages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalPageList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/site/legal/{slug}:
+    put:
+      tags:
+        - Site
+      operationId: updateAdminLegalPage
+      summary: Update an editable legal page
+      description: >-
+        Requires `system:manage` in the system context. Validates titles and
+        sanitizes both `content_html_id` and `content_html_en` via
+        `platform/sanitize.HTML` before storing.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/LegalPageSlug"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateLegalPageRequest"
+      responses:
+        "200":
+          description: The saved legal document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegalPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         default:
           $ref: "#/components/responses/UnexpectedError"
 
@@ -14256,6 +14423,48 @@ components:
         message:
           type: string
 
+    ForgotPasswordRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          maxLength: 254
+
+    ForgotPasswordResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+
+    ResetPasswordRequest:
+      type: object
+      required:
+        - token
+        - new_password
+      properties:
+        token:
+          type: string
+          maxLength: 200
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+
+    ResetPasswordResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - reset
+      properties:
+        reset:
+          type: boolean
+
     SmtpEncryption:
       type: string
       enum:
@@ -14795,8 +15004,9 @@ components:
             notify_user:
               type: boolean
               description: >-
-                Email the new password to the user. Not supported yet, so nothing
-                is sent; see `email_notified`.
+                Email the generated temporary password to the user when SMTP is
+                configured. Falls back gracefully if SMTP is disabled or sending
+                fails; see `email_notified`.
             force_password_change:
               type: boolean
             email_visibility:
@@ -14826,7 +15036,9 @@ components:
                 and cannot be read again.
             email_notified:
               type: boolean
-              description: Whether the user was emailed; always false for now.
+              description: >-
+                Whether the credentials email was successfully handed to the
+                configured SMTP server.
 
     UpdateUserRequest:
       allOf:
@@ -16672,299 +16884,6 @@ components:
           maxLength: 10000
         is_visible:
           type: boolean
-        forum_type:
-          $ref: "#/components/schemas/ForumType"
-        allow_student_threads:
-          type: boolean
-
-    UpdateForumRequest:
-      type: object
-      additionalProperties: false
-      description: >-
-        Omitted fields are left unchanged.
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        summary:
-          type: string
-          maxLength: 10000
-        is_visible:
-          type: boolean
-        forum_type:
-          $ref: "#/components/schemas/ForumType"
-        allow_student_threads:
-          type: boolean
-
-    ForumAuthor:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - full_name
-      properties:
-        id:
-          type: string
-          format: uuid
-        full_name:
-          type: string
-        email:
-          type: string
-          description: Absent when the user hides it from the caller.
-        avatar_url:
-          type: string
-
-    ForumThread:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - forum_id
-        - title
-        - body_html
-        - pinned
-        - locked
-        - reply_count
-        - last_activity_at
-        - created_at
-        - updated_at
-        - can_edit
-        - can_delete
-        - can_reply
-      properties:
-        id:
-          type: string
-          format: uuid
-        forum_id:
-          type: string
-          format: uuid
-        title:
-          type: string
-        body_html:
-          type: string
-        pinned:
-          type: boolean
-        locked:
-          type: boolean
-        reply_count:
-          type: integer
-        last_activity_at:
-          type: string
-          format: date-time
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-        author:
-          $ref: "#/components/schemas/ForumAuthor"
-        group_id:
-          type: string
-          format: uuid
-          description: >-
-            The group of the course the discussion belongs to. Absent for a
-            discussion open to every participant.
-        can_edit:
-          type: boolean
-        can_delete:
-          type: boolean
-        can_reply:
-          type: boolean
-
-    ForumThreadList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-        - total
-        - limit
-        - offset
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ForumThread"
-        total:
-          type: integer
-          format: int64
-        limit:
-          type: integer
-        offset:
-          type: integer
-
-    CreateForumThreadRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - title
-        - body_html
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        body_html:
-          type: string
-          maxLength: 100000
-        group_id:
-          type: string
-          format: uuid
-          description: >-
-            Scopes the discussion to a group of the course (400 if it is not
-            one). Staff may pick any group, or none for every participant.
-            Participants may pick only their own groups (403 otherwise); while
-            the course's `group_mode` is `separate` or `visible` they must post
-            into one of them, which is chosen for them when they have only one
-            (403 with code `group_membership_required` when they have none).
-
-    UpdateForumThreadRequest:
-      type: object
-      additionalProperties: false
-      description: >-
-        Omitted fields are left unchanged.
-      properties:
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        body_html:
-          type: string
-          maxLength: 100000
-        pinned:
-          type: boolean
-        locked:
-          type: boolean
-
-    ForumPost:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - thread_id
-        - body_html
-        - deleted
-        - created_at
-        - updated_at
-        - can_edit
-        - can_delete
-      properties:
-        id:
-          type: string
-          format: uuid
-        thread_id:
-          type: string
-          format: uuid
-        parent_post_id:
-          type: string
-          format: uuid
-        body_html:
-          type: string
-        deleted:
-          type: boolean
-        author:
-          $ref: "#/components/schemas/ForumAuthor"
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-        can_edit:
-          type: boolean
-        can_delete:
-          type: boolean
-
-    ForumPostList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-        - total
-        - limit
-        - offset
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/ForumPost"
-        total:
-          type: integer
-          format: int64
-        limit:
-          type: integer
-        offset:
-          type: integer
-
-    CreateForumPostRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - body_html
-      properties:
-        body_html:
-          type: string
-          maxLength: 100000
-        parent_post_id:
-          type: string
-          format: uuid
-          description: A reply of this discussion that is not itself an answer.
-
-    UpdateForumPostRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - body_html
-      properties:
-        body_html:
-          type: string
-          maxLength: 100000
-
-    ChoiceShowResults:
-      type: string
-      enum:
-        - never
-        - after_answer
-        - after_close
-        - always
-      x-enum-varnames:
-        - ChoiceShowResultsNever
-        - ChoiceShowResultsAfterAnswer
-        - ChoiceShowResultsAfterClose
-        - ChoiceShowResultsAlways
-
-    ChoiceOptionInput:
-      type: object
-      additionalProperties: false
-      required:
-        - label
-      properties:
-        label:
-          type: string
-          minLength: 1
-          maxLength: 200
-        max_answers:
-          type: integer
-          minimum: 1
-          maximum: 100000
-          nullable: true
-
-    ChoiceOptionUpsert:
-      type: object
-      additionalProperties: false
-      required:
-        - label
-      properties:
-        id:
-          type: string
-          format: uuid
-        label:
-          type: string
-          minLength: 1
-          maxLength: 200
-        max_answers:
-          type: integer
           minimum: 1
           maximum: 100000
           nullable: true
@@ -23036,6 +22955,72 @@ components:
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
+
+    LegalPageSlug:
+      type: string
+      enum:
+        - privacy
+        - terms
+
+    LegalPage:
+      type: object
+      additionalProperties: false
+      required:
+        - slug
+        - title_id
+        - title_en
+        - content_html_id
+        - content_html_en
+        - updated_at
+      properties:
+        slug:
+          $ref: "#/components/schemas/LegalPageSlug"
+        title_id:
+          type: string
+        title_en:
+          type: string
+        content_html_id:
+          type: string
+        content_html_en:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+
+    LegalPageList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LegalPage"
+
+    UpdateLegalPageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - title_id
+        - title_en
+        - content_html_id
+        - content_html_en
+      properties:
+        title_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+        title_en:
+          type: string
+          minLength: 1
+          maxLength: 200
+        content_html_id:
+          type: string
+          maxLength: 100000
+        content_html_en:
+          type: string
+          maxLength: 100000
 
     LanguageBundle:
       type: object

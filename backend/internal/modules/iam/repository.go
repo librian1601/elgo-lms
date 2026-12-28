@@ -183,6 +183,20 @@ func (s queries) CancelEmailVerificationTokens(ctx context.Context, userID uuid.
 	return translate("CancelEmailVerificationTokens", s.q.CancelEmailVerificationTokens(ctx, userID))
 }
 
+func (s queries) CreatePasswordResetToken(ctx context.Context, token PasswordResetToken) error {
+	return translate("CreatePasswordResetToken", s.q.CreatePasswordResetToken(ctx,
+		sqlcdb.CreatePasswordResetTokenParams(token)))
+}
+
+func (s queries) UsePasswordResetToken(ctx context.Context, tokenHash string, now time.Time) (uuid.UUID, error) {
+	userID, err := s.q.UsePasswordResetToken(ctx, sqlcdb.UsePasswordResetTokenParams{TokenHash: tokenHash, Now: now})
+	return userID, translate("UsePasswordResetToken", err)
+}
+
+func (s queries) CancelPasswordResetTokens(ctx context.Context, userID uuid.UUID) error {
+	return translate("CancelPasswordResetTokens", s.q.CancelPasswordResetTokens(ctx, userID))
+}
+
 func (s queries) AvatarInUse(ctx context.Context, key string) (bool, error) {
 	inUse, err := s.q.AvatarInUse(ctx, &key)
 	return inUse, translate("AvatarInUse", err)

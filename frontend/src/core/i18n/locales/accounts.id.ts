@@ -43,7 +43,9 @@ export const accountsIdMessages = {
     'Kata sandi ditampilkan satu kali setelah akun dibuat, dan pengguna wajib menggantinya saat pertama masuk.',
   'userForm.notifyUser': 'Kirim kata sandi ke pengguna lewat email',
   'userForm.notifyUserHint':
-    'Mengirim kata sandi lewat email belum didukung, jadi email tidak akan terkirim.',
+    'Mengirim informasi akun dan kata sandi sementara ke email pengguna saat SMTP aktif.',
+  'userForm.notifyUserHintSmtpOff':
+    'SMTP belum aktif, sehingga email tidak akan terkirim. Kata sandi tetap ditampilkan satu kali untuk dibagikan manual.',
   'userForm.password': 'Kata sandi',
   'userForm.newPassword': 'Kata sandi baru',
   'userForm.passwordNotNeeded': 'Akun tanpa login tidak memerlukan kata sandi.',
@@ -101,7 +103,11 @@ export const accountsIdMessages = {
   'userForm.copied': 'Tersalin',
   'userForm.copyFailed': 'Gagal menyalin otomatis. Pilih teks di atas lalu salin secara manual.',
   'userForm.smtpInactive':
-    'Tidak ada email yang dikirim karena mengirim kata sandi lewat email belum didukung. Sampaikan kata sandi ini kepada pengguna melalui jalur yang aman.',
+    'Email tidak dikirim. Sampaikan kata sandi sementara ini kepada pengguna melalui jalur yang aman.',
+  'userForm.passwordEmailSent':
+    'Kredensial dan kata sandi sementara telah dikirim ke {email}.',
+  'userForm.passwordEmailFallback':
+    'Email kredensial tidak terkirim (SMTP belum aktif atau pengiriman gagal). Salin kata sandi sementara di atas dan bagikan secara manual.',
   'userForm.done': 'Selesai',
   'userForm.firstNamePhonetic': 'Nama depan (fonetik)',
   'userForm.lastNamePhonetic': 'Nama belakang (fonetik)',

@@ -110,7 +110,11 @@ func (it *integration) resetRegistration(ctx context.Context, t *testing.T) {
 func (it *integration) resetRegistrationCounters(ctx context.Context, t *testing.T) {
 	t.Helper()
 	var keys []string
-	for _, rule := range []ratelimit.Rule{it.limits.Register, it.limits.Resend, it.limits.ResendTo, it.limits.OAuthStart} {
+	for _, rule := range []ratelimit.Rule{
+		it.limits.Register, it.limits.Resend, it.limits.ResendTo,
+		it.limits.ForgotPassword, it.limits.ForgotPasswordTo, it.limits.ResetPassword,
+		it.limits.OAuthStart,
+	} {
 		keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+rule.Name+":*")...)
 	}
 	if len(keys) == 0 {

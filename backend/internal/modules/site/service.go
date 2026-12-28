@@ -33,9 +33,9 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
-// Dependencies wires a site Service. Cache, Publisher, Portal, and Languages
-// may be nil (when Languages is nil and Store implements LanguageStore, Store
-// is used automatically).
+// Dependencies wires a site Service. Cache, Publisher, Portal, Languages, and
+// Legal may be nil (when Languages or Legal is nil and Store implements the
+// corresponding interface, Store is used automatically).
 type Dependencies struct {
 	Store      Store
 	Cache      Cache
@@ -43,11 +43,12 @@ type Dependencies struct {
 	Publisher  Publisher
 	Portal     PortalStore
 	Languages  LanguageStore
+	Legal      LegalStore
 	Logger     *slog.Logger
 }
 
 // Service reads, validates, caches and saves the site settings, public portal
-// content, and dynamic UI language packs.
+// content, legal pages, and dynamic UI language packs.
 type Service struct {
 	store      Store
 	cache      Cache
@@ -55,6 +56,7 @@ type Service struct {
 	publisher  Publisher
 	portal     PortalStore
 	languages  LanguageStore
+	legal      LegalStore
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -71,6 +73,12 @@ func NewService(deps Dependencies) *Service {
 			languages = ls
 		}
 	}
+	legal := deps.Legal
+	if legal == nil {
+		if lg, ok := deps.Store.(LegalStore); ok {
+			legal = lg
+		}
+	}
 	return &Service{
 		store:      deps.Store,
 		cache:      deps.Cache,
@@ -78,6 +86,7 @@ func NewService(deps Dependencies) *Service {
 		publisher:  deps.Publisher,
 		portal:     deps.Portal,
 		languages:  languages,
+		legal:      legal,
 		logger:     logger,
 		now:        time.Now,
 	}

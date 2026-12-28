@@ -21,6 +21,9 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - **Sign-in with Google** (OAuth 2 with PKCE and a verified ID token), set up at `/admin/people/auth`. It follows the registration mode: closed admits existing accounts only, open creates accounts, and approval puts them in the queue. Existing accounts are linked by their email address.
 - `API_ORIGIN` (`app.api_origin`): the origin at which browsers reach the API, when it differs from `FRONTEND_ORIGIN`. Google's redirect URI is built from it.
 - **Approval queue** on the user list, with approve, reject (optional reason) and emails to the applicant.
+- **Generated password email notification**: creating a user with *Generate password* and *Email the password to the user* sends temporary credentials through SMTP (`email_notified: true`) while gracefully falling back to one-time manual copy when SMTP is disabled or delivery fails.
+- **Password reset flow** at `/forgot-password` and `/reset-password` (`POST /api/v1/auth/forgot-password` and `/reset-password`): single-use 1-hour SHA-256 hashed tokens delivered via SMTP, per-IP and per-email rate limiting, zero account enumeration, forced-password-change reset, and full revocation of existing refresh tokens.
+- **Admin-editable Legal Pages** (`/privacy`, `/terms`, and Site Administration → General → **Legal Pages** at `/admin/general/legal`): bilingual (`id`/`en`) rich-text Privacy Policy and Terms of Service sanitized server-side via `bluemonday` and linked from public footers, sign-in, and registration screens.
 - `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
 - `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
 - `engines.node` (`>=22.12.0`) in `frontend/package.json`, matching CI and the Dockerfile.

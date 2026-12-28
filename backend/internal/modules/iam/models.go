@@ -113,6 +113,14 @@ type EmailVerificationToken struct {
 	ExpiresAt time.Time
 }
 
+// PasswordResetToken is the stored side of a password reset link.
+type PasswordResetToken struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash string
+	ExpiresAt time.Time
+}
+
 // SMTPSettings is how the server sends email.
 type SMTPSettings struct {
 	Enabled    bool

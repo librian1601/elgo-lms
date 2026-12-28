@@ -259,9 +259,14 @@ type Bus interface {
 }
 
 // Subscribe attaches the work this module does in the background. The returned
-// function removes the subscription.
+// function removes all subscriptions.
 func (s *Service) Subscribe(bus Bus) (unsubscribe func()) {
-	return bus.Subscribe(EventVerificationRequested, s.SendRequestedVerification)
+	unsubVerify := bus.Subscribe(EventVerificationRequested, s.SendRequestedVerification)
+	unsubReset := bus.Subscribe(EventPasswordResetRequested, s.SendRequestedPasswordReset)
+	return func() {
+		unsubVerify()
+		unsubReset()
+	}
 }
 
 // SendRequestedVerification handles VerificationRequested. It emails a new link,

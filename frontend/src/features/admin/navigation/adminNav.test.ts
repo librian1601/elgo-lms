@@ -46,6 +46,7 @@ describe('the registry', () => {
       '/admin/general/language': ['system:manage'],
       '/admin/portal': ['system:manage'],
       '/admin/general/smtp': ['system:manage'],
+      '/admin/general/legal': ['system:manage'],
       '/admin/theme': ['system:manage'],
       '/admin/users': ['user:read'],
       '/admin/cohorts': ['cohort:view', 'cohort:manage'],
@@ -76,7 +77,7 @@ describe('the registry', () => {
 describe('filterAdminNav', () => {
   it('shows a system administrator everything', () => {
     assert.deepEqual(treeOf(SYSTEM_ADMIN), [
-      'general: language, portal, smtp',
+      'general: language, portal, smtp, legal',
       'appearance: theme',
       'users: users, cohorts, auth',
       'courses: categories',
@@ -96,7 +97,7 @@ describe('filterAdminNav', () => {
     const pagesOf = (capabilities: readonly string[]) =>
       filterAdminNav(capabilities).flatMap((section) => section.pages.map((page) => page.id))
     const everythingElse = SYSTEM_ADMIN.filter((capability) => capability !== 'system:manage')
-    for (const page of ['smtp', 'auth']) {
+    for (const page of ['smtp', 'legal', 'auth']) {
       assert.ok(pagesOf(['system:manage']).includes(page), page)
       assert.ok(!pagesOf(everythingElse).includes(page), page)
     }
@@ -119,7 +120,7 @@ describe('filterAdminNav', () => {
   it('leaves the registry itself untouched', () => {
     filterAdminNav([])
     assert.equal(ADMIN_NAV.length, 5)
-    assert.equal(ADMIN_NAV[0]?.pages.length, 3)
+    assert.equal(ADMIN_NAV[0]?.pages.length, 4)
   })
 })
 
@@ -199,6 +200,7 @@ describe('resolveAdminTrail', () => {
   it('places the email server in General and the registration settings in Users', () => {
     for (const [pathname, section, page] of [
       ['/admin/general/smtp', 'general', 'smtp'],
+      ['/admin/general/legal', 'general', 'legal'],
       ['/admin/people/auth', 'users', 'auth'],
     ] as const) {
       const trail = resolveAdminTrail(pathname)

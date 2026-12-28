@@ -148,6 +148,23 @@ UPDATE email_verification_tokens
 SET used_at = NOW()
 WHERE user_id = @user_id AND used_at IS NULL;
 
+-- name: CreatePasswordResetToken :exec
+INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at)
+VALUES (@id, @user_id, @token_hash, @expires_at);
+
+-- name: UsePasswordResetToken :one
+-- Atomically verifies and consumes a single-use password reset token so
+-- concurrent requests with the same token cannot both succeed.
+UPDATE password_reset_tokens
+SET used_at = @now::timestamptz
+WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now::timestamptz
+RETURNING user_id;
+
+-- name: CancelPasswordResetTokens :exec
+UPDATE password_reset_tokens
+SET used_at = NOW()
+WHERE user_id = @user_id AND used_at IS NULL;
+
 -- name: AvatarInUse :one
 -- Whether a picture belongs to an account that is not deleted.
 SELECT EXISTS (

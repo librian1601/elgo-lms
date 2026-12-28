@@ -180,3 +180,67 @@ func TestEmail(site Site, to string) (Message, error) {
 			"This is a test email from %s. If you received it, the SMTP settings are correct."), site.name())},
 	})
 }
+
+// GeneratedPasswordEmail sends a newly created user their sign-in details and
+// one-time temporary password, reminding them to change it on first sign-in.
+func GeneratedPasswordEmail(site Site, to, name, username, temporaryPassword, loginURL string) (Message, error) {
+	credentials := fmt.Sprintf(site.pick(
+		"Nama pengguna: %s\nEmail: %s\nKata sandi sementara: %s",
+		"Username: %s\nEmail: %s\nTemporary password: %s"),
+		cleanHeader(username), cleanHeader(to), temporaryPassword)
+	return site.message(to, letter{
+		Subject:  fmt.Sprintf(site.pick("Akun Anda di %s telah dibuat", "Your account at %s is ready"), site.name()),
+		Greeting: site.greeting(name),
+		Before: []string{fmt.Sprintf(site.pick(
+			"Administrator telah membuat akun untuk Anda di %s. Gunakan kredensial berikut untuk masuk pertama kali:",
+			"An administrator has created an account for you at %s. Use the credentials below to sign in for the first time:"), site.name())},
+		Quote:  credentials,
+		Action: site.pick("Masuk sekarang", "Sign in"),
+		URL:    loginURL,
+		After: []string{
+			site.pick(
+				"Demi keamanan, Anda akan diminta mengganti kata sandi sementara ini segera setelah masuk.",
+				"For your security, you will be required to change this temporary password immediately after signing in."),
+			site.pick(
+				"Jangan bagikan kata sandi ini kepada siapa pun.",
+				"Do not share this password with anyone."),
+		},
+	})
+}
+
+// PasswordResetEmail sends a single-use password reset link valid for validFor.
+func PasswordResetEmail(site Site, to, name, resetURL string, validFor time.Duration) (Message, error) {
+	minutes := max(1, int(validFor.Minutes()))
+	var validity string
+	if minutes >= 60 && minutes%60 == 0 {
+		hours := minutes / 60
+		if hours == 1 {
+			validity = site.pick(
+				"Tautan ini berlaku selama 1 jam dan hanya dapat dipakai satu kali.",
+				"This link is valid for 1 hour and can only be used once.")
+		} else {
+			validity = fmt.Sprintf(site.pick(
+				"Tautan ini berlaku selama %d jam dan hanya dapat dipakai satu kali.",
+				"This link is valid for %d hours and can only be used once."), hours)
+		}
+	} else {
+		validity = fmt.Sprintf(site.pick(
+			"Tautan ini berlaku selama %d menit dan hanya dapat dipakai satu kali.",
+			"This link is valid for %d minutes and can only be used once."), minutes)
+	}
+	return site.message(to, letter{
+		Subject:  fmt.Sprintf(site.pick("Atur ulang kata sandi Anda di %s", "Reset your password for %s"), site.name()),
+		Greeting: site.greeting(name),
+		Before: []string{fmt.Sprintf(site.pick(
+			"Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda di %s. Buka tautan berikut untuk membuat kata sandi baru.",
+			"We received a request to reset the password for your account at %s. Open the link below to choose a new password."), site.name())},
+		Action: site.pick("Atur ulang kata sandi", "Reset password"),
+		URL:    resetURL,
+		After: []string{
+			validity,
+			site.pick(
+				"Jika Anda tidak meminta pengaturan ulang kata sandi, abaikan email ini. Kata sandi Anda tidak akan berubah.",
+				"If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged."),
+		},
+	})
+}

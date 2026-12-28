@@ -8,6 +8,7 @@ import { gradebookIdMessages } from './gradebook.id.ts'
 import { groupsIdMessages } from './groups.id.ts'
 import { installerIdMessages } from './installer.id.ts'
 import { languagesIdMessages } from './languages.id.ts'
+import { legalIdMessages } from './legal.id.ts'
 import { portalIdMessages } from './portal.id.ts'
 import { quizzesIdMessages } from './quizzes.id.ts'
 import { registrationIdMessages } from './registration.id.ts'
@@ -28,6 +29,7 @@ export const idMessages = {
   ...registrationIdMessages,
   ...trashIdMessages,
   ...adminNavIdMessages,
+  ...legalIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

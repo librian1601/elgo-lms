@@ -72,7 +72,9 @@ export function AccessFields({
 }: AccessFieldsProps) {
   const { t } = useI18n()
   const [editingPassword, setEditingPassword] = useState(false)
-  const googleEnabled = useAuthConfigQuery().data?.google_oauth_enabled
+  const authConfig = useAuthConfigQuery().data
+  const googleEnabled = authConfig?.google_oauth_enabled
+  const smtpConfigured = authConfig?.smtp_configured
   const noLogin = draft.authMethod === 'nologin'
   const withGoogle = draft.authMethod === 'oauth2'
 
@@ -201,7 +203,11 @@ export function AccessFields({
             <div className="ps-6.5">
               <Checkbox
                 label={t('userForm.notifyUser')}
-                hint={t('userForm.notifyUserHint')}
+                hint={
+                  smtpConfigured === false
+                    ? t('userForm.notifyUserHintSmtpOff')
+                    : t('userForm.notifyUserHint')
+                }
                 checked={draft.notifyUser}
                 onChange={(event) => change({ notifyUser: event.target.checked })}
               />
