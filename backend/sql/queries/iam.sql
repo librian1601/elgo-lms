@@ -616,14 +616,32 @@ WHERE id = 1
 RETURNING enabled, host, port, encryption, username, password_encrypted, from_name, from_address, updated_at;
 
 -- name: GetAuthSettings :one
-SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at
+SELECT registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at
 FROM auth_settings
 WHERE id = 1;
 
 -- name: LockAuthSettings :one
-SELECT registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at
+SELECT registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at
 FROM auth_settings
 WHERE id = 1
 FOR UPDATE;
@@ -635,10 +653,48 @@ SET registration_mode = @registration_mode,
     google_oauth_enabled = @google_oauth_enabled,
     google_client_id = @google_client_id,
     google_client_secret_encrypted = @google_client_secret_encrypted,
+    oidc_enabled = @oidc_enabled,
+    oidc_display_name = @oidc_display_name,
+    oidc_issuer_url = @oidc_issuer_url,
+    oidc_client_id = @oidc_client_id,
+    oidc_client_secret_encrypted = @oidc_client_secret_encrypted,
+    oidc_scopes = @oidc_scopes,
+    ldap_enabled = @ldap_enabled,
+    ldap_display_name = @ldap_display_name,
+    ldap_host = @ldap_host,
+    ldap_port = @ldap_port,
+    ldap_encryption = @ldap_encryption,
+    ldap_bind_dn = @ldap_bind_dn,
+    ldap_bind_password_encrypted = @ldap_bind_password_encrypted,
+    ldap_base_dn = @ldap_base_dn,
+    ldap_user_filter = @ldap_user_filter,
+    ldap_attr_id = @ldap_attr_id,
+    ldap_attr_username = @ldap_attr_username,
+    ldap_attr_email = @ldap_attr_email,
+    ldap_attr_first_name = @ldap_attr_first_name,
+    ldap_attr_last_name = @ldap_attr_last_name,
+    ldap_tls_skip_verify = @ldap_tls_skip_verify,
+    cas_enabled = @cas_enabled,
+    cas_display_name = @cas_display_name,
+    cas_base_url = @cas_base_url,
+    cas_version = @cas_version,
+    cas_attr_email = @cas_attr_email,
+    cas_attr_first_name = @cas_attr_first_name,
+    cas_attr_last_name = @cas_attr_last_name,
+    cas_email_domain_fallback = @cas_email_domain_fallback,
     updated_at = NOW()
 WHERE id = 1
-RETURNING registration_mode, allowed_email_domains, google_oauth_enabled, google_client_id,
-       google_client_secret_encrypted, updated_at;
+RETURNING registration_mode, allowed_email_domains,
+       google_oauth_enabled, google_client_id, google_client_secret_encrypted,
+       oidc_enabled, oidc_display_name, oidc_issuer_url, oidc_client_id,
+       oidc_client_secret_encrypted, oidc_scopes,
+       ldap_enabled, ldap_display_name, ldap_host, ldap_port, ldap_encryption,
+       ldap_bind_dn, ldap_bind_password_encrypted, ldap_base_dn, ldap_user_filter,
+       ldap_attr_id, ldap_attr_username, ldap_attr_email, ldap_attr_first_name,
+       ldap_attr_last_name, ldap_tls_skip_verify,
+       cas_enabled, cas_display_name, cas_base_url, cas_version,
+       cas_attr_email, cas_attr_first_name, cas_attr_last_name, cas_email_domain_fallback,
+       updated_at;
 
 -- name: GetOAuthIdentityUserID :one
 -- The account a provider's user belongs to. One whose account was deleted

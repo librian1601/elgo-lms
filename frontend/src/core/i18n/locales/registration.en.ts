@@ -16,6 +16,17 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'auth.forgotPasswordLink': 'Forgot password?',
   'auth.or': 'or',
   'auth.continueWithGoogle': 'Continue with Google',
+  'auth.continueWithProvider': 'Continue with {name}',
+  'auth.signInMethodAria': 'Choose sign-in method',
+  'auth.localAccountTab': 'Local account',
+  'auth.ldapUsernameLabel': 'Directory username or email',
+  'auth.ldapUsernamePlaceholder': 'Enter your directory username…',
+  'auth.ldap.invalidCredentials': 'The directory username or password is incorrect.',
+  'auth.ldap.disabled': 'Signing in via LDAP / Active Directory is currently disabled.',
+  'auth.ldap.unavailable':
+    'The LDAP directory server cannot be reached right now. Try again shortly.',
+  'auth.ldap.registrationClosed':
+    'No portal account exists for this directory user, and self-registration is closed. Contact an administrator.',
 
   // Forgot & reset password
   'auth.forgot.title': 'Forgot password',
@@ -73,7 +84,21 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'oauth.error.domain':
     'Registration is only for email addresses of certain domains. Choose a Google account of an allowed domain.',
   'oauth.error.identityConflict':
-    'The portal account with this email address is already linked to another Google account. Contact a portal administrator.',
+    'The portal account with this email address is already linked to another external identity. Contact a portal administrator.',
+  'oauth.error.oidcDisabled': 'Generic OIDC sign-in is not available on this portal at the moment.',
+  'oauth.error.oidcUnavailable':
+    'The OIDC identity provider cannot be reached right now. Try again in a moment.',
+  'oauth.error.oidcFailed':
+    'OIDC authentication did not succeed. Try again or contact a portal administrator.',
+  'oauth.error.casDisabled': 'CAS SSO sign-in is not available on this portal at the moment.',
+  'oauth.error.casUnavailable':
+    'The CAS authentication server cannot be reached right now. Try again in a moment.',
+  'oauth.error.casFailed':
+    'CAS authentication did not succeed. Try again or contact a portal administrator.',
+  'oauth.error.invalidTicket':
+    'This CAS ticket is invalid or has expired. Start again from the sign-in page.',
+  'oauth.error.providerError':
+    'The identity provider returned an authentication error. Try again or contact an administrator.',
 
   // Asking for another verification email
   'resend.action': 'Resend verification email',
@@ -242,8 +267,8 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
   'admin.auth.googleRedirectUri': 'Authorized Redirect URI',
   'admin.auth.googleRedirectHint':
     'Paste this address in the Google Cloud Console, in an OAuth client of the type Web application.',
-  'admin.auth.googleRedirectMismatch':
-    'Your browser reaches the API at {address}, which differs from the address above. Signing in with Google will fail until API_ORIGIN in the server configuration matches.',
+  'admin.auth.redirectOriginMismatch':
+    'Your browser reaches the API at {address}, which differs from the address above. Signing in with {provider} will fail until API_ORIGIN in the server configuration matches.',
   'admin.auth.googleCopy': 'Copy',
   'admin.auth.googleCopied': 'Copied',
   'admin.auth.googleCopyFailed':
@@ -259,6 +284,111 @@ export const registrationEnMessages: RegistrationTranslationDictionary = {
     'The stored Client Secret can no longer be read, usually because JWT_SECRET has changed. Signing in with Google is inactive until you enter it again.',
   'admin.auth.googleIdMissing': 'Enter the Client ID to enable Google.',
   'admin.auth.googleSecretMissing': 'Enter the Client Secret to enable Google.',
+  'admin.auth.validationError': 'Please review the highlighted fields before saving.',
+  'admin.auth.tabsAria': 'Choose authentication provider',
+  'admin.auth.tabRegistration': 'Self-Registration',
+  'admin.auth.tabGoogle': 'Google OAuth 2',
+  'admin.auth.tabOidc': 'Generic OIDC',
+  'admin.auth.tabLdap': 'LDAP / AD',
+  'admin.auth.tabCas': 'CAS',
+  'admin.auth.displayName': 'Button display name',
+  'admin.auth.errInvalidUrl': 'Enter a valid http:// or https:// URL without spaces or query parameters.',
+  'admin.auth.attrMappingHeading': 'User attribute mapping',
+  'admin.auth.attrEmail': 'Email attribute',
+  'admin.auth.attrFirstName': 'First name attribute',
+  'admin.auth.attrLastName': 'Last name attribute',
+
+  // Generic OIDC settings
+  'admin.auth.oidcHeading': 'Generic OpenID Connect (OIDC)',
+  'admin.auth.oidcDesc':
+    'Connect Microsoft Entra ID, Keycloak, Google Workspace, Okta, or any OIDC 1.0 provider using PKCE (S256) and JWKS verification.',
+  'admin.auth.oidcEnabled': 'Enable Generic OIDC',
+  'admin.auth.oidcEnabledHint': 'Shows the OIDC SSO button on the sign-in and registration pages.',
+  'admin.auth.oidcSecretUnreadable':
+    'The stored OIDC Client Secret can no longer be decrypted (usually because JWT_SECRET changed). Re-enter or clear the secret.',
+  'admin.auth.oidcRedirectUri': 'OIDC Redirect URI',
+  'admin.auth.oidcRedirectHint':
+    'Register this exact Redirect URI in your identity provider’s OIDC application.',
+  'admin.auth.oidcScopes': 'Scopes',
+  'admin.auth.oidcScopesHint': 'Space-separated scopes; must include openid.',
+  'admin.auth.oidcIssuerUrl': 'Issuer URL',
+  'admin.auth.oidcIssuerHint':
+    'Base issuer URL serving /.well-known/openid-configuration (without a trailing slash).',
+  'admin.auth.oidcClientId': 'Client ID',
+  'admin.auth.oidcClientSecret': 'Client Secret (optional for public PKCE clients)',
+  'admin.auth.oidcSecretHint': 'Stored encrypted with AES-256-GCM and never shown again.',
+  'admin.auth.oidcIssuerMissing': 'Enter the Issuer URL to enable Generic OIDC.',
+  'admin.auth.oidcClientIdMissing': 'Enter the Client ID to enable Generic OIDC.',
+  'admin.auth.oidcScopesMissingOpenid': 'Scopes must include openid.',
+  'admin.auth.oidcTestTitle': 'Test OIDC Connection',
+  'admin.auth.oidcTestHint':
+    'Verifies OIDC Discovery and JWKS signing keys using the currently saved settings.',
+  'admin.auth.oidcTestAction': 'Test OIDC Connection',
+  'admin.auth.oidcTestNeedsIssuer': 'Save an Issuer URL before testing.',
+  'admin.auth.oidcTestSuccess': 'OIDC Discovery & JWKS verified successfully.',
+  'admin.auth.oidcTestFailed': 'OIDC connection test failed.',
+
+  // LDAP / Active Directory settings
+  'admin.auth.ldapHeading': 'LDAP / Active Directory',
+  'admin.auth.ldapDesc':
+    'Allow institutional members to sign in with directory credentials. Search filters escape user input automatically to prevent LDAP injection.',
+  'admin.auth.ldapEnabled': 'Enable LDAP / Active Directory',
+  'admin.auth.ldapEnabledHint': 'Shows the institutional directory sign-in tab on the login page.',
+  'admin.auth.ldapPasswordUnreadable':
+    'The stored LDAP Bind Password can no longer be decrypted (usually because JWT_SECRET changed). Re-enter or clear the password.',
+  'admin.auth.ldapHost': 'LDAP Host',
+  'admin.auth.ldapPort': 'Port',
+  'admin.auth.ldapEncryption': 'Connection encryption',
+  'admin.auth.ldapEncLdaps': 'LDAPS (TLS from start, usually port 636)',
+  'admin.auth.ldapEncStarttls': 'StartTLS (usually port 389)',
+  'admin.auth.ldapEncNone': 'No encryption (trusted local network only)',
+  'admin.auth.ldapTlsSkipVerify': 'Skip TLS certificate verification',
+  'admin.auth.ldapTlsSkipVerifyHint':
+    'Enable only if your directory uses a self-signed certificate on an internal network.',
+  'admin.auth.ldapTlsSkipVerifyWarning':
+    'Security warning: skipping TLS certificate verification exposes credentials to Man-in-the-Middle attacks. Install a trusted CA certificate in production.',
+  'admin.auth.ldapDirectoryHeading': 'Service Bind & Directory Search',
+  'admin.auth.ldapDirectoryDesc':
+    'Service Bind DN is optional for searching; user passwords are always verified by re-binding as the discovered user DN.',
+  'admin.auth.ldapBindDn': 'Bind DN (optional)',
+  'admin.auth.ldapBindDnHint': 'Leave empty if your directory permits anonymous user search.',
+  'admin.auth.ldapBindPassword': 'Bind Password',
+  'admin.auth.ldapBaseDn': 'Base DN',
+  'admin.auth.ldapUserFilter': 'User search filter',
+  'admin.auth.ldapUserFilterHint':
+    'Must contain the {{username}} placeholder, escaped automatically per RFC 4515.',
+  'admin.auth.ldapAttrId': 'Permanent ID attribute (falls back to DN)',
+  'admin.auth.ldapAttrUsername': 'Username attribute',
+  'admin.auth.ldapHostMissing': 'Enter the LDAP host to enable LDAP.',
+  'admin.auth.ldapPortInvalid': 'Port must be a whole number between 1 and 65535.',
+  'admin.auth.ldapBaseDnMissing': 'Enter the Base DN to enable LDAP.',
+  'admin.auth.ldapFilterMissingToken': 'User filter must include the {{username}} placeholder.',
+  'admin.auth.ldapTestTitle': 'Test LDAP Connection',
+  'admin.auth.ldapTestHint':
+    'Verifies TCP/TLS connectivity, service account bind, and Base DN lookup using saved settings.',
+  'admin.auth.ldapTestAction': 'Test LDAP Connection',
+  'admin.auth.ldapTestNeedsConfig': 'Save the Host, Base DN, and user filter before testing.',
+  'admin.auth.ldapTestSuccess': 'LDAP connection, bind, and Base DN verified.',
+  'admin.auth.ldapTestFailed': 'LDAP connection test failed.',
+
+  // CAS settings
+  'admin.auth.casHeading': 'CAS (Central Authentication Service)',
+  'admin.auth.casDesc':
+    'Centralized campus CAS 2.0 / 3.0 SSO with server-to-server ticket validation and strict anti-XXE XML parsing.',
+  'admin.auth.casEnabled': 'Enable CAS SSO',
+  'admin.auth.casEnabledHint': 'Shows the CAS SSO button on the sign-in and registration pages.',
+  'admin.auth.casCallbackUri': 'Service Callback URL',
+  'admin.auth.casCallbackHint':
+    'Register this exact callback URL in your CAS server’s authorized service registry.',
+  'admin.auth.casVersion': 'CAS protocol version',
+  'admin.auth.casVersion30': 'CAS 3.0 (/p3/serviceValidate + attributes)',
+  'admin.auth.casVersion20': 'CAS 2.0 (/serviceValidate)',
+  'admin.auth.casBaseUrl': 'CAS Base URL',
+  'admin.auth.casBaseUrlHint': 'Example: https://sso.campus.edu/cas (without /login).',
+  'admin.auth.casBaseUrlMissing': 'Enter the CAS Base URL to enable CAS.',
+  'admin.auth.casEmailFallback': 'Fallback email domain (optional)',
+  'admin.auth.casEmailFallbackHint':
+    'Used to derive <username>@<domain> when CAS (e.g. CAS 2.0) does not release an email attribute.',
 
   // Approval queue on the user list
   'users.tabsAria': 'Filter users by approval status',

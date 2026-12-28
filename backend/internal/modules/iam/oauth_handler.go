@@ -76,22 +76,26 @@ func (h *Handler) CompleteGoogleOAuth(ctx context.Context, request generated.Com
 // oauthResult returns the address of the page that tells the user what became of
 // signing in, and logs what an administrator may have to look into.
 func (h *Handler) oauthResult(ctx context.Context, err error) string {
+	return h.providerAuthResult(ctx, ProviderGoogle, err)
+}
+
+func (h *Handler) providerAuthResult(ctx context.Context, provider string, err error) string {
 	query := url.Values{}
 	switch {
 	case err == nil:
 		query.Set("status", "success")
-	case errors.Is(err, errOAuthCancelled):
+	case errors.Is(err, errOAuthCancelled), errors.Is(err, errOIDCCancelled):
 		query.Set("status", "cancelled")
 	case errors.Is(err, errAccountPendingApproval):
 		query.Set("status", "pending_approval")
 	default:
 		code, level := oauthErrorCode(err)
-		h.service.logger.Log(ctx, level, "sign-in with google failed",
-			slog.String("code", code), slog.Any("error", err))
+		h.service.logger.Log(ctx, level, "external sign-in failed",
+			slog.String("provider", provider), slog.String("code", code), slog.Any("error", err))
 		query.Set("status", "error")
 		query.Set("code", code)
 	}
-	return h.service.google.FrontendOrigin + oauthResultPath + "?" + query.Encode()
+	return h.service.frontendOrigin() + oauthResultPath + "?" + query.Encode()
 }
 
 // oauthErrorCode is the code the frontend explains to the user, and how much the
@@ -102,7 +106,7 @@ func oauthErrorCode(err error) (string, slog.Level) {
 	var unavailable *apperr.UnavailableError
 	switch {
 	case errors.As(err, &denied) && denied.Code != "":
-		if errors.Is(err, errOAuthFailed) {
+		if errors.Is(err, errOAuthFailed) || errors.Is(err, errOIDCFailed) || errors.Is(err, errCASFailed) || errors.Is(err, errCASInvalid) {
 			return denied.Code, slog.LevelWarn
 		}
 		return denied.Code, slog.LevelInfo
@@ -116,10 +120,14 @@ func oauthErrorCode(err error) (string, slog.Level) {
 }
 
 // oauthStateCookie ties an attempt to the browser that started it. Lax cookies
-// come along when Google sends the browser back.
+// come along when the identity provider sends the browser back.
 func (h *Handler) oauthStateCookie(state string, maxAge int) string {
+	return h.stateCookie(oauthStateCookieName, oauthStateCookiePath, state, maxAge)
+}
+
+func (h *Handler) stateCookie(name, path, state string, maxAge int) string {
 	cookie := http.Cookie{ //nolint:gosec // G124: Secure is off only outside production, which is plain HTTP
-		Name: oauthStateCookieName, Value: state, Path: oauthStateCookiePath, MaxAge: maxAge,
+		Name: name, Value: state, Path: path, MaxAge: maxAge,
 		HttpOnly: true, Secure: h.secureCookie, SameSite: http.SameSiteLaxMode,
 	}
 	return cookie.String()

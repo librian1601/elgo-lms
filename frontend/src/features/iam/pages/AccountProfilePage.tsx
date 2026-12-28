@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { AuthMethod, UserDetail } from '../../../api/types.ts'
@@ -49,7 +49,17 @@ const AUTH_METHOD_LABELS: Readonly<Record<AuthMethod, TranslationKey>> = {
   manual: 'userForm.authManual',
   email: 'userForm.authEmail',
   oauth2: 'userForm.authOauth2',
+  oidc: 'userForm.authOidc',
+  ldap: 'userForm.authLdap',
+  cas: 'userForm.authCas',
   nologin: 'userForm.authNoLogin',
+}
+
+const EXTERNAL_PASSWORD_NOTES: Readonly<Partial<Record<AuthMethod, TranslationKey>>> = {
+  oauth2: 'account.profile.googlePassword',
+  oidc: 'account.profile.oidcPassword',
+  ldap: 'account.profile.ldapPassword',
+  cas: 'account.profile.casPassword',
 }
 
 /** What only an administrator changes, shown so the user knows it. */
@@ -79,12 +89,16 @@ function AccountFacts({ user }: { readonly user: UserDetail }) {
           </div>
         ))}
       </dl>
-      {user.auth_method === 'oauth2' ? (
+      {EXTERNAL_PASSWORD_NOTES[user.auth_method] !== undefined ? (
         <div className="space-y-0.5 border-t border-border pt-4">
           <p className="text-xs font-medium text-text-muted">{t('auth.password')}</p>
           <p className="flex items-start gap-2 text-sm text-foreground">
-            <GoogleIcon className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
-            {t('account.profile.googlePassword')}
+            {user.auth_method === 'oauth2' ? (
+              <GoogleIcon className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" />
+            ) : (
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
+            )}
+            {t(EXTERNAL_PASSWORD_NOTES[user.auth_method] ?? 'account.profile.googlePassword')}
           </p>
         </div>
       ) : (

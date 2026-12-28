@@ -1,6 +1,12 @@
 import { apiRequest } from '../../../api/client.ts'
-import { isAuthSettings, isSmtpSettings, isSmtpTestResponse } from './guards.ts'
+import {
+  isAuthProviderTestResponse,
+  isAuthSettings,
+  isSmtpSettings,
+  isSmtpTestResponse,
+} from './guards.ts'
 import type {
+  AuthProviderTestResponse,
   AuthSettings,
   SmtpSettings,
   SmtpTestResponse,
@@ -48,5 +54,21 @@ export function updateAuthSettings(body: UpdateAuthSettingsRequest): Promise<Aut
     auth: true,
     jsonBody: body,
     validate: isAuthSettings,
+  })
+}
+
+export function testOidcSettings(): Promise<AuthProviderTestResponse> {
+  return apiRequest<AuthProviderTestResponse>(`${AUTH_SETTINGS_PATH}/oidc/test`, {
+    method: 'POST',
+    auth: true,
+    validate: isAuthProviderTestResponse,
+  })
+}
+
+export function testLdapSettings(): Promise<AuthProviderTestResponse> {
+  return apiRequest<AuthProviderTestResponse>(`${AUTH_SETTINGS_PATH}/ldap/test`, {
+    method: 'POST',
+    auth: true,
+    validate: isAuthProviderTestResponse,
   })
 }

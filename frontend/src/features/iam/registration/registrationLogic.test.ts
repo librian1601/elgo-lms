@@ -134,6 +134,12 @@ describe('whether visitors can register', () => {
     registration_mode: 'open',
     smtp_configured: true,
     google_oauth_enabled: false,
+    oidc_enabled: false,
+    oidc_display_name: 'Single Sign-On (OIDC)',
+    ldap_enabled: false,
+    ldap_display_name: 'LDAP / Active Directory',
+    cas_enabled: false,
+    cas_display_name: 'CAS SSO',
     allowed_email_domains: [],
     ...changes,
   })
@@ -282,6 +288,12 @@ describe('the server’s answers', () => {
       smtp_configured: true,
       allowed_email_domains: ['a.test'],
       google_oauth_enabled: false,
+      oidc_enabled: false,
+      oidc_display_name: 'Single Sign-On (OIDC)',
+      ldap_enabled: false,
+      ldap_display_name: 'LDAP / Active Directory',
+      cas_enabled: false,
+      cas_display_name: 'CAS SSO',
     }
     assert.equal(isAuthConfig(config), true)
     assert.equal(isAuthConfig({ ...config, registration_mode: 'invite' }), false)

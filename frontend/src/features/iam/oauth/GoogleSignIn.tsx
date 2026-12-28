@@ -1,7 +1,9 @@
+import { KeyRound, ShieldCheck } from 'lucide-react'
 import { API_BASE_URL } from '../../../api/types.ts'
 import { buttonClassName } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
-import { googleStartUrl } from './oauthLogic.ts'
+import type { AuthConfig } from '../registration/types.ts'
+import { casStartUrl, googleStartUrl, hasAnyRedirectProvider, oidcStartUrl } from './oauthLogic.ts'
 
 /** In the color of the text around it, so it is as legible in the dark theme. */
 export function GoogleIcon({ className }: { readonly className?: string }) {
@@ -33,6 +35,63 @@ export function GoogleSignIn({ divided = false }: GoogleSignInProps) {
         <GoogleIcon className="h-4 w-4" />
         {t('auth.continueWithGoogle')}
       </a>
+    </div>
+  )
+}
+
+export interface SsoSignInButtonsProps {
+  readonly config: AuthConfig | undefined
+  readonly divided?: boolean
+}
+
+/** Renders browser-redirect SSO buttons for every enabled provider (Google, OIDC, CAS). */
+export function SsoSignInButtons({ config, divided = false }: SsoSignInButtonsProps) {
+  const { t } = useI18n()
+  if (config === undefined || !hasAnyRedirectProvider(config)) {
+    return null
+  }
+  return (
+    <div className="space-y-3">
+      {divided && (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="text-xs text-text-muted">{t('auth.or')}</span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      )}
+      <div className="space-y-2.5">
+        {config.google_oauth_enabled && (
+          <a
+            href={googleStartUrl(API_BASE_URL)}
+            className={buttonClassName('secondary', 'md', 'w-full')}
+          >
+            <GoogleIcon className="h-4 w-4" />
+            <span>{t('auth.continueWithGoogle')}</span>
+          </a>
+        )}
+        {config.oidc_enabled && (
+          <a
+            href={oidcStartUrl(API_BASE_URL)}
+            className={buttonClassName('secondary', 'md', 'w-full')}
+          >
+            <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {t('auth.continueWithProvider', { name: config.oidc_display_name })}
+            </span>
+          </a>
+        )}
+        {config.cas_enabled && (
+          <a
+            href={casStartUrl(API_BASE_URL)}
+            className={buttonClassName('secondary', 'md', 'w-full')}
+          >
+            <KeyRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">
+              {t('auth.continueWithProvider', { name: config.cas_display_name })}
+            </span>
+          </a>
+        )}
+      </div>
     </div>
   )
 }

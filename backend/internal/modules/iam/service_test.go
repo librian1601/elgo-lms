@@ -301,7 +301,7 @@ func TestCreateUser(t *testing.T) {
 		{"blank first name", func(u *NewUser) { u.FirstName = "  " }, apperr.ErrValidation, nil},
 		{"blank last name", func(u *NewUser) { u.LastName = "" }, apperr.ErrValidation, nil},
 		{"multi-line name", func(u *NewUser) { u.LastName = "San\ntoso" }, apperr.ErrValidation, nil},
-		{"unconfigured auth method", func(u *NewUser) { u.AuthMethod = "ldap" }, apperr.ErrValidation, nil},
+		{"unconfigured auth method", func(u *NewUser) { u.AuthMethod = "shibboleth" }, apperr.ErrValidation, nil},
 		{"nologin without password", func(u *NewUser) { u.AuthMethod, u.Password = AuthNoLogin, "" },
 			nil, []string{EventUserCreated, EventRoleAssigned}},
 		{"bad email visibility", func(u *NewUser) { u.EmailVisibility = "friends" }, apperr.ErrValidation, nil},

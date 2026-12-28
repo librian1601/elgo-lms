@@ -10,8 +10,8 @@ import { useI18n } from '../../../core/i18n/index.ts'
 import { focusFirstInvalid, NO_FIELD_ERRORS, toFormError } from '../../courses/utils/format.ts'
 import { AuthPageLayout } from '../components/AuthPageLayout.tsx'
 import { ResendVerification } from '../components/ResendVerification.tsx'
-import { GoogleSignIn } from '../oauth/GoogleSignIn.tsx'
-import { canRegisterWithGoogle } from '../oauth/oauthLogic.ts'
+import { SsoSignInButtons } from '../oauth/GoogleSignIn.tsx'
+import { canRegisterWithExternalProvider, hasAnyRedirectProvider } from '../oauth/oauthLogic.ts'
 import { authConfigKey, useAuthConfigQuery, useRegisterMutation } from '../registration/hooks.ts'
 import {
   canRegister,
@@ -264,8 +264,9 @@ export function RegisterPage() {
   }
 
   const withEmail = canRegister(config)
-  const withGoogle = canRegisterWithGoogle(config)
-  if (!withEmail && !withGoogle) {
+  const withSso = config.registration_mode !== 'closed' && hasAnyRedirectProvider(config)
+  const withExternal = canRegisterWithExternalProvider(config)
+  if (!withEmail && !withExternal) {
     return (
       <AuthPageLayout title={t('register.closedTitle')}>
         <div className="space-y-5">
@@ -287,7 +288,7 @@ export function RegisterPage() {
       <div className="space-y-5">
         <RegistrationNotes config={config} />
         {withEmail && <RegisterForm config={config} onRegistered={setRegistered} />}
-        {withGoogle && <GoogleSignIn divided={withEmail} />}
+        {withSso && <SsoSignInButtons config={config} divided={withEmail} />}
 
         <div className="space-y-1.5 border-t border-border pt-5 text-sm text-text-muted">
           <p>

@@ -98,7 +98,17 @@ func (it *integration) resetRegistration(ctx context.Context, t *testing.T) {
 		`UPDATE smtp_settings SET enabled = DEFAULT, host = DEFAULT, port = DEFAULT, encryption = DEFAULT,
 			username = DEFAULT, password_encrypted = DEFAULT, from_name = DEFAULT, from_address = DEFAULT`,
 		`UPDATE auth_settings SET registration_mode = DEFAULT, allowed_email_domains = DEFAULT,
-			google_oauth_enabled = DEFAULT, google_client_id = DEFAULT, google_client_secret_encrypted = DEFAULT`,
+			google_oauth_enabled = DEFAULT, google_client_id = DEFAULT, google_client_secret_encrypted = DEFAULT,
+			oidc_enabled = DEFAULT, oidc_display_name = DEFAULT, oidc_issuer_url = DEFAULT, oidc_client_id = DEFAULT,
+			oidc_client_secret_encrypted = DEFAULT, oidc_scopes = DEFAULT,
+			ldap_enabled = DEFAULT, ldap_display_name = DEFAULT, ldap_host = DEFAULT, ldap_port = DEFAULT,
+			ldap_encryption = DEFAULT, ldap_bind_dn = DEFAULT, ldap_bind_password_encrypted = DEFAULT,
+			ldap_base_dn = DEFAULT, ldap_user_filter = DEFAULT, ldap_attr_id = DEFAULT,
+			ldap_attr_username = DEFAULT, ldap_attr_email = DEFAULT, ldap_attr_first_name = DEFAULT,
+			ldap_attr_last_name = DEFAULT, ldap_tls_skip_verify = DEFAULT,
+			cas_enabled = DEFAULT, cas_display_name = DEFAULT, cas_base_url = DEFAULT, cas_version = DEFAULT,
+			cas_attr_email = DEFAULT, cas_attr_first_name = DEFAULT, cas_attr_last_name = DEFAULT,
+			cas_email_domain_fallback = DEFAULT`,
 	} {
 		if _, err := it.pool.Exec(ctx, statement); err != nil {
 			t.Errorf("reset settings: %v", err)
@@ -113,7 +123,7 @@ func (it *integration) resetRegistrationCounters(ctx context.Context, t *testing
 	for _, rule := range []ratelimit.Rule{
 		it.limits.Register, it.limits.Resend, it.limits.ResendTo,
 		it.limits.ForgotPassword, it.limits.ForgotPasswordTo, it.limits.ResetPassword,
-		it.limits.OAuthStart,
+		it.limits.OAuthStart, it.limits.LdapLogin, it.limits.LdapLoginIP,
 	} {
 		keys = append(keys, it.scanKeys(ctx, t, ratelimit.KeyPrefix+rule.Name+":*")...)
 	}
@@ -231,8 +241,8 @@ func publicConfig(t *testing.T, it *integration) generated.AuthConfig {
 	t.Helper()
 	result := it.expect(t, http.StatusOK, call{method: http.MethodGet, path: "/api/v1/auth/config"})
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(result.body, &fields); err != nil || len(fields) != 4 {
-		t.Errorf("public config = %s (%v), want four fields", result.body, err)
+	if err := json.Unmarshal(result.body, &fields); err != nil || len(fields) != 10 {
+		t.Errorf("public config = %s (%v), want ten public fields", result.body, err)
 	}
 	return decode[generated.AuthConfig](t, result)
 }

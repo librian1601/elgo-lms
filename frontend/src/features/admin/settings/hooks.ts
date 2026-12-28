@@ -4,10 +4,13 @@ import {
   getAuthSettings,
   getSmtpSettings,
   sendSmtpTest,
+  testLdapSettings,
+  testOidcSettings,
   updateAuthSettings,
   updateSmtpSettings,
 } from './api.ts'
 import type {
+  AuthProviderTestResponse,
   AuthSettings,
   SmtpSettings,
   SmtpTestResponse,
@@ -57,5 +60,17 @@ export function useUpdateAuthSettingsMutation() {
       client.setQueryData(authSettingsKey, saved)
       void client.invalidateQueries({ queryKey: authConfigKey })
     },
+  })
+}
+
+export function useTestOidcSettingsMutation() {
+  return useMutation<AuthProviderTestResponse, Error, void>({
+    mutationFn: () => testOidcSettings(),
+  })
+}
+
+export function useTestLdapSettingsMutation() {
+  return useMutation<AuthProviderTestResponse, Error, void>({
+    mutationFn: () => testLdapSettings(),
   })
 }
