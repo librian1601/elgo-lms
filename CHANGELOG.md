@@ -25,6 +25,7 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - **Password reset flow** at `/forgot-password` and `/reset-password` (`POST /api/v1/auth/forgot-password` and `/reset-password`): single-use 1-hour SHA-256 hashed tokens delivered via SMTP, per-IP and per-email rate limiting, zero account enumeration, forced-password-change reset, and full revocation of existing refresh tokens.
 - **Admin-editable Legal Pages** (`/privacy`, `/terms`, and Site Administration → General → **Legal Pages** at `/admin/general/legal`): bilingual (`id`/`en`) rich-text Privacy Policy and Terms of Service sanitized server-side via `bluemonday` and linked from public footers, sign-in, and registration screens.
 - **Enterprise Auth Providers** at `/admin/people/auth` (**Generic OIDC**, **LDAP / Active Directory**, and **CAS 2.0 / 3.0**): configurable alongside Google OAuth 2 with AES-256-GCM encrypted write-only secrets, live OIDC Discovery/JWKS and LDAP connectivity tests, shared verified account linking and registration-mode provisioning, LDAP injection & empty-password bind protection, XXE-hardened CAS XML ticket validation, local-login / forgot-password isolation for external accounts, and selectable `oidc`/`ldap`/`cas` user auth methods.
+- **Playwright Frontend E2E QA Suite** (`make test-e2e` and CI `e2e` job): runs 4 end-to-end Chromium specs (`frontend/e2e/`) against the embedded-UI release binary (`./bin/elgo-lms`) on an isolated `elgo_lms_e2e` database and Redis DB 14 covering public legal pages + forced password change, CSV bulk user import, Edit Mode + Activity Chooser course authoring, and timed exam offline IndexedDB resilience + realtime Live Proctoring + Gradebook sync.
 - `CONTRIBUTING.md`, `SECURITY.md`, this changelog, GitHub issue forms and a pull request template.
 - `.dockerignore`, so host `node_modules`, build output, local uploads and secrets stay out of Docker builds.
 - `engines.node` (`>=22.12.0`) in `frontend/package.json`, matching CI and the Dockerfile.
@@ -43,6 +44,8 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 - Forms no longer blame the connection for an error inside the app itself.
 - Background worker jobs running longer than the initial visibility lease now automatically renew their lease while active and fence completion/failure updates with an attempt token (Redis + PostgreSQL), preventing duplicate concurrent execution of long-running imports while preserving at-least-once reclaim on worker crash.
 - Blackboard and ExamView imports read each question's **points** and **explanation**, including explanations that are only an image. Both were lost before, so every question was worth 1 point. The import preview and result now show them.
+- Anonymous visits to public query-backed routes such as `/privacy` and `/terms` no longer have their initial requests cancelled when cold-boot session refresh returns `401`.
+- Signing in with an account requiring a forced password change (`force_password_change = true`) now redirects cleanly to `/account/change-password` without racing `/dashboard`.
 
 ## [1.8.1] - 2026-12-20
 

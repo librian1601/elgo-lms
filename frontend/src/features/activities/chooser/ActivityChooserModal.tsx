@@ -309,6 +309,7 @@ export function ActivityChooserModal({
                 return (
                   <li
                     key={mod.type}
+                    data-module-type={mod.type}
                     className="group relative flex flex-col rounded-md border border-border bg-bg/50 p-3.5 transition-[border-color,background-color] duration-150 hover:border-primary/50 hover:bg-surface-muted/60 motion-reduce:transition-none"
                   >
                     <button

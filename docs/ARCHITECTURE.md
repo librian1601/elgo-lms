@@ -299,6 +299,7 @@ The frontend is a strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: 
 - **Email Verification Page:** a verification link works once, so `/verify-email` sends its token through a TanStack Query entry that never expires and does not take the abort signal. Both mounts of React StrictMode share that one request (`verifyEmailOptions`, covered by a unit test).
 - **Defense-in-Depth HTML Sanitization:** Authored and imported HTML is sanitized on write via `platform/sanitize` (`bluemonday`) and sanitized again on render via `SafeContent` (`DOMPurify`).
 - **Privacy & Compliance:** `force_password_change` API + SPA gating, `email_visibility` projection across all user lists and proctoring views, OWASP CSV formula-injection neutralization across all exports, and strict zero-token browser storage policy.
+- **End-to-End Browser QA (`make test-e2e`):** Playwright Chromium specs in `frontend/e2e/` (`tsconfig.e2e.json`, excluded from `vite build`) run against the embedded-UI single binary (`./bin/elgo-lms`) on an isolated `elgo_lms_e2e` database (`backend/cmd/e2e-env`) and Redis DB `14`, exercising public legal pages + forced password change, CSV bulk user import, Edit Mode + Activity Chooser authoring, and dual-context timed exams with IndexedDB offline resilience, realtime WebSocket Live Proctoring, and Gradebook synchronization (also wired into the CI `e2e` job in `.github/workflows/ci.yml`).
 
 ---
 

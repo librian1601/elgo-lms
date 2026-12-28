@@ -3,7 +3,12 @@ import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError, isRecord } from '../../../api/types.ts'
 import { Button, buttonClassName, cn, Input } from '../../../components/ui/index.ts'
-import { loginWithCredentials, loginWithLdap, useAuthStore } from '../../../core/auth/index.ts'
+import {
+  loginWithCredentials,
+  loginWithLdap,
+  passwordChangeRedirect,
+  useAuthStore,
+} from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { AuthPageLayout } from '../components/AuthPageLayout.tsx'
 import { ResendVerification } from '../components/ResendVerification.tsx'
@@ -109,12 +114,13 @@ export function LoginPage() {
     setIsSubmitting(true)
 
     try {
-      if (effectiveMode === 'ldap') {
-        await loginWithLdap({ username: login.trim(), password })
-      } else {
-        await loginWithCredentials({ login: login.trim(), password })
-      }
-      void navigate(redirectTarget, { replace: true })
+      const me =
+        effectiveMode === 'ldap'
+          ? await loginWithLdap({ username: login.trim(), password })
+          : await loginWithCredentials({ login: login.trim(), password })
+      const destination =
+        passwordChangeRedirect(me.force_password_change, redirectTarget) ?? redirectTarget
+      void navigate(destination, { replace: true })
     } catch (error: unknown) {
       const code = error instanceof ApiError ? error.code : ''
       const refusal =
