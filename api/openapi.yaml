@@ -5799,6 +5799,124 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/quizzes/{id}/reports/analysis:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: getQuizAnalysisReport
+      summary: Compute psychometric item analysis and exam report for a quiz
+      description: >-
+        Requires `quiz:grade` or `quiz:manage` on the activity. Computes exam
+        summary statistics, a 10-bucket score distribution histogram, per-section
+        (sub-test) and per-category performance summaries, and per-item
+        psychometrics (facility index, corrected item-total correlation,
+        upper-lower 27% discrimination index, and option/distractor
+        distributions). Always excludes teacher previews and in-progress
+        attempts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: attempt_scope
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/QuizReportAttemptScope"
+        - $ref: "#/components/parameters/GroupFilter"
+      responses:
+        "200":
+          description: Complete quiz item analysis and exam report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizAnalysisReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/quizzes/{id}/reports/export:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags:
+        - Quiz attempts
+      operationId: exportQuizReport
+      summary: Export quiz exam results and item analysis as CSV, XLSX, or PDF
+      description: >-
+        Requires `quiz:grade` or `quiz:manage` on the activity. Exports a
+        formula-safe CSV, a 3-sheet native XLSX workbook (Summary, Participant
+        Results, Item Analysis), or a Pure-Go printable PDF report. Always
+        excludes teacher previews and in-progress attempts.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: Export format (`csv`, `xlsx`, or `pdf`). Required at runtime.
+          schema:
+            $ref: "#/components/schemas/QuizReportExportFormat"
+        - name: attempt_scope
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/QuizReportAttemptScope"
+        - $ref: "#/components/parameters/GroupFilter"
+      responses:
+        "200":
+          description: Exported exam report file
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/quizzes/{id}/attempts/export:
     parameters:
       - name: id
@@ -16520,143 +16638,6 @@ components:
         - code
         - title
       properties:
-        category_id:
-          type: string
-          format: uuid
-        code:
-          type: string
-          description: Unique among courses, ignoring case.
-          minLength: 1
-          maxLength: 50
-        id_number:
-          type: string
-          description: Optional institutional ID number, unique among active courses ignoring case.
-          maxLength: 100
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        short_name:
-          type: string
-          maxLength: 100
-        summary:
-          type: string
-          maxLength: 32768
-        visibility:
-          $ref: "#/components/schemas/CourseVisibility"
-        visible:
-          type: boolean
-          description: Defaults to true.
-        start_date:
-          type: string
-          format: date-time
-        end_date:
-          type: string
-          format: date-time
-        course_format:
-          $ref: "#/components/schemas/CourseFormat"
-        hidden_sections:
-          $ref: "#/components/schemas/CourseHiddenSections"
-        course_layout:
-          $ref: "#/components/schemas/CourseLayout"
-        force_language:
-          $ref: "#/components/schemas/CourseForceLanguage"
-        announcements_count:
-          type: integer
-          minimum: 0
-          maximum: 10
-          description: Defaults to 5.
-        show_grades:
-          type: boolean
-          description: Defaults to true.
-        show_activity_dates:
-          type: boolean
-          description: Defaults to true.
-        max_upload_bytes:
-          type: integer
-          format: int64
-          minimum: 1
-          maximum: 26214400
-          description: Defaults to 26214400 (25 MiB). Must not exceed the site limit.
-        completion_enabled:
-          type: boolean
-          description: Defaults to false.
-        show_completion_conditions:
-          type: boolean
-          description: Defaults to true.
-        group_mode:
-          $ref: "#/components/schemas/CourseGroupMode"
-        force_group_mode:
-          type: boolean
-          description: Defaults to false.
-        tags:
-          type: array
-          maxItems: 30
-          items:
-            type: string
-            maxLength: 50
-        self_enrol_enabled:
-          type: boolean
-          default: false
-        enrollment_key:
-          type: string
-          maxLength: 128
-        max_students:
-          type: integer
-          minimum: 1
-
-    UpdateCourseRequest:
-      type: object
-      additionalProperties: false
-      description: Omitted fields are left unchanged.
-      properties:
-        category_id:
-          type: string
-          format: uuid
-        code:
-          type: string
-          minLength: 1
-          maxLength: 50
-        id_number:
-          type: string
-          maxLength: 100
-          nullable: true
-          description: null or an empty string clears the ID number.
-        title:
-          type: string
-          minLength: 1
-          maxLength: 200
-        short_name:
-          type: string
-          maxLength: 100
-        summary:
-          type: string
-          maxLength: 32768
-        visibility:
-          $ref: "#/components/schemas/CourseVisibility"
-        visible:
-          type: boolean
-        start_date:
-          type: string
-          format: date-time
-          nullable: true
-          description: null clears the start date.
-        end_date:
-          type: string
-          format: date-time
-          nullable: true
-          description: null clears the end date.
-        course_format:
-          $ref: "#/components/schemas/CourseFormat"
-        hidden_sections:
-          $ref: "#/components/schemas/CourseHiddenSections"
-        course_layout:
-          $ref: "#/components/schemas/CourseLayout"
-        force_language:
-          $ref: "#/components/schemas/CourseForceLanguage"
-        announcements_count:
-          type: integer
-          minimum: 0
           maximum: 10
         show_grades:
           type: boolean
@@ -22851,6 +22832,488 @@ components:
           minimum: 0
           maximum: 50
           description: 0 puts every question on page 1.
+
+    QuizReportAttemptScope:
+      type: string
+      enum:
+        - effective
+        - all
+        - first
+        - last
+      x-enum-varnames:
+        - ReportScopeEffective
+        - ReportScopeAll
+        - ReportScopeFirst
+        - ReportScopeLast
+      description: >-
+        Which finished non-preview attempts enter the analysis: `effective`
+        (one per participant according to `grading_method`; for `average`,
+        selects each participant's latest graded attempt to avoid duplicating
+        participants in item statistics), `first`, `last`, or `all`.
+
+    QuizReportExportFormat:
+      type: string
+      enum:
+        - csv
+        - xlsx
+        - pdf
+      x-enum-varnames:
+        - ReportFormatCSV
+        - ReportFormatXLSX
+        - ReportFormatPDF
+
+    QuizAnalysisReport:
+      type: object
+      additionalProperties: false
+      required:
+        - quiz_id
+        - course_id
+        - quiz_title
+        - course_title
+        - institution_name
+        - grading_method
+        - attempt_scope
+        - effective_rule_note
+        - generated_at
+        - summary
+        - histogram
+        - sections
+        - categories
+        - items
+      properties:
+        quiz_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        quiz_title:
+          type: string
+        course_title:
+          type: string
+        institution_name:
+          type: string
+        grading_method:
+          $ref: "#/components/schemas/QuizGradingMethod"
+        attempt_scope:
+          $ref: "#/components/schemas/QuizReportAttemptScope"
+        effective_rule_note:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/QuizAnalysisSummary"
+        histogram:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizScoreBucket"
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizSectionAnalysis"
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizCategoryAnalysis"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizItemAnalysis"
+
+    QuizAnalysisSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - unique_participants
+        - analyzed_attempts
+        - graded_attempts
+        - pending_grading_attempts
+        - max_score
+        - passing_score
+        - mean
+        - median
+        - std_dev
+        - min_score
+        - max_achieved_score
+        - p25
+        - p75
+        - avg_duration_seconds
+        - passed_count
+        - pass_rate
+        - all_sections_passed_count
+        - all_sections_pass_rate
+      properties:
+        unique_participants:
+          type: integer
+        analyzed_attempts:
+          type: integer
+        graded_attempts:
+          type: integer
+        pending_grading_attempts:
+          type: integer
+        max_score:
+          type: number
+          format: double
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+        mean:
+          type: number
+          format: double
+          nullable: true
+        median:
+          type: number
+          format: double
+          nullable: true
+        std_dev:
+          type: number
+          format: double
+          nullable: true
+        min_score:
+          type: number
+          format: double
+          nullable: true
+        max_achieved_score:
+          type: number
+          format: double
+          nullable: true
+        p25:
+          type: number
+          format: double
+          nullable: true
+        p75:
+          type: number
+          format: double
+          nullable: true
+        avg_duration_seconds:
+          type: number
+          format: double
+          nullable: true
+        passed_count:
+          type: integer
+          nullable: true
+        pass_rate:
+          type: number
+          format: double
+          nullable: true
+        all_sections_passed_count:
+          type: integer
+          nullable: true
+        all_sections_pass_rate:
+          type: number
+          format: double
+          nullable: true
+
+    QuizScoreBucket:
+      type: object
+      additionalProperties: false
+      required:
+        - index
+        - min_pct
+        - max_pct
+        - min_score
+        - max_score
+        - count
+      properties:
+        index:
+          type: integer
+        min_pct:
+          type: integer
+        max_pct:
+          type: integer
+        min_score:
+          type: number
+          format: double
+        max_score:
+          type: number
+          format: double
+        count:
+          type: integer
+
+    QuizSectionAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+        - section_id
+        - title
+        - position
+        - question_count
+        - max_points
+        - passing_score
+        - participant_count
+        - mean_score
+        - median_score
+        - min_score
+        - max_score
+        - mean_pct
+        - passed_count
+        - pass_rate
+      properties:
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+        position:
+          type: integer
+        question_count:
+          type: integer
+        max_points:
+          type: number
+          format: double
+        passing_score:
+          type: number
+          format: double
+          nullable: true
+        participant_count:
+          type: integer
+        mean_score:
+          type: number
+          format: double
+          nullable: true
+        median_score:
+          type: number
+          format: double
+          nullable: true
+        min_score:
+          type: number
+          format: double
+          nullable: true
+        max_score:
+          type: number
+          format: double
+          nullable: true
+        mean_pct:
+          type: number
+          format: double
+          nullable: true
+        passed_count:
+          type: integer
+          nullable: true
+        pass_rate:
+          type: number
+          format: double
+          nullable: true
+
+    QuizCategoryAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+        - category_id
+        - name
+        - question_count
+        - response_count
+        - mean_pct
+      properties:
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+        question_count:
+          type: integer
+        response_count:
+          type: integer
+        mean_pct:
+          type: number
+          format: double
+          nullable: true
+
+    QuizOptionDistribution:
+      type: object
+      additionalProperties: false
+      required:
+        - option_id
+        - label
+        - text_preview
+        - is_correct
+        - weight
+        - selected_count
+        - selected_pct
+        - upper_pct
+        - lower_pct
+        - avg_total_score
+      properties:
+        option_id:
+          type: string
+        label:
+          type: string
+        text_preview:
+          type: string
+        is_correct:
+          type: boolean
+        weight:
+          type: number
+          format: double
+          nullable: true
+        selected_count:
+          type: integer
+        selected_pct:
+          type: number
+          format: double
+        upper_pct:
+          type: number
+          format: double
+          nullable: true
+        lower_pct:
+          type: number
+          format: double
+          nullable: true
+        avg_total_score:
+          type: number
+          format: double
+          nullable: true
+
+    QuizShortAnswerTopEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - text
+        - count
+        - is_correct
+      properties:
+        text:
+          type: string
+        count:
+          type: integer
+        is_correct:
+          type: boolean
+
+    QuizShortAnswerStats:
+      type: object
+      additionalProperties: false
+      required:
+        - correct_count
+        - incorrect_count
+        - unanswered_count
+        - top_answers
+      properties:
+        correct_count:
+          type: integer
+        incorrect_count:
+          type: integer
+        unanswered_count:
+          type: integer
+        top_answers:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizShortAnswerTopEntry"
+
+    QuizEssayStats:
+      type: object
+      additionalProperties: false
+      required:
+        - graded_count
+        - ungraded_count
+        - mean_score
+        - min_score
+        - max_score
+      properties:
+        graded_count:
+          type: integer
+        ungraded_count:
+          type: integer
+        mean_score:
+          type: number
+          format: double
+          nullable: true
+        min_score:
+          type: number
+          format: double
+          nullable: true
+        max_score:
+          type: number
+          format: double
+          nullable: true
+
+    QuizItemAnalysis:
+      type: object
+      additionalProperties: false
+      required:
+        - question_id
+        - position
+        - section_id
+        - section_title
+        - category_id
+        - category_name
+        - kind
+        - prompt_preview
+        - max_points
+        - shown_count
+        - answered_count
+        - unanswered_count
+        - graded_count
+        - correct_count
+        - facility_index
+        - discrimination_r
+        - discrimination_d27
+        - options
+        - short_answer_stats
+        - essay_stats
+      properties:
+        question_id:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        section_id:
+          type: string
+          format: uuid
+          nullable: true
+        section_title:
+          type: string
+          nullable: true
+        category_id:
+          type: string
+          format: uuid
+          nullable: true
+        category_name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/QuestionKind"
+        prompt_preview:
+          type: string
+        max_points:
+          type: number
+          format: double
+        shown_count:
+          type: integer
+        answered_count:
+          type: integer
+        unanswered_count:
+          type: integer
+        graded_count:
+          type: integer
+        correct_count:
+          type: integer
+        facility_index:
+          type: number
+          format: double
+          nullable: true
+        discrimination_r:
+          type: number
+          format: double
+          nullable: true
+        discrimination_d27:
+          type: number
+          format: double
+          nullable: true
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizOptionDistribution"
+        short_answer_stats:
+          allOf:
+            - $ref: "#/components/schemas/QuizShortAnswerStats"
+          nullable: true
+        essay_stats:
+          allOf:
+            - $ref: "#/components/schemas/QuizEssayStats"
+          nullable: true
 
     QuizAttemptStats:
       type: object

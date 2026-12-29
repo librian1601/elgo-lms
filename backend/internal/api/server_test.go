@@ -163,8 +163,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// cas/callback are public).
 	// 326 before the 5 protected operations of M7-05: delete quiz attempt,
 	// bulk-delete quiz attempts, clone course, export .elgo backup, and restore .elgo backup.
-	if protected != 331 {
-		t.Errorf("protected routes = %d, want 331", protected)
+	// 331 before the 2 protected operations of M7-06: quiz item analysis report
+	// and exam report export (CSV/XLSX/PDF).
+	if protected != 333 {
+		t.Errorf("protected routes = %d, want 333", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

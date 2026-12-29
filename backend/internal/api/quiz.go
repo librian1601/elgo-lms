@@ -169,3 +169,41 @@ func (m QuizCourseMedia) Store(ctx context.Context, actorID, courseID uuid.UUID,
 func (m QuizCourseMedia) Delete(ctx context.Context, mediaID uuid.UUID) error {
 	return m.activities.DeleteCourseMedia(ctx, mediaID)
 }
+
+// QuizReportContext supplies institution branding and course titles to quiz
+// exam reports without cross-module SQL joins.
+type QuizReportContext struct {
+	theme   ThemeConfig
+	courses CourseGetter
+}
+
+var _ quiz.ReportContext = QuizReportContext{}
+
+// NewQuizReportContext creates a QuizReportContext.
+func NewQuizReportContext(themes ThemeConfig, courses CourseGetter) QuizReportContext {
+	return QuizReportContext{theme: themes, courses: courses}
+}
+
+// InstitutionName implements quiz.ReportContext.
+func (r QuizReportContext) InstitutionName(ctx context.Context) (string, error) {
+	if r.theme == nil {
+		return "", nil
+	}
+	cfg, err := r.theme.Get(ctx)
+	if err != nil {
+		return "", fmt.Errorf("api.QuizReportContext.InstitutionName: %w", err)
+	}
+	return cfg.InstitutionName, nil
+}
+
+// CourseTitle implements quiz.ReportContext.
+func (r QuizReportContext) CourseTitle(ctx context.Context, courseID uuid.UUID) (string, error) {
+	if r.courses == nil {
+		return "", nil
+	}
+	c, err := r.courses.GetCourse(ctx, courseID)
+	if err != nil {
+		return "", fmt.Errorf("api.QuizReportContext.CourseTitle: %w", err)
+	}
+	return c.Title, nil
+}

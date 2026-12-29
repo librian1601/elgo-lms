@@ -139,6 +139,9 @@ type Querier interface {
 	// ListAttemptsForExport lists every attempt of the filter, oldest first,
 	// without its Slots, Sections and deadline.
 	ListAttemptsForExport(ctx context.Context, quizID uuid.UUID, filter AttemptFilter) ([]Attempt, error)
+	ListFinishedQuizAttemptsForAnalysis(ctx context.Context, quizID uuid.UUID, filter AttemptFilter) ([]Attempt, error)
+	ListResponsesByAttempts(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID][]Response, error)
+	ListQuestionCategoriesByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	QuizAttemptStats(ctx context.Context, quizID uuid.UUID, scaleMax float64, filter AttemptFilter) (AttemptStats, error)
 	ListAllQuizAttempts(ctx context.Context, quizID uuid.UUID) ([]Attempt, error)
 	ListAttemptResponseStats(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID]AttemptResponseStat, error)
@@ -253,9 +256,16 @@ type CourseMedia interface {
 	Delete(ctx context.Context, mediaID uuid.UUID) error
 }
 
-// Dependencies are what a Service works with. Presence and Media are optional
-// (nil in offline/unit fixtures); Groups is required to filter attempts by
-// group.
+// ReportContext supplies optional institution and course titles for exam
+// reports without introducing cross-module SQL joins. Nil-safe in unit tests.
+type ReportContext interface {
+	InstitutionName(ctx context.Context) (string, error)
+	CourseTitle(ctx context.Context, courseID uuid.UUID) (string, error)
+}
+
+// Dependencies are what a Service works with. Presence, Media, and Reports are
+// optional (nil in offline/unit fixtures); Groups is required to filter
+// attempts by group.
 type Dependencies struct {
 	Store      Store
 	Activities Activities
@@ -269,6 +279,7 @@ type Dependencies struct {
 	Tickets    Tickets
 	Presence   PresenceStore
 	Media      CourseMedia
+	Reports    ReportContext
 	Logger     *slog.Logger
 }
 
@@ -286,6 +297,7 @@ type Service struct {
 	tickets    Tickets
 	presence   PresenceStore
 	media      CourseMedia
+	reports    ReportContext
 	logger     *slog.Logger
 	now        func() time.Time
 	shuffle    shuffleFunc
@@ -298,9 +310,15 @@ func NewService(deps Dependencies) *Service {
 		store: deps.Store, activities: deps.Activities, courses: deps.Courses,
 		enrolments: deps.Enrolments, groups: deps.Groups, directory: deps.Directory,
 		authorizer: deps.Authorizer, publisher: deps.Publisher, signals: deps.Signals,
-		tickets: deps.Tickets, presence: deps.Presence, media: deps.Media, logger: deps.Logger,
-		now: time.Now, shuffle: cryptoShuffle, pick: cryptoPick,
+		tickets: deps.Tickets, presence: deps.Presence, media: deps.Media, reports: deps.Reports,
+		logger: deps.Logger, now: time.Now, shuffle: cryptoShuffle, pick: cryptoPick,
 	}
+}
+
+// SetReportContext attaches institution and course metadata lookup for exam
+// reports after services have been constructed.
+func (s *Service) SetReportContext(rc ReportContext) {
+	s.reports = rc
 }
 
 // clock is the current time as the database stores it.

@@ -478,6 +478,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	quizService.SetReportContext(NewQuizReportContext(themeService, courseRepo))
 	siteRepo := site.NewRepository(pool)
 	siteService := site.NewService(site.Dependencies{
 		Store:      siteRepo,

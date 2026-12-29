@@ -1942,6 +1942,88 @@ func (q *Queries) ListCourseQuestionsForTransfer(ctx context.Context, courseID u
 	return items, nil
 }
 
+const listFinishedQuizAttemptsForAnalysis = `-- name: ListFinishedQuizAttemptsForAnalysis :many
+
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at,
+       COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
+       section_snapshot, section_scores, mix_sections
+FROM quiz_attempts
+WHERE quiz_id = $1
+  AND NOT is_preview
+  AND status <> 'in_progress'
+  AND (NOT $2::bool OR user_id = ANY($3::uuid[]))
+ORDER BY started_at ASC, id ASC
+`
+
+type ListFinishedQuizAttemptsForAnalysisParams struct {
+	QuizID      uuid.UUID   `json:"quiz_id"`
+	FilterUsers bool        `json:"filter_users"`
+	UserIds     []uuid.UUID `json:"user_ids"`
+}
+
+type ListFinishedQuizAttemptsForAnalysisRow struct {
+	ID              uuid.UUID  `json:"id"`
+	QuizID          uuid.UUID  `json:"quiz_id"`
+	UserID          uuid.UUID  `json:"user_id"`
+	AttemptNumber   int32      `json:"attempt_number"`
+	Status          string     `json:"status"`
+	StartedAt       time.Time  `json:"started_at"`
+	DeadlineAt      *time.Time `json:"deadline_at"`
+	SubmittedAt     *time.Time `json:"submitted_at"`
+	QuestionOrder   []byte     `json:"question_order"`
+	Score           *float64   `json:"score"`
+	MaxScore        float64    `json:"max_score"`
+	GradedAt        *time.Time `json:"graded_at"`
+	SubmitReason    string     `json:"submit_reason"`
+	IsPreview       bool       `json:"is_preview"`
+	SectionSnapshot []byte     `json:"section_snapshot"`
+	SectionScores   []byte     `json:"section_scores"`
+	MixSections     bool       `json:"mix_sections"`
+}
+
+// Psychometric item analysis & exam reports (M7-06) ---------------------------
+// Lists every finished real attempt of a quiz (excluding previews and
+// in_progress attempts) with full question_order and section scores for
+// psychometric analysis and exam report exports.
+func (q *Queries) ListFinishedQuizAttemptsForAnalysis(ctx context.Context, arg ListFinishedQuizAttemptsForAnalysisParams) ([]ListFinishedQuizAttemptsForAnalysisRow, error) {
+	rows, err := q.db.Query(ctx, listFinishedQuizAttemptsForAnalysis, arg.QuizID, arg.FilterUsers, arg.UserIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFinishedQuizAttemptsForAnalysisRow{}
+	for rows.Next() {
+		var i ListFinishedQuizAttemptsForAnalysisRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.QuizID,
+			&i.UserID,
+			&i.AttemptNumber,
+			&i.Status,
+			&i.StartedAt,
+			&i.DeadlineAt,
+			&i.SubmittedAt,
+			&i.QuestionOrder,
+			&i.Score,
+			&i.MaxScore,
+			&i.GradedAt,
+			&i.SubmitReason,
+			&i.IsPreview,
+			&i.SectionSnapshot,
+			&i.SectionScores,
+			&i.MixSections,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGradedQuizAttempts = `-- name: ListGradedQuizAttempts :many
 SELECT id, user_id, attempt_number, score, max_score, graded_at
 FROM quiz_attempts
@@ -2183,6 +2265,39 @@ func (q *Queries) ListQuestionAuthors(ctx context.Context, userIds []uuid.UUID) 
 			return nil, err
 		}
 		items = append(items, created_by)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuestionCategoriesByIDs = `-- name: ListQuestionCategoriesByIDs :many
+SELECT id, name
+FROM question_categories
+WHERE id = ANY($1::uuid[])
+`
+
+type ListQuestionCategoriesByIDsRow struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// Resolves category names for questions appearing in attempts, including
+// soft-deleted categories so historical exam reports preserve labels.
+func (q *Queries) ListQuestionCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListQuestionCategoriesByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listQuestionCategoriesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuestionCategoriesByIDsRow{}
+	for rows.Next() {
+		var i ListQuestionCategoriesByIDsRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2813,6 +2928,63 @@ func (q *Queries) ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Lis
 	items := []ListResponsesRow{}
 	for rows.Next() {
 		var i ListResponsesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AttemptID,
+			&i.QuestionID,
+			&i.Seq,
+			&i.AnswerPayload,
+			&i.IsCorrect,
+			&i.PointsAwarded,
+			&i.Feedback,
+			&i.GradedBy,
+			&i.GradedAt,
+			&i.AnsweredAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listResponsesByAttempts = `-- name: ListResponsesByAttempts :many
+SELECT id, attempt_id, question_id, seq, answer_payload, is_correct, points_awarded, feedback,
+       graded_by, graded_at, answered_at, updated_at
+FROM quiz_responses
+WHERE attempt_id = ANY($1::uuid[])
+ORDER BY attempt_id ASC, question_id ASC
+`
+
+type ListResponsesByAttemptsRow struct {
+	ID            uuid.UUID  `json:"id"`
+	AttemptID     uuid.UUID  `json:"attempt_id"`
+	QuestionID    uuid.UUID  `json:"question_id"`
+	Seq           int64      `json:"seq"`
+	AnswerPayload []byte     `json:"answer_payload"`
+	IsCorrect     *bool      `json:"is_correct"`
+	PointsAwarded *float64   `json:"points_awarded"`
+	Feedback      string     `json:"feedback"`
+	GradedBy      *uuid.UUID `json:"graded_by"`
+	GradedAt      *time.Time `json:"graded_at"`
+	AnsweredAt    time.Time  `json:"answered_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+// Batch-loads all recorded responses across a set of attempt IDs (zero N+1).
+func (q *Queries) ListResponsesByAttempts(ctx context.Context, attemptIds []uuid.UUID) ([]ListResponsesByAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listResponsesByAttempts, attemptIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListResponsesByAttemptsRow{}
+	for rows.Next() {
+		var i ListResponsesByAttemptsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.AttemptID,
