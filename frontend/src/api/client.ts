@@ -215,18 +215,24 @@ export async function apiDownload(
   options: {
     readonly accept: string
     readonly method?: 'GET' | 'POST'
+    /** Sent as the JSON body of a POST. */
+    readonly jsonBody?: unknown
     readonly signal?: AbortSignal
   },
 ): Promise<DownloadedFile> {
+  const body = options.jsonBody === undefined ? undefined : JSON.stringify(options.jsonBody)
   const request = (token: string | null): Promise<Response> => {
     const headers = new Headers({ Accept: options.accept })
+    if (body !== undefined) {
+      headers.set('Content-Type', 'application/json')
+    }
     if (token !== null) {
       headers.set('Authorization', `Bearer ${token}`)
     }
     return executeFetch(path, {
       method: options.method ?? 'GET',
       headers,
-      body: undefined,
+      body,
       credentials: undefined,
       signal: options.signal,
     })

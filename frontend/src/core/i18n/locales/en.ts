@@ -2,6 +2,7 @@ import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { adminNavEnMessages } from './adminNav.en.ts'
 import { calendarNotificationsEnMessages } from './calendarNotifications.en.ts'
+import { certificatesEnMessages } from './certificates.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
 import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
@@ -33,6 +34,7 @@ export const enMessages: TranslationDictionary = {
   ...adminNavEnMessages,
   ...legalEnMessages,
   ...calendarNotificationsEnMessages,
+  ...certificatesEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',

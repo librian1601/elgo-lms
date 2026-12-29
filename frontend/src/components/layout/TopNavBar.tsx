@@ -1,4 +1,5 @@
 import {
+  Award,
   Bell,
   BookOpen,
   ChevronDown,
@@ -28,6 +29,7 @@ import { useI18n } from '../../core/i18n/index.ts'
 import { ExtensionSlot } from '../../core/plugins/index.ts'
 import { useTheme } from '../../core/theme/index.ts'
 import { Button, buttonClassName, cn } from '../ui/index.ts'
+import { MY_CERTIFICATES_ROUTE } from '../../features/certificates/routes.ts'
 import { avatarSource } from '../../features/iam/utils/avatar.ts'
 import { ACCOUNT_PROFILE_ROUTE } from '../../features/iam/utils/routes.ts'
 import { NotificationBell } from '../../features/notifications/components/NotificationBell.tsx'
@@ -329,6 +331,15 @@ export function TopNavBar({
                         <span>{t('nav.myCourses')}</span>
                       </Link>
                       <Link
+                        to={MY_CERTIFICATES_ROUTE}
+                        role="menuitem"
+                        onClick={() => setProfileMenuPath(null)}
+                        className="flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <Award className="h-4 w-4 text-text-muted" aria-hidden="true" />
+                        <span>{t('nav.certificates')}</span>
+                      </Link>
+                      <Link
                         to="/notifications"
                         role="menuitem"
                         onClick={() => setProfileMenuPath(null)}
@@ -525,6 +536,15 @@ export function TopNavBar({
                     >
                       <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>{t('nav.myCourses')}</span>
+                    </NavLink>
+                    <NavLink
+                      to={MY_CERTIFICATES_ROUTE}
+                      end
+                      className={mobileLinkClass}
+                      onClick={() => setMobileMenuPath(null)}
+                    >
+                      <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t('nav.certificates')}</span>
                     </NavLink>
                     <NavLink
                       to="/notifications"

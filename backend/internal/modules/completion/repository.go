@@ -166,8 +166,18 @@ func (r *Repository) GetCompletion(ctx context.Context, activityID, userID uuid.
 	return toState(row), nil
 }
 
-// LockCompletion locks one user's completion row FOR UPDATE inside a transaction.
+// LockCompletion locks one user's completion FOR UPDATE inside a transaction. The
+// lock also holds when it returns apperr.ErrNotFound, so that two first signals
+// cannot overwrite each other.
 func (r *Repository) LockCompletion(ctx context.Context, activityID, userID uuid.UUID) (State, error) {
+	// A separate statement: the read below must see what the previous holder of
+	// the lock committed.
+	if err := r.q.LockActivityCompletionSlot(ctx, db.LockActivityCompletionSlotParams{
+		ActivityID: activityID.String(),
+		UserID:     userID.String(),
+	}); err != nil {
+		return State{}, fmt.Errorf("completion.LockCompletion: %w", err)
+	}
 	row, err := r.q.LockActivityCompletion(ctx, db.LockActivityCompletionParams{
 		ActivityID: activityID,
 		UserID:     userID,

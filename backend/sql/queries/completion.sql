@@ -63,6 +63,11 @@ SELECT activity_id, user_id, status, source, completed_at, metadata, updated_at
 FROM activity_completions
 WHERE activity_id = @activity_id AND user_id = @user_id;
 
+-- name: LockActivityCompletionSlot :exec
+-- Serializes the writers of one user's completion of one activity, also while the
+-- row does not exist yet and LockActivityCompletion has nothing to lock.
+SELECT pg_advisory_xact_lock(hashtextextended('completion.state:' || @activity_id::text || ':' || @user_id::text, 0));
+
 -- name: LockActivityCompletion :one
 SELECT activity_id, user_id, status, source, completed_at, metadata, updated_at
 FROM activity_completions

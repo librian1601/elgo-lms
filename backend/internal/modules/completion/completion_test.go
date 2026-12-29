@@ -1,9 +1,14 @@
 package completion
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 )
 
 func TestCreatesCycle(t *testing.T) {
@@ -108,5 +113,112 @@ func TestMeetsAutoRuleAndOutOfOrderSignals(t *testing.T) {
 	}
 	if meetsAutoRule(exactRule, Signals{Graded: true, GradePercent: pct(69.99)}) {
 		t.Fatal("69.99% must not satisfy min_grade_percent 70")
+	}
+}
+
+func TestCompletedAt(t *testing.T) {
+	t.Parallel()
+	first, second, untracked := uuid.New(), uuid.New(), uuid.New()
+	early := time.Date(2026, time.December, 1, 8, 0, 0, 0, time.UTC)
+	late := early.Add(48 * time.Hour)
+	rules := []Rule{
+		{ActivityID: first, Mode: ModeManual}, {ActivityID: second, Mode: ModeAuto}, {ActivityID: untracked, Mode: ModeNone},
+	}
+	done := func(id uuid.UUID, at time.Time) State {
+		return State{ActivityID: id, Status: StatusCompleted, CompletedAt: &at}
+	}
+	tests := []struct {
+		name   string
+		rules  []Rule
+		states []State
+		want   *time.Time
+	}{
+		{"nothing is tracked", []Rule{{ActivityID: untracked, Mode: ModeNone}}, nil, nil},
+		{"no rules", nil, []State{done(first, early)}, nil},
+		{"one is missing", rules, []State{done(first, early)}, nil},
+		{"one is incomplete", rules, []State{done(first, early), {ActivityID: second, Status: StatusIncomplete}}, nil},
+		{"all are completed", rules, []State{done(first, late), done(second, early)}, &late},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := completedAt(tc.rules, tc.states)
+			if (got == nil) != (tc.want == nil) || (got != nil && !got.Equal(*tc.want)) {
+				t.Errorf("completedAt = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// oneActivity is a course with a single activity that is completed by hand. It
+// ends the request right before the completion is saved, as a browser does when
+// the learner leaves the page.
+type oneActivity struct {
+	Store
+	Activities
+	endRequest context.CancelFunc
+	activity   ActivityInfo
+	saved      []State
+	published  []eventbus.Event
+}
+
+func (f *oneActivity) Settings(_ context.Context, courseID uuid.UUID) (CourseSettings, error) {
+	return CourseSettings{CourseID: courseID, CompletionEnabled: true}, nil
+}
+
+func (f *oneActivity) View(context.Context, uuid.UUID, uuid.UUID) (ActivityInfo, bool, error) {
+	return f.activity, false, nil
+}
+
+func (f *oneActivity) ListVisible(ctx context.Context, _, _ uuid.UUID) ([]ActivityInfo, error) {
+	return []ActivityInfo{f.activity}, ctx.Err()
+}
+
+func (f *oneActivity) GetRule(context.Context, uuid.UUID) (Rule, error) {
+	return Rule{ActivityID: f.activity.ID, Mode: ModeManual}, nil
+}
+
+func (f *oneActivity) ListRules(ctx context.Context, _ []uuid.UUID) ([]Rule, error) {
+	return []Rule{{ActivityID: f.activity.ID, Mode: ModeManual}}, ctx.Err()
+}
+
+func (f *oneActivity) GetCompletion(context.Context, uuid.UUID, uuid.UUID) (State, error) {
+	f.endRequest()
+	return State{}, apperr.ErrNotFound
+}
+
+func (f *oneActivity) UpsertCompletion(ctx context.Context, state State) (State, error) {
+	if err := ctx.Err(); err != nil {
+		return State{}, err
+	}
+	f.saved = append(f.saved, state)
+	return state, nil
+}
+
+func (f *oneActivity) ListUserCompletions(ctx context.Context, _ uuid.UUID, _ []uuid.UUID) ([]State, error) {
+	return f.saved, ctx.Err()
+}
+
+func (f *oneActivity) PublishAsync(_ context.Context, event eventbus.Event) error {
+	f.published = append(f.published, event)
+	return nil
+}
+
+func TestCompletionOutlivesItsRequest(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	course := &oneActivity{endRequest: cancel, activity: ActivityInfo{ID: uuid.New(), CourseID: uuid.New()}}
+	service := NewService(Dependencies{Store: course, Courses: course, Activities: course, Publisher: course})
+	learner := uuid.New()
+
+	if _, err := service.SetManualCompletion(ctx, learner, course.activity.ID, StatusCompleted); err != nil {
+		t.Fatalf("SetManualCompletion after the request ended: %v", err)
+	}
+	if len(course.saved) != 1 || len(course.published) != 1 {
+		t.Fatalf("saved %d completions and published %d events, want 1 and 1", len(course.saved), len(course.published))
+	}
+	event, ok := course.published[0].(CourseCompleted)
+	if !ok || event.CourseID != course.activity.CourseID || event.UserID != learner {
+		t.Errorf("published %#v", course.published[0])
 	}
 }

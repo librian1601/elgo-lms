@@ -15,6 +15,7 @@ import (
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/database"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/h5p"
@@ -114,6 +115,11 @@ type TrashH5p interface {
 	ScopeFiles(ctx context.Context, tx pgx.Tx, activityIDs []uuid.UUID) ([]h5p.ScopeFile, error)
 }
 
+// TrashCertificates is the part of the certificate module the recycle bin needs.
+type TrashCertificates interface {
+	Backgrounds(ctx context.Context, tx pgx.Tx, courseIDs []uuid.UUID) ([]certificate.StoredBackground, error)
+}
+
 // TrashQuestionBank is the part of the quiz module the recycle bin needs.
 type TrashQuestionBank interface {
 	PurgeCourseBankInTx(ctx context.Context, tx pgx.Tx, courseID uuid.UUID) error
@@ -138,6 +144,8 @@ type TrashModules struct {
 	Scorm       TrashScorm
 	H5p         TrashH5p
 	Questions   TrashQuestionBank
+
+	Certificates TrashCertificates
 }
 
 // NewTrashBins returns a bin for every entity type.
@@ -180,6 +188,9 @@ func NewTrashFileSources(m TrashModules) []trash.FileSource {
 	}
 	if m.H5p != nil {
 		sources = append(sources, h5pFiles{packages: m.H5p})
+	}
+	if m.Certificates != nil {
+		sources = append(sources, certificateFiles{certificates: m.Certificates})
 	}
 	return sources
 }
@@ -491,6 +502,20 @@ func (s courseImageFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scop
 	files := make([]trash.StoredFile, len(images))
 	for i, image := range images {
 		files[i] = trash.StoredFile{Key: image.Key, CourseID: image.CourseID}
+	}
+	return files, nil
+}
+
+type certificateFiles struct{ certificates TrashCertificates }
+
+func (s certificateFiles) Files(ctx context.Context, tx pgx.Tx, scope trash.Scope) ([]trash.StoredFile, error) {
+	backgrounds, err := s.certificates.Backgrounds(ctx, tx, scope.CourseIDs)
+	if err != nil {
+		return nil, fmt.Errorf("api.certificateFiles: %w", err)
+	}
+	files := make([]trash.StoredFile, len(backgrounds))
+	for i, background := range backgrounds {
+		files[i] = trash.StoredFile{Key: background.Key, CourseID: background.CourseID}
 	}
 	return files, nil
 }

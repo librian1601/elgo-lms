@@ -22,6 +22,11 @@ import {
   RESET_PASSWORD_ROUTE,
   VERIFY_EMAIL_ROUTE,
 } from '../../features/iam/utils/routes.ts'
+import {
+  MY_CERTIFICATES_ROUTE,
+  VERIFY_CERTIFICATE_CODE_ROUTE,
+  VERIFY_CERTIFICATE_ROUTE,
+} from '../../features/certificates/routes.ts'
 import { PRIVACY_ROUTE, TERMS_ROUTE } from '../../features/legal/routes.ts'
 import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
@@ -97,6 +102,16 @@ const DashboardPage = lazy(async () => {
 const MyCoursesPage = lazy(async () => {
   const module = await import('../../features/courses/pages/MyCoursesPage.tsx')
   return { default: module.MyCoursesPage }
+})
+
+const VerifyCertificatePage = lazy(async () => {
+  const module = await import('../../features/certificates/pages/VerifyCertificatePage.tsx')
+  return { default: module.VerifyCertificatePage }
+})
+
+const MyCertificatesPage = lazy(async () => {
+  const module = await import('../../features/certificates/pages/MyCertificatesPage.tsx')
+  return { default: module.MyCertificatesPage }
 })
 
 const CalendarPage = lazy(async () => {
@@ -626,6 +641,17 @@ const router = createBrowserRouter(
             </Suspense>
           }
         />
+        {[VERIFY_CERTIFICATE_ROUTE, VERIFY_CERTIFICATE_CODE_ROUTE].map((path) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="certificates.loading" />}>
+                <VerifyCertificatePage />
+              </Suspense>
+            }
+          />
+        ))}
 
         <Route element={<ProtectedRoute />}>
           <Route
@@ -641,6 +667,14 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<WorkspaceFallback labelKey="myCourses.loading" />}>
                 <MyCoursesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path={MY_CERTIFICATES_ROUTE}
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="certificates.loading" />}>
+                <MyCertificatesPage />
               </Suspense>
             }
           />
