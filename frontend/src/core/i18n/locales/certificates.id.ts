@@ -1,0 +1,298 @@
+export const certificatesIdMessages = {
+  // Navigation
+  'nav.certificates': 'Sertifikat',
+  'course.tabCertificates': 'Sertifikat',
+  'course.loadingCertificates': 'Memuat sertifikat…',
+
+  // Shared
+  'certificates.loading': 'Memuat sertifikat…',
+  'certificates.status.valid': 'Sah',
+  'certificates.status.revoked': 'Dicabut',
+  'certificates.download': 'Unduh PDF',
+  'certificates.downloading': 'Mengunduh…',
+  'certificates.downloadAria': 'Unduh PDF sertifikat {name}',
+  'certificates.viewVerification': 'Lihat verifikasi',
+  'certificates.viewVerificationAria': 'Lihat verifikasi sertifikat {name}',
+  'certificates.copyLink': 'Salin tautan verifikasi',
+  'certificates.linkCopied': 'Tautan tersalin',
+  'certificates.copyFailed': 'Tautan tidak dapat disalin. Salin dari halaman verifikasi.',
+  'certificates.codeLabel': 'Kode sertifikat',
+  'certificates.completedOn': 'Diselesaikan {date}',
+  'certificates.issuedOn': 'Diterbitkan {date}',
+  'certificates.finalGrade': 'Nilai akhir {grade}',
+  'certificates.revokedNotice': 'Sertifikat ini dicabut pada {date}. Alasan: {reason}',
+  'certificates.error.revoked': 'Sertifikat ini telah dicabut sehingga tidak dapat diunduh.',
+  'certificates.error.disabled':
+    'Sertifikat belum diaktifkan di kelas ini. Aktifkan di Template Sertifikat lalu simpan.',
+  'certificates.error.alreadyRevoked': 'Sertifikat ini sudah dicabut. Muat ulang daftar.',
+  'certificates.error.notRevoked': 'Sertifikat ini tidak sedang dicabut. Muat ulang daftar.',
+
+  // My certificates
+  'certificates.mine.title': 'Sertifikat Saya',
+  'certificates.mine.intro':
+    'Sertifikat dari semua kelas yang Anda selesaikan. Siapa pun dapat memeriksa keasliannya lewat kode QR atau halaman verifikasi.',
+  'certificates.mine.emptyTitle': 'Belum ada sertifikat',
+  'certificates.mine.empty':
+    'Sertifikat muncul di sini setelah Anda menyelesaikan kelas yang menerbitkannya.',
+  'certificates.mine.openCourses': 'Buka Kelas Saya',
+  'certificates.mine.openCourse': 'Buka kelas',
+
+  // Learner view inside a course
+  'certificates.learner.title': 'Sertifikat Anda',
+  'certificates.learner.intro':
+    'Unduh dokumen resmi atau bagikan tautan verifikasinya. Tautan dapat dibuka tanpa akun.',
+  'certificates.learner.notIssued':
+    'Sertifikat Anda untuk kelas ini belum terbit. Selesaikan seluruh aktivitas wajib terlebih dahulu.',
+  'certificates.learner.notEnabled': 'Kelas ini tidak menerbitkan sertifikat.',
+
+  // Staff views inside a course
+  'certificates.views.aria': 'Bagian sertifikat',
+  'certificates.views.issued': 'Sertifikat Terbit',
+  'certificates.views.template': 'Template Sertifikat',
+
+  // Issued certificates
+  'certificates.issued.intro':
+    'Isi sertifikat dikunci saat terbit. Perubahan nama peserta, judul kelas, atau nilai sesudahnya tidak mengubah sertifikat yang sudah ada.',
+  'certificates.issued.count': '{count} sertifikat',
+  'certificates.issued.issue': 'Terbitkan Manual',
+  'certificates.issued.disabledNotice':
+    'Sertifikat belum diaktifkan di kelas ini, jadi belum ada yang dapat diterbitkan.',
+  'certificates.issued.disabledNoticeAction': 'Atur template',
+  'certificates.issued.searchLabel': 'Cari nama atau kode',
+  'certificates.issued.noMatch': 'Tidak ada sertifikat yang cocok dengan "{query}".',
+  'certificates.issued.empty': 'Belum ada sertifikat yang terbit di kelas ini.',
+  'certificates.issued.colRecipient': 'Peserta',
+  'certificates.issued.colCode': 'Kode',
+  'certificates.issued.colCompleted': 'Selesai',
+  'certificates.issued.colIssued': 'Terbit',
+  'certificates.issued.colStatus': 'Status',
+  'certificates.issued.colActions': 'Tindakan',
+  'certificates.issued.auto': 'Otomatis',
+  'certificates.issued.manual': 'Manual',
+  'certificates.issued.gradeShort': 'Nilai {grade}',
+  'certificates.issued.revoke': 'Cabut',
+  'certificates.issued.revokeAria': 'Cabut sertifikat {name}',
+  'certificates.issued.reinstate': 'Pulihkan',
+  'certificates.issued.reinstateAria': 'Pulihkan sertifikat {name}',
+  'certificates.issued.revokedDone': 'Sertifikat {name} dicabut.',
+  'certificates.issued.reinstatedDone': 'Sertifikat {name} berlaku kembali.',
+
+  // Revoke and reinstate
+  'certificates.revoke.title': 'Cabut sertifikat?',
+  'certificates.revoke.body':
+    'Halaman verifikasi akan menyatakan sertifikat {name} ({code}) dicabut, dan peserta tidak dapat mengunduhnya lagi. Anda dapat memulihkannya kapan saja.',
+  'certificates.revoke.reasonLabel': 'Alasan pencabutan',
+  'certificates.revoke.reasonHint':
+    'Alasan ini tampil di halaman verifikasi yang dapat dibuka siapa saja. Jangan cantumkan data pribadi.',
+  'certificates.revoke.reasonRequired': 'Isi alasan pencabutan.',
+  'certificates.revoke.reasonTooLong': 'Alasan maksimal 500 karakter.',
+  'certificates.revoke.confirm': 'Cabut Sertifikat',
+  'certificates.revoke.pending': 'Mencabut…',
+  'certificates.reinstate.title': 'Pulihkan sertifikat?',
+  'certificates.reinstate.body':
+    'Sertifikat {name} ({code}) kembali sah dengan kode yang sama, dan peserta dapat mengunduhnya lagi.',
+  'certificates.reinstate.confirm': 'Pulihkan Sertifikat',
+  'certificates.reinstate.pending': 'Memulihkan…',
+
+  // Manual issuing
+  'certificates.issue.title': 'Terbitkan sertifikat',
+  'certificates.issue.description':
+    'Pilih peserta. Sertifikat dapat diterbitkan walaupun peserta belum menyelesaikan seluruh aktivitas.',
+  'certificates.issue.searchLabel': 'Cari peserta',
+  'certificates.issue.loading': 'Memuat peserta…',
+  'certificates.issue.empty': 'Belum ada peserta didik di kelas ini.',
+  'certificates.issue.noMatch': 'Tidak ada peserta yang cocok dengan "{query}".',
+  'certificates.issue.selectCompleted': 'Pilih yang sudah selesai ({count})',
+  'certificates.issue.clear': 'Kosongkan pilihan',
+  'certificates.issue.studentsLegend': 'Peserta didik',
+  'certificates.issue.hasCertificate': 'Sudah memiliki sertifikat',
+  'certificates.issue.wasRevoked': 'Dicabut; akan dipulihkan',
+  'certificates.issue.completed': 'Kelas selesai',
+  'certificates.issue.notCompleted': 'Belum selesai',
+  'certificates.issue.unavailableAccount': 'Akun tidak tersedia',
+  'certificates.issue.confirm': 'Terbitkan ({count})',
+  'certificates.issue.pending': 'Menerbitkan…',
+  'certificates.issue.result':
+    '{issued} sertifikat diterbitkan, {reinstated} dipulihkan, {existing} sudah ada.',
+
+  // Template editor
+  'certificates.editor.loading': 'Memuat editor template…',
+  'certificates.editor.settingsTitle': 'Penerbitan',
+  'certificates.editor.enabledLabel': 'Aktifkan sertifikat',
+  'certificates.editor.enabledHint': 'Tanpa ini, tidak ada sertifikat yang terbit di kelas ini.',
+  'certificates.editor.autoLabel': 'Terbitkan otomatis saat kelas selesai',
+  'certificates.editor.autoHint':
+    'Peserta yang sudah selesai sebelum opsi ini aktif perlu diterbitkan manual.',
+  'certificates.editor.completionOff':
+    'Pelacakan penyelesaian kelas ini tidak aktif, sehingga penerbitan otomatis tidak akan berjalan. Aktifkan di pengaturan kelas.',
+  'certificates.editor.titleLabel': 'Judul dokumen PDF',
+  'certificates.editor.titleHint': 'Kosongkan untuk memakai judul kelas.',
+  'certificates.editor.prefixLabel': 'Awalan kode',
+  'certificates.editor.prefixHint': 'Contoh hasil: {example}. Berlaku untuk sertifikat baru.',
+  'certificates.editor.orientationLabel': 'Orientasi',
+  'certificates.editor.orientation.landscape': 'Lanskap (A4)',
+  'certificates.editor.orientation.portrait': 'Potret (A4)',
+  'certificates.editor.canvasTitle': 'Tata letak',
+  'certificates.editor.canvasHint':
+    'Seret elemen di atas halaman, atau pilih elemen lalu geser dengan tombol panah. Tahan Shift untuk langkah lebih besar.',
+  'certificates.editor.canvasAria': 'Halaman sertifikat',
+  'certificates.editor.canvasNote':
+    'Kanvas ini perkiraan. Pratinjau PDF menampilkan hasil cetak yang sebenarnya.',
+  'certificates.editor.elementAria': '{name}, posisi X {x}%, Y {y}%',
+  'certificates.editor.uploadBackground': 'Unggah Latar',
+  'certificates.editor.replaceBackground': 'Ganti Latar',
+  'certificates.editor.uploadingBackground': 'Mengunggah…',
+  'certificates.editor.removeBackground': 'Hapus Latar',
+  'certificates.editor.backgroundHint':
+    'PNG atau JPG, maksimal 10 MB. Gambar memenuhi seluruh halaman; gunakan rasio A4 agar tidak tertarik.',
+  'certificates.editor.backgroundError': 'Gambar latar tidak dapat dimuat.',
+  'certificates.editor.backgroundSaved': 'Gambar latar tersimpan.',
+  'certificates.editor.backgroundRemoved': 'Gambar latar dihapus.',
+  'certificates.editor.backgroundRemoveTitle': 'Hapus gambar latar?',
+  'certificates.editor.backgroundRemoveBody':
+    'Gambar langsung dihapus dan sertifikat memakai bingkai bawaan, termasuk sertifikat yang sudah terbit.',
+  'certificates.editor.backgroundRemoving': 'Menghapus…',
+  'certificates.editor.backgroundFile.type': 'Pilih file PNG atau JPG.',
+  'certificates.editor.backgroundFile.size': 'Ukuran gambar maksimal 10 MB.',
+  'certificates.editor.backgroundFile.empty': 'File kosong.',
+  'certificates.editor.backgroundFile.invalid':
+    'Gambar ditolak. Pastikan file PNG atau JPG tidak rusak dan sisinya tidak lebih dari 4096 piksel.',
+  'certificates.editor.preview': 'Pratinjau PDF',
+  'certificates.editor.previewing': 'Menyiapkan PDF…',
+  'certificates.editor.reset': 'Reset Tata Letak Default',
+  'certificates.editor.resetTitle': 'Reset tata letak?',
+  'certificates.editor.resetBody':
+    'Semua elemen kembali ke susunan bawaan. Gambar latar dan pengaturan lain tidak berubah, dan hasilnya baru berlaku setelah Anda menyimpan.',
+  'certificates.editor.save': 'Simpan Template',
+  'certificates.editor.saving': 'Menyimpan…',
+  'certificates.editor.saved': 'Template sertifikat tersimpan.',
+  'certificates.editor.designNotice':
+    'Desain ini juga dipakai saat sertifikat yang sudah terbit diunduh ulang. Isinya tetap.',
+  'certificates.editor.invalid': 'Perbaiki isian yang ditandai sebelum melanjutkan.',
+
+  // Second page: grade transcript
+  'certificates.transcript.title': 'Lembar Kedua: Transkrip Nilai & Predikat (Opsional)',
+  'certificates.transcript.enabledLabel': 'Sertakan lembar kedua (Transkrip Nilai)',
+  'certificates.transcript.enabledHint':
+    'PDF mendapat halaman tambahan berisi nilai peserta. Halaman verifikasi publik tetap tidak menampilkan nilai.',
+  'certificates.transcript.modeLegend': 'Isi lembar kedua',
+  'certificates.transcript.mode.detailed': 'Lengkap',
+  'certificates.transcript.mode.detailedHint': 'Semua rincian nilai, ditambah total dan predikat.',
+  'certificates.transcript.mode.summary': 'Ringkas',
+  'certificates.transcript.mode.summaryHint': 'Nilai total dan predikat saja.',
+  'certificates.transcript.titleLabel': 'Judul lembar kedua',
+  'certificates.transcript.titleHint': 'Kosongkan untuk memakai judul bawaan.',
+  'certificates.transcript.showLetter': 'Tampilkan nilai huruf',
+  'certificates.transcript.showPredicate': 'Tampilkan predikat',
+  'certificates.transcript.showWeights': 'Tampilkan bobot komponen',
+  'certificates.transcript.scaleTitle': 'Skala Nilai Huruf & Predikat',
+  'certificates.transcript.scaleHint':
+    'Setiap nilai memakai baris tertinggi yang dicapainya. Skala ini khusus sertifikat, terpisah dari huruf di Buku Nilai, dan berlaku untuk sertifikat baru.',
+  'certificates.transcript.scaleFirstPage':
+    'Skala ini menentukan nilai huruf dan predikat yang Anda pasang di halaman pertama.',
+  'certificates.transcript.colMinimum': 'Nilai min. (%)',
+  'certificates.transcript.colLetter': 'Huruf',
+  'certificates.transcript.colPredicate': 'Predikat',
+  'certificates.transcript.colActions': 'Tindakan',
+  'certificates.transcript.minimumAria': 'Nilai minimum baris {row}',
+  'certificates.transcript.letterAria': 'Huruf baris {row}',
+  'certificates.transcript.predicateAria': 'Predikat baris {row}',
+  'certificates.transcript.removeAria': 'Hapus baris {row}',
+  'certificates.transcript.addBand': 'Tambah baris',
+  'certificates.transcript.resetScale': 'Reset ke skala bawaan',
+  'certificates.transcript.limit': 'Maksimal {max} baris.',
+  'certificates.transcript.gap':
+    'Nilai di bawah {min}% tidak mendapat huruf maupun predikat. Tambahkan baris dengan nilai minimum 0 agar semua nilai tercakup.',
+
+  // Inspector
+  'certificates.inspector.elementsTitle': 'Elemen',
+  'certificates.inspector.addLabel': 'Tambah',
+  'certificates.inspector.limit': 'Maksimal 30 elemen.',
+  'certificates.inspector.show': 'Tampilkan {name}',
+  'certificates.inspector.hide': 'Sembunyikan {name}',
+  'certificates.inspector.hidden': 'Tersembunyi',
+  'certificates.inspector.propertiesTitle': 'Properti',
+  'certificates.inspector.none': 'Pilih elemen di halaman atau di daftar untuk mengubahnya.',
+  'certificates.inspector.text': 'Teks',
+  'certificates.inspector.prefixText': 'Teks sebelum nilai',
+  'certificates.inspector.prefixTextHint': 'Opsional. Tidak dicetak bila nilainya kosong.',
+  'certificates.inspector.x': 'Posisi X (%)',
+  'certificates.inspector.y': 'Posisi Y (%)',
+  'certificates.inspector.width': 'Lebar (%)',
+  'certificates.inspector.size': 'Ukuran (%)',
+  'certificates.inspector.fontSize': 'Ukuran font (pt)',
+  'certificates.inspector.font': 'Font',
+  'certificates.inspector.font.sans': 'Sans',
+  'certificates.inspector.font.sans_bold': 'Sans tebal',
+  'certificates.inspector.font.mono': 'Mono',
+  'certificates.inspector.align': 'Perataan',
+  'certificates.inspector.align.left': 'Kiri',
+  'certificates.inspector.align.center': 'Tengah',
+  'certificates.inspector.align.right': 'Kanan',
+  'certificates.inspector.color': 'Warna teks',
+  'certificates.inspector.colorPicker': 'Pilih warna teks',
+  'certificates.inspector.visible': 'Tampil di sertifikat',
+  'certificates.inspector.center': 'Tengahkan mendatar',
+  'certificates.inspector.remove': 'Hapus elemen',
+  'certificates.inspector.range': 'Isi angka {min} sampai {max}.',
+  'certificates.inspector.key.studentName': 'Nama peserta',
+  'certificates.inspector.key.courseTitle': 'Judul kelas',
+  'certificates.inspector.key.completionDate': 'Tanggal penyelesaian',
+  'certificates.inspector.key.finalGrade': 'Nilai akhir',
+  'certificates.inspector.key.finalLetter': 'Nilai huruf',
+  'certificates.inspector.key.finalPredicate': 'Predikat',
+  'certificates.inspector.key.code': 'Kode sertifikat',
+  'certificates.inspector.key.qr': 'Kode QR',
+  'certificates.inspector.key.text': 'Teks bebas',
+  'certificates.inspector.newText': 'Teks baru',
+  'certificates.sample.studentName': 'Nama Lengkap Peserta',
+
+  // Validation
+  'certificates.validation.titleTooLong': 'Judul maksimal 200 karakter.',
+  'certificates.validation.prefixInvalid': 'Gunakan 1 sampai 16 huruf atau angka.',
+  'certificates.validation.tooManyElements': 'Maksimal 30 elemen.',
+  'certificates.validation.textRequired': 'Isi teks, atau hapus elemen ini.',
+  'certificates.validation.textTooLong': 'Teks maksimal 200 karakter.',
+  'certificates.validation.colorInvalid': 'Gunakan format #RRGGBB, misalnya #1F2933.',
+  'certificates.validation.positionInvalid': 'Elemen keluar dari halaman.',
+  'certificates.validation.fontSizeInvalid': 'Ukuran font 8 sampai 72 pt.',
+  'certificates.validation.transcriptTitleTooLong': 'Judul maksimal 120 karakter.',
+  'certificates.validation.tooManyBands': 'Maksimal 12 baris.',
+  'certificates.validation.bandScoreInvalid': 'Isi angka 0 sampai 100.',
+  'certificates.validation.bandScoreTaken': 'Sudah dipakai baris lain.',
+  'certificates.validation.bandBlank': 'Isi huruf atau predikat.',
+  'certificates.validation.letterTooLong': 'Maksimal 10 karakter.',
+  'certificates.validation.predicateTooLong': 'Maksimal 60 karakter.',
+
+  // Public verification
+  'certificates.verify.title': 'Verifikasi Sertifikat',
+  'certificates.verify.intro':
+    'Masukkan kode yang tercetak pada sertifikat untuk memeriksa keasliannya.',
+  'certificates.verify.codeLabel': 'Kode sertifikat',
+  'certificates.verify.codeHint': 'Contoh: ELGO-2026-7KQ2MX9D',
+  'certificates.verify.codeInvalid':
+    'Kode belum lengkap atau salah ketik. Formatnya seperti ELGO-2026-7KQ2MX9D.',
+  'certificates.verify.submit': 'Periksa',
+  'certificates.verify.checking': 'Memeriksa sertifikat…',
+  'certificates.verify.validTitle': 'Sertifikat Sah',
+  'certificates.verify.validBody': 'Sertifikat ini tercatat dan diterbitkan oleh {institution}.',
+  'certificates.verify.validBodyPlain': 'Sertifikat ini tercatat dan masih berlaku.',
+  'certificates.verify.revokedTitle': 'Sertifikat Dicabut',
+  'certificates.verify.revokedBody':
+    'Sertifikat ini pernah diterbitkan, tetapi sudah tidak berlaku.',
+  'certificates.verify.notFoundTitle': 'Kode Tidak Ditemukan',
+  'certificates.verify.notFoundBody':
+    'Tidak ada sertifikat dengan kode ini. Periksa kembali setiap karakter pada dokumen.',
+  'certificates.verify.rateLimited':
+    'Terlalu banyak pemeriksaan dari jaringan Anda. Tunggu satu menit lalu coba lagi.',
+  'certificates.verify.recipient': 'Nama penerima',
+  'certificates.verify.course': 'Kelas',
+  'certificates.verify.institution': 'Institusi',
+  'certificates.verify.completionDate': 'Tanggal penyelesaian',
+  'certificates.verify.issuedAt': 'Tanggal terbit',
+  'certificates.verify.revokedAt': 'Tanggal pencabutan',
+  'certificates.verify.revokeReason': 'Alasan pencabutan',
+  'certificates.verify.compare':
+    'Cocokkan data di atas dengan dokumen yang Anda terima. Dokumen dengan nama atau kelas yang berbeda tidak sah.',
+  'certificates.verify.another': 'Periksa kode lain',
+} as const

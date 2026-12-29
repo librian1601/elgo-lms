@@ -16,6 +16,7 @@ import {
   useCanViewAllGrades,
   useIsStudentOf,
 } from '../../activities/hooks/useActivityPermissions.ts'
+import { useMyCourseCertificateQuery } from '../../certificates/hooks/useCertificateQueries.ts'
 import { CourseActions } from '../components/CourseActions.tsx'
 import { CourseCover } from '../components/CourseCover.tsx'
 import { ErrorNotice } from '../components/Feedback.tsx'
@@ -59,6 +60,12 @@ const GradebookPanel = lazy(async () => {
 const CompletionReportPanel = lazy(async () => {
   const module = await import('../../completion/components/CompletionReportPanel.tsx')
   return { default: module.CompletionReportPanel }
+})
+
+// Loaded on demand; the template editor inside it is a further chunk.
+const CertificatesPanel = lazy(async () => {
+  const module = await import('../../certificates/components/CertificatesPanel.tsx')
+  return { default: module.CertificatesPanel }
 })
 
 function BackToCatalog() {
@@ -153,6 +160,10 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     isParticipant &&
     showsGroupsToLearners(course.group_mode)
   const canViewGrades = canViewAllGrades || (course.show_grades && isStudent)
+  const canManageCertificates = canEditCourse || canEditGrades
+  // Students get the tab once they hold a certificate in this course.
+  const ownCertificate = useMyCourseCertificateQuery(course.id, isStudent && !canManageCertificates)
+  const hasCertificate = ownCertificate.data?.certificate !== undefined
 
   const hasCourseEditCapability =
     canManage || canEditCourse || canManageActivities || canManageQuizzes
@@ -173,6 +184,9 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
     ...(canViewGrades ? [{ id: 'grades', label: t('course.tabGrades') }] : []),
     ...(canManageActivities && course.completion_enabled
       ? [{ id: 'progress', label: t('course.tabProgress') }]
+      : []),
+    ...(canManageCertificates || hasCertificate
+      ? [{ id: 'certificates', label: t('course.tabCertificates') }]
       : []),
     ...(canManage || showLearnerGroups
       ? [{ id: 'participants', label: t('course.tabParticipants') }]
@@ -320,6 +334,19 @@ function Workspace({ course }: { readonly course: CourseDetail }) {
             fallback={<p className="text-sm text-text-muted">{t('course.loadingProgress')}</p>}
           >
             <CompletionReportPanel courseId={course.id} />
+          </Suspense>
+        ) : activeTab === 'certificates' && (canManageCertificates || isStudent) ? (
+          <Suspense
+            fallback={<p className="text-sm text-text-muted">{t('course.loadingCertificates')}</p>}
+          >
+            <CertificatesPanel
+              courseId={course.id}
+              courseTitle={course.title}
+              canManage={canManageCertificates}
+              canEditTemplate={canEditCourse}
+              canViewCompletion={canManageActivities && course.completion_enabled}
+              completionEnabled={course.completion_enabled}
+            />
           </Suspense>
         ) : activeTab === 'participants' && canManage ? (
           <div className="space-y-5">

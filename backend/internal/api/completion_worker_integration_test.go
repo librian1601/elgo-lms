@@ -20,6 +20,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/worker"
 )
@@ -87,6 +88,45 @@ func waitActivityCompleted(t *testing.T, it *integration, token string, courseID
 	}
 	t.Fatalf("timed out waiting for activity %s to be marked completed", activityID)
 	return generated.CourseCompletionSummary{}
+}
+
+// One action can cause two events, such as a SCORM package that is completed and
+// graded. When both arrive before the learner has a completion row, neither may
+// overwrite what the other one recorded.
+func TestIntegrationCompletionFirstSignalsDoNotOverwrite(t *testing.T) {
+	t.Parallel()
+	it := newIntegration(t, nil)
+	c := newClassroom(t, it)
+	id := it.newScorm(t, c, scormZip(t, scorm.Version2004, oneSCO), map[string]string{"title": "Paket"}).Activity.Id
+	it.requireSubmit(t, c, id)
+
+	recorded, release := make(chan struct{}), make(chan struct{})
+	graded, submitted := make(chan error, 1), make(chan error, 1)
+	go func() {
+		graded <- it.completions.RecordSignal(context.Background(), c.course.Id, id, c.student.ID, func(sig *completion.Signals) {
+			close(recorded)
+			<-release
+			sig.Graded = true
+		})
+	}()
+	<-recorded
+	go func() {
+		submitted <- it.completions.RecordSignal(context.Background(), c.course.Id, id, c.student.ID, func(sig *completion.Signals) {
+			sig.Submitted = true
+		})
+	}()
+	// The second signal has to wait for the first. Give it time to go wrong.
+	select {
+	case err := <-submitted:
+		t.Errorf("the second signal did not wait for the first (err = %v)", err)
+		submitted <- err
+	case <-time.After(500 * time.Millisecond):
+	}
+	close(release)
+	if err := errors.Join(<-graded, <-submitted); err != nil {
+		t.Fatalf("RecordSignal: %v", err)
+	}
+	waitActivityCompleted(t, it, c.student.token, c.course.Id, id)
 }
 
 func TestIntegrationCompletionPrerequisitesAndReport(t *testing.T) {

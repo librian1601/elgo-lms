@@ -2,6 +2,7 @@ import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { adminNavIdMessages } from './adminNav.id.ts'
 import { calendarNotificationsIdMessages } from './calendarNotifications.id.ts'
+import { certificatesIdMessages } from './certificates.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
 import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
@@ -32,6 +33,7 @@ export const idMessages = {
   ...adminNavIdMessages,
   ...legalIdMessages,
   ...calendarNotificationsIdMessages,
+  ...certificatesIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

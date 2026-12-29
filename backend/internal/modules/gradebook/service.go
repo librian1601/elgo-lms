@@ -303,6 +303,32 @@ func (s *Service) structure(ctx context.Context, courseID uuid.UUID) ([]Category
 	return categories, items, nil
 }
 
+// Reports returns the final grade of each of userIDs in courseID with the items
+// that make it up, as their own gradebook shows them. It checks no permission of
+// a caller: it is for other modules, not for handlers.
+func (s *Service) Reports(ctx context.Context, courseID uuid.UUID, userIDs []uuid.UUID) (map[uuid.UUID]Report, error) {
+	reports := make(map[uuid.UUID]Report, len(userIDs))
+	if len(userIDs) == 0 {
+		return reports, nil
+	}
+	categories, items, err := s.structure(ctx, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("gradebook.Reports: %w", err)
+	}
+	for _, userID := range userIDs {
+		entries, err := s.store.ListUserEntries(ctx, courseID, userID)
+		if err != nil {
+			return nil, fmt.Errorf("gradebook.Reports: %w", err)
+		}
+		byItem := make(map[uuid.UUID]Entry, len(entries))
+		for _, entry := range entries {
+			byItem[entry.GradeItemID] = entry
+		}
+		reports[userID] = newReport(categories, items, Scores(byItem))
+	}
+	return reports, nil
+}
+
 // matrix lists the active students, only those in members when it is not nil.
 func (s *Service) matrix(ctx context.Context, course Course, members map[uuid.UUID]bool) (Matrix, error) {
 	categories, items, err := s.structure(ctx, course.ID)

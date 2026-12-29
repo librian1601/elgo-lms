@@ -132,6 +132,11 @@ type Querier interface {
 	// ---- Book Chapters ----
 	CreateBookChapter(ctx context.Context, arg CreateBookChapterParams) (CreateBookChapterRow, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (CreateCategoryRow, error)
+	// Returns no row when the user already has a certificate in the course, whether
+	// valid or revoked, so that issuing twice never makes a second one.
+	CreateCertificate(ctx context.Context, arg CreateCertificateParams) (Certificate, error)
+	// Inserts nothing when the course already has a template.
+	CreateCertificateTemplate(ctx context.Context, arg CreateCertificateTemplateParams) (int64, error)
 	CreateChoiceOption(ctx context.Context, arg CreateChoiceOptionParams) (ChoiceOption, error)
 	CreateChoiceResponse(ctx context.Context, arg CreateChoiceResponseParams) (ChoiceResponse, error)
 	CreateCohort(ctx context.Context, arg CreateCohortParams) (CreateCohortRow, error)
@@ -353,6 +358,15 @@ type Querier interface {
 	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
 	// Number of levels below the category; 0 for a leaf.
 	GetCategorySubtreeHeight(ctx context.Context, arg GetCategorySubtreeHeightParams) (int32, error)
+	GetCertificate(ctx context.Context, id uuid.UUID) (Certificate, error)
+	// For the public verification, which must never see the grades: the snapshot stays
+	// in the database. The lists below do not need it either.
+	GetCertificateByCode(ctx context.Context, certificateCode string) (GetCertificateByCodeRow, error)
+	GetCertificateByCourseAndUser(ctx context.Context, arg GetCertificateByCourseAndUserParams) (Certificate, error)
+	// Queries owned by modules/certificate: certificate_templates and certificates.
+	// Strictly isolated: names, titles, grades and completion come in through Go
+	// ports and are stored as a snapshot; no other module's table is ever joined.
+	GetCertificateTemplateByCourse(ctx context.Context, courseID uuid.UUID) (CertificateTemplate, error)
 	// Queries owned by modules/cohort: cohorts, cohort_members, and
 	// course_cohort_syncs. Must NEVER touch users or enrollments tables.
 	// Cohorts ---------------------------------------------------------------------
@@ -569,6 +583,10 @@ type Querier interface {
 	ListCategoryAncestorIDs(ctx context.Context, arg ListCategoryAncestorIDsParams) ([]uuid.UUID, error)
 	// The given categories and everything below them.
 	ListCategorySubtreeIDs(ctx context.Context, arg ListCategorySubtreeIDsParams) ([]uuid.UUID, error)
+	// The backgrounds of the courses, for the purge of the recycle bin.
+	ListCertificateBackgroundFiles(ctx context.Context, courseIds []uuid.UUID) ([]ListCertificateBackgroundFilesRow, error)
+	ListCertificatesByCourse(ctx context.Context, courseID uuid.UUID) ([]ListCertificatesByCourseRow, error)
+	ListCertificatesByUser(ctx context.Context, userID uuid.UUID) ([]ListCertificatesByUserRow, error)
 	ListChoiceOptions(ctx context.Context, activityID uuid.UUID) ([]ChoiceOption, error)
 	ListChoiceResponses(ctx context.Context, activityID uuid.UUID) ([]ChoiceResponse, error)
 	// Members ---------------------------------------------------------------------
@@ -773,6 +791,7 @@ type Querier interface {
 	ListQuizzesUsingQuestionCategories(ctx context.Context, categoryIds []uuid.UUID) ([]uuid.UUID, error)
 	ListReferencedActivityStorageKeys(ctx context.Context) ([]string, error)
 	ListReferencedAvatarStorageKeys(ctx context.Context) ([]string, error)
+	ListReferencedCertificateBackgroundKeys(ctx context.Context) ([]string, error)
 	ListReferencedCourseImageStorageKeys(ctx context.Context) ([]string, error)
 	ListReferencedSubmissionStorageKeys(ctx context.Context) ([]string, error)
 	// Served by uq_quiz_responses_attempt_question.
@@ -853,6 +872,9 @@ type Querier interface {
 	LockActivity(ctx context.Context, id uuid.UUID) (LockActivityRow, error)
 	LockActivityChoice(ctx context.Context, activityID uuid.UUID) (ActivityChoice, error)
 	LockActivityCompletion(ctx context.Context, arg LockActivityCompletionParams) (ActivityCompletion, error)
+	// Serializes the writers of one user's completion of one activity, also while the
+	// row does not exist yet and LockActivityCompletion has nothing to lock.
+	LockActivityCompletionSlot(ctx context.Context, arg LockActivityCompletionSlotParams) error
 	// Keeps the deadlines and the maximum score still while a submission or a grade
 	// is written.
 	LockAssignmentForShare(ctx context.Context, activityID uuid.UUID) (LockAssignmentForShareRow, error)
@@ -874,6 +896,7 @@ type Querier interface {
 	// Serializes changes to the shape of the tree, so that two concurrent moves
 	// cannot form a cycle. Released at the end of the transaction.
 	LockCategoryTree(ctx context.Context) error
+	LockCertificateTemplateByCourse(ctx context.Context, courseID uuid.UUID) (CertificateTemplate, error)
 	LockChoiceOptions(ctx context.Context, activityID uuid.UUID) ([]ChoiceOption, error)
 	LockCohort(ctx context.Context, id uuid.UUID) (LockCohortRow, error)
 	// Serializes enrolments (and so the capacity check), section ordering and state
@@ -1043,6 +1066,8 @@ type Querier interface {
 	// RefreshGradeEntryRawScore for every entry of an item. Call it under
 	// LockGradeItemForUpdate, which keeps the source records still.
 	RefreshItemRawScores(ctx context.Context, arg RefreshItemRawScoresParams) error
+	// Returns no row when the certificate is valid already.
+	ReinstateCertificate(ctx context.Context, id uuid.UUID) (Certificate, error)
 	RemoveCohortMembers(ctx context.Context, arg RemoveCohortMembersParams) ([]uuid.UUID, error)
 	RemoveCourseGroupMember(ctx context.Context, arg RemoveCourseGroupMemberParams) (int64, error)
 	// On unenrolment the user leaves every group of the course, deleted ones
@@ -1090,6 +1115,8 @@ type Querier interface {
 	// positions cannot collide.
 	RestoreSection(ctx context.Context, arg RestoreSectionParams) (int64, error)
 	RestoreUser(ctx context.Context, id uuid.UUID) (int64, error)
+	// Returns no row when the certificate is revoked already.
+	RevokeCertificate(ctx context.Context, arg RevokeCertificateParams) (Certificate, error)
 	RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
@@ -1118,6 +1145,7 @@ type Querier interface {
 	SearchUserSummariesInSet(ctx context.Context, arg SearchUserSummariesInSetParams) ([]SearchUserSummariesInSetRow, error)
 	// The web installer checks a database before it migrates it.
 	ServerVersion(ctx context.Context) (ServerVersionRow, error)
+	SetCertificateTemplateBackground(ctx context.Context, arg SetCertificateTemplateBackgroundParams) (CertificateTemplate, error)
 	// Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 	SetGradeEntryOverride(ctx context.Context, arg SetGradeEntryOverrideParams) (SetGradeEntryOverrideRow, error)
 	SetQuizMaxScore(ctx context.Context, arg SetQuizMaxScoreParams) (SetQuizMaxScoreRow, error)
@@ -1178,6 +1206,8 @@ type Querier interface {
 	UpdateAuthSettings(ctx context.Context, arg UpdateAuthSettingsParams) (UpdateAuthSettingsRow, error)
 	UpdateBookChapter(ctx context.Context, arg UpdateBookChapterParams) (UpdateBookChapterRow, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) (UpdateCategoryRow, error)
+	// Leaves the background alone; see SetCertificateTemplateBackground.
+	UpdateCertificateTemplate(ctx context.Context, arg UpdateCertificateTemplateParams) (CertificateTemplate, error)
 	UpdateChoiceOption(ctx context.Context, arg UpdateChoiceOptionParams) (ChoiceOption, error)
 	UpdateCohort(ctx context.Context, arg UpdateCohortParams) (UpdateCohortRow, error)
 	UpdateCourse(ctx context.Context, arg UpdateCourseParams) (UpdateCourseRow, error)

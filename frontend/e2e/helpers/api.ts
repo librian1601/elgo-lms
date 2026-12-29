@@ -2,8 +2,11 @@ import type { APIRequestContext } from '@playwright/test'
 import type { components } from '../../src/api/generated/schema.d.ts'
 
 type SessionResponse = components['schemas']['SessionResponse']
+type Activity = components['schemas']['Activity']
+type ActivityCompletionRule = components['schemas']['ActivityCompletionRule']
 type Category = components['schemas']['Category']
 type CourseDetail = components['schemas']['CourseDetail']
+type CreateActivityRequest = components['schemas']['CreateActivityRequest']
 type CreateCategoryRequest = components['schemas']['CreateCategoryRequest']
 type CreateCourseRequest = components['schemas']['CreateCourseRequest']
 type CreateEnrollmentRequest = components['schemas']['CreateEnrollmentRequest']
@@ -15,6 +18,7 @@ type Enrollment = components['schemas']['Enrollment']
 type Question = components['schemas']['Question']
 type QuizDetail = components['schemas']['QuizDetail']
 type Section = components['schemas']['Section']
+type SetActivityCompletionRuleRequest = components['schemas']['SetActivityCompletionRuleRequest']
 type SetQuizQuestionsRequest = components['schemas']['SetQuizQuestionsRequest']
 type UserDetail = components['schemas']['UserDetail']
 
@@ -79,6 +83,29 @@ export class E2eApiClient {
 
   createSection(courseId: string, body: CreateSectionRequest): Promise<Section> {
     return this.send<Section>('POST', `/api/v1/courses/${encodeURIComponent(courseId)}/sections`, body)
+  }
+
+  createActivity(
+    courseId: string,
+    sectionId: string,
+    body: CreateActivityRequest,
+  ): Promise<Activity> {
+    return this.send<Activity>(
+      'POST',
+      `/api/v1/courses/${encodeURIComponent(courseId)}/sections/${encodeURIComponent(sectionId)}/activities`,
+      body,
+    )
+  }
+
+  setCompletionRule(
+    activityId: string,
+    body: SetActivityCompletionRuleRequest,
+  ): Promise<ActivityCompletionRule> {
+    return this.send<ActivityCompletionRule>(
+      'PUT',
+      `/api/v1/activities/${encodeURIComponent(activityId)}/completion-rule`,
+      body,
+    )
   }
 
   enrolUser(courseId: string, body: CreateEnrollmentRequest): Promise<Enrollment> {
