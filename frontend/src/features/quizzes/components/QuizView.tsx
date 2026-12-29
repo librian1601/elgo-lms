@@ -1,4 +1,5 @@
 import { Radio } from 'lucide-react'
+import { lazy, Suspense } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { buttonClassName, cn, StatusIndicator } from '../../../components/ui/index.ts'
@@ -24,6 +25,12 @@ import { QuizQuestionsTab } from './QuizQuestionsTab.tsx'
 import { QuizResultsTab } from './QuizResultsTab.tsx'
 import { QuizSettingsTab } from './QuizSettingsTab.tsx'
 import type { QuizWindow } from './QuizTakerPanel.tsx'
+
+// Lazy-loaded so psychometric report & export UI never bloats the main bundle.
+const QuizAnalysisTab = lazy(async () => {
+  const module = await import('./QuizAnalysisTab.tsx')
+  return { default: module.QuizAnalysisTab }
+})
 
 /** The server's rule, for display: it decides again when an attempt starts. */
 function quizWindow(quiz: QuizDetail, now: number): QuizWindow {
@@ -186,6 +193,9 @@ export function QuizView({ quizId, courseId, categoryId, renderHeader }: QuizVie
     ...(manages ? [{ id: 'questions' as const, label: t('quiz.tabs.questions') }] : []),
     // The attempts and their figures are served to graders only.
     ...(canGrade ? [{ id: 'results' as const, label: t('quiz.tabs.results') }] : []),
+    ...(canGrade || canManage
+      ? [{ id: 'analysis' as const, label: t('quiz.tabs.analysis') }]
+      : []),
   ]
   const requested = params.get('tab')
   // A tab the viewer may not open, or no tab at all, shows the quiz.
@@ -251,6 +261,17 @@ export function QuizView({ quizId, courseId, categoryId, renderHeader }: QuizVie
         )}
         {active === 'questions' && <QuizQuestionsTab quiz={quiz} courseId={courseId} />}
         {active === 'results' && <QuizResultsTab quiz={quiz} courseId={courseId} />}
+        {active === 'analysis' && (
+          <Suspense
+            fallback={
+              <p aria-live="polite" className="py-6 text-sm text-text-muted">
+                {t('quiz.analysis.loading')}
+              </p>
+            }
+          >
+            <QuizAnalysisTab quiz={quiz} courseId={courseId} />
+          </Suspense>
+        )}
         <ExtensionSlot
           name="quiz.tabs.panel"
           context={{ quizId: quiz.id, courseId, activeTab: active }}

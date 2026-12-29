@@ -498,6 +498,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Publisher:  bus,
 		Logger:     logger,
 	})
+	quizService.SetReportContext(api.NewQuizReportContext(themeService, courseRepository))
 	siteRepository := site.NewRepository(pool)
 	siteService := site.NewService(site.Dependencies{
 		Store:      siteRepository,

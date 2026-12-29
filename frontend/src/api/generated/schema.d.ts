@@ -2540,6 +2540,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quizzes/{id}/reports/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Compute psychometric item analysis and exam report for a quiz
+         * @description Requires `quiz:grade` or `quiz:manage` on the activity. Computes exam summary statistics, a 10-bucket score distribution histogram, per-section (sub-test) and per-category performance summaries, and per-item psychometrics (facility index, corrected item-total correlation, upper-lower 27% discrimination index, and option/distractor distributions). Always excludes teacher previews and in-progress attempts.
+         */
+        get: operations["getQuizAnalysisReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{id}/reports/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Export quiz exam results and item analysis as CSV, XLSX, or PDF
+         * @description Requires `quiz:grade` or `quiz:manage` on the activity. Exports a formula-safe CSV, a 3-sheet native XLSX workbook (Summary, Participant Results, Item Analysis), or a Pure-Go printable PDF report. Always excludes teacher previews and in-progress attempts.
+         */
+        get: operations["exportQuizReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quizzes/{id}/attempts/export": {
         parameters: {
             query?: never;
@@ -9613,6 +9657,175 @@ export interface components {
             /** @description 0 puts every question on page 1. */
             questions_per_page: number;
         };
+        /**
+         * @description Which finished non-preview attempts enter the analysis: `effective` (one per participant according to `grading_method`; for `average`, selects each participant's latest graded attempt to avoid duplicating participants in item statistics), `first`, `last`, or `all`.
+         * @enum {string}
+         */
+        QuizReportAttemptScope: "effective" | "all" | "first" | "last";
+        /** @enum {string} */
+        QuizReportExportFormat: "csv" | "xlsx" | "pdf";
+        QuizAnalysisReport: {
+            /** Format: uuid */
+            quiz_id: string;
+            /** Format: uuid */
+            course_id: string;
+            quiz_title: string;
+            course_title: string;
+            institution_name: string;
+            grading_method: components["schemas"]["QuizGradingMethod"];
+            attempt_scope: components["schemas"]["QuizReportAttemptScope"];
+            effective_rule_note: string;
+            /** Format: date-time */
+            generated_at: string;
+            summary: components["schemas"]["QuizAnalysisSummary"];
+            histogram: components["schemas"]["QuizScoreBucket"][];
+            sections: components["schemas"]["QuizSectionAnalysis"][];
+            categories: components["schemas"]["QuizCategoryAnalysis"][];
+            items: components["schemas"]["QuizItemAnalysis"][];
+        };
+        QuizAnalysisSummary: {
+            unique_participants: number;
+            analyzed_attempts: number;
+            graded_attempts: number;
+            pending_grading_attempts: number;
+            /** Format: double */
+            max_score: number;
+            /** Format: double */
+            passing_score: number | null;
+            /** Format: double */
+            mean: number | null;
+            /** Format: double */
+            median: number | null;
+            /** Format: double */
+            std_dev: number | null;
+            /** Format: double */
+            min_score: number | null;
+            /** Format: double */
+            max_achieved_score: number | null;
+            /** Format: double */
+            p25: number | null;
+            /** Format: double */
+            p75: number | null;
+            /** Format: double */
+            avg_duration_seconds: number | null;
+            passed_count: number | null;
+            /** Format: double */
+            pass_rate: number | null;
+            all_sections_passed_count: number | null;
+            /** Format: double */
+            all_sections_pass_rate: number | null;
+        };
+        QuizScoreBucket: {
+            index: number;
+            min_pct: number;
+            max_pct: number;
+            /** Format: double */
+            min_score: number;
+            /** Format: double */
+            max_score: number;
+            count: number;
+        };
+        QuizSectionAnalysis: {
+            /** Format: uuid */
+            section_id: string | null;
+            title: string;
+            position: number;
+            question_count: number;
+            /** Format: double */
+            max_points: number;
+            /** Format: double */
+            passing_score: number | null;
+            participant_count: number;
+            /** Format: double */
+            mean_score: number | null;
+            /** Format: double */
+            median_score: number | null;
+            /** Format: double */
+            min_score: number | null;
+            /** Format: double */
+            max_score: number | null;
+            /** Format: double */
+            mean_pct: number | null;
+            passed_count: number | null;
+            /** Format: double */
+            pass_rate: number | null;
+        };
+        QuizCategoryAnalysis: {
+            /** Format: uuid */
+            category_id: string | null;
+            name: string;
+            question_count: number;
+            response_count: number;
+            /** Format: double */
+            mean_pct: number | null;
+        };
+        QuizOptionDistribution: {
+            option_id: string;
+            label: string;
+            text_preview: string;
+            is_correct: boolean;
+            /** Format: double */
+            weight: number | null;
+            selected_count: number;
+            /** Format: double */
+            selected_pct: number;
+            /** Format: double */
+            upper_pct: number | null;
+            /** Format: double */
+            lower_pct: number | null;
+            /** Format: double */
+            avg_total_score: number | null;
+        };
+        QuizShortAnswerTopEntry: {
+            text: string;
+            count: number;
+            is_correct: boolean;
+        };
+        QuizShortAnswerStats: {
+            correct_count: number;
+            incorrect_count: number;
+            unanswered_count: number;
+            top_answers: components["schemas"]["QuizShortAnswerTopEntry"][];
+        };
+        QuizEssayStats: {
+            graded_count: number;
+            ungraded_count: number;
+            /** Format: double */
+            mean_score: number | null;
+            /** Format: double */
+            min_score: number | null;
+            /** Format: double */
+            max_score: number | null;
+        };
+        QuizItemAnalysis: {
+            /** Format: uuid */
+            question_id: string;
+            position: number;
+            /** Format: uuid */
+            section_id: string | null;
+            section_title: string | null;
+            /** Format: uuid */
+            category_id: string | null;
+            category_name: string;
+            kind: components["schemas"]["QuestionKind"];
+            prompt_preview: string;
+            /** Format: double */
+            max_points: number;
+            shown_count: number;
+            answered_count: number;
+            unanswered_count: number;
+            graded_count: number;
+            correct_count: number;
+            /** Format: double */
+            facility_index: number | null;
+            /** Format: double */
+            discrimination_r: number | null;
+            /** Format: double */
+            discrimination_d27: number | null;
+            options: components["schemas"]["QuizOptionDistribution"][];
+            short_answer_stats: components["schemas"]["QuizShortAnswerStats"] | null;
+            essay_stats: components["schemas"]["QuizEssayStats"] | null;
+        };
         QuizAttemptStats: {
             /** @description Participants with a submitted attempt. */
             finished_participants: number;
@@ -16370,6 +16583,75 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getQuizAnalysisReport: {
+        parameters: {
+            query?: {
+                attempt_scope?: components["schemas"]["QuizReportAttemptScope"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete quiz item analysis and exam report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizAnalysisReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportQuizReport: {
+        parameters: {
+            query?: {
+                /** @description Export format (`csv`, `xlsx`, or `pdf`). Required at runtime. */
+                format?: components["schemas"]["QuizReportExportFormat"];
+                attempt_scope?: components["schemas"]["QuizReportAttemptScope"];
+                /** @description Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course. */
+                group_id?: components["parameters"]["GroupFilter"];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported exam report file */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["UnexpectedError"];
         };
     };

@@ -1115,6 +1115,52 @@ func (s queries) ListResponses(ctx context.Context, attemptID uuid.UUID) ([]Resp
 	return responses, nil
 }
 
+func (s queries) ListFinishedQuizAttemptsForAnalysis(ctx context.Context, quizID uuid.UUID, filter AttemptFilter) ([]Attempt, error) {
+	rows, err := s.q.ListFinishedQuizAttemptsForAnalysis(ctx, sqlcdb.ListFinishedQuizAttemptsForAnalysisParams{
+		QuizID:      quizID,
+		FilterUsers: filter.OnlyUsers,
+		UserIds:     filter.UserIDs,
+	})
+	if err != nil {
+		return nil, translate("ListFinishedQuizAttemptsForAnalysis", err)
+	}
+	return attemptsFrom(rows)
+}
+
+func (s queries) ListResponsesByAttempts(ctx context.Context, attemptIDs []uuid.UUID) (map[uuid.UUID][]Response, error) {
+	out := make(map[uuid.UUID][]Response, len(attemptIDs))
+	if len(attemptIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.ListResponsesByAttempts(ctx, attemptIDs)
+	if err != nil {
+		return nil, translate("ListResponsesByAttempts", err)
+	}
+	for _, row := range rows {
+		resp, convErr := responseFrom(sqlcdb.ListResponsesRow(row))
+		if convErr != nil {
+			return nil, convErr
+		}
+		out[row.AttemptID] = append(out[row.AttemptID], resp)
+	}
+	return out, nil
+}
+
+func (s queries) ListQuestionCategoriesByIDs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	out := make(map[uuid.UUID]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.ListQuestionCategoriesByIDs(ctx, ids)
+	if err != nil {
+		return nil, translate("ListQuestionCategoriesByIDs", err)
+	}
+	for _, row := range rows {
+		out[row.ID] = row.Name
+	}
+	return out, nil
+}
+
 // AddBlankResponses gives the questions without an answer an empty one.
 func (s queries) AddBlankResponses(ctx context.Context, attemptID uuid.UUID, questionIDs []uuid.UUID) error {
 	if len(questionIDs) == 0 {

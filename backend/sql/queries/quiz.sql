@@ -866,3 +866,35 @@ SELECT id, course_id, category_id, kind, prompt, payload, default_points, tags,
 FROM questions
 WHERE course_id = @course_id AND deleted_at IS NULL
 ORDER BY created_at ASC, id ASC;
+
+-- Psychometric item analysis & exam reports (M7-06) ---------------------------
+
+-- name: ListFinishedQuizAttemptsForAnalysis :many
+-- Lists every finished real attempt of a quiz (excluding previews and
+-- in_progress attempts) with full question_order and section scores for
+-- psychometric analysis and exam report exports.
+SELECT id, quiz_id, user_id, attempt_number, status, started_at, deadline_at, submitted_at,
+       question_order, score, max_score, graded_at,
+       COALESCE(metadata->>'submit_reason', '')::text AS submit_reason, is_preview,
+       section_snapshot, section_scores, mix_sections
+FROM quiz_attempts
+WHERE quiz_id = @quiz_id
+  AND NOT is_preview
+  AND status <> 'in_progress'
+  AND (NOT @filter_users::bool OR user_id = ANY(@user_ids::uuid[]))
+ORDER BY started_at ASC, id ASC;
+
+-- name: ListResponsesByAttempts :many
+-- Batch-loads all recorded responses across a set of attempt IDs (zero N+1).
+SELECT id, attempt_id, question_id, seq, answer_payload, is_correct, points_awarded, feedback,
+       graded_by, graded_at, answered_at, updated_at
+FROM quiz_responses
+WHERE attempt_id = ANY(@attempt_ids::uuid[])
+ORDER BY attempt_id ASC, question_id ASC;
+
+-- name: ListQuestionCategoriesByIDs :many
+-- Resolves category names for questions appearing in attempts, including
+-- soft-deleted categories so historical exam reports preserve labels.
+SELECT id, name
+FROM question_categories
+WHERE id = ANY(@ids::uuid[]);
