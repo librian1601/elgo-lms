@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/course"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/forum"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
@@ -34,6 +35,7 @@ func (s *Service) Subscribe(bus *eventbus.Bus) func() {
 		bus.Subscribe(assignment.EventAssignmentGraded, s.handleAssignmentGraded),
 		bus.Subscribe(quiz.EventQuizGraded, s.handleQuizGraded),
 		bus.Subscribe(course.EventUserEnrolled, s.handleUserEnrolled),
+		bus.Subscribe(certificate.EventCertificateIssued, s.handleCertificateIssued),
 		bus.Subscribe(forum.EventThreadCreated, s.handleForumThreadCreated),
 		bus.Subscribe(site.EventAnnouncementChanged, s.handlePortalAnnouncementChanged),
 		bus.Subscribe(site.EventAgendaChanged, s.handlePortalAgendaChanged),
@@ -176,6 +178,27 @@ func (s *Service) handleUserEnrolled(ctx context.Context, event eventbus.Event) 
 		Metadata: map[string]any{
 			"course_id": e.CourseID.String(),
 			"role_slug": e.RoleSlug,
+		},
+	})
+}
+
+func (s *Service) handleCertificateIssued(ctx context.Context, event eventbus.Event) error {
+	e, ok := event.(certificate.CertificateIssued)
+	if !ok {
+		return nil
+	}
+	return s.Dispatch(ctx, DispatchInput{
+		RecipientIDs: []uuid.UUID{e.UserID},
+		ActorID:      e.ActorID,
+		Category:     CategoryGrade,
+		EventType:    e.EventName(),
+		Title:        fmt.Sprintf(s.pick(ctx, "Sertifikat terbit: %s", "Certificate issued: %s"), e.CourseTitle),
+		Body: fmt.Sprintf(s.pick(ctx, "Sertifikat Anda dengan kode %s siap diunduh.",
+			"Your certificate with the code %s is ready to download."), e.Code),
+		LinkURL: "/certificates",
+		Metadata: map[string]any{
+			"course_id":      e.CourseID.String(),
+			"certificate_id": e.CertificateID.String(),
 		},
 	})
 }

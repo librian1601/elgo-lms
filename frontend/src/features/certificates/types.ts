@@ -1,0 +1,21 @@
+import type { components } from '../../api/generated/schema.d.ts'
+
+type Schemas = components['schemas']
+
+export type Certificate = Schemas['Certificate']
+export type CertificateElement = Schemas['CertificateElement']
+export type CertificateElementKey = Schemas['CertificateElementKey']
+export type CertificateFontFamily = Schemas['CertificateFontFamily']
+export type CertificateGradeBand = Schemas['CertificateGradeBand']
+export type CertificateLayouts = Schemas['CertificateLayouts']
+export type CertificateList = Schemas['CertificateList']
+export type CertificateOrientation = Schemas['CertificateOrientation']
+export type CertificateStatus = Schemas['CertificateStatus']
+export type CertificateTemplate = Schemas['CertificateTemplate']
+export type CertificateTemplateInput = Schemas['CertificateTemplateInput']
+export type CertificateTextAlign = Schemas['CertificateTextAlign']
+export type CertificateTranscriptConfig = Schemas['CertificateTranscriptConfig']
+export type CertificateTranscriptMode = Schemas['CertificateTranscriptMode']
+export type CertificateVerification = Schemas['CertificateVerification']
+export type IssueCertificatesResponse = Schemas['IssueCertificatesResponse']
+export type MyCourseCertificate = Schemas['MyCourseCertificate']

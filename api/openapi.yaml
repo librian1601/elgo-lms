@@ -91,6 +91,10 @@ tags:
     description: Unified academic calendar across enrolled/managed courses and personal RFC 5545 .ics feeds.
   - name: Notifications
     description: In-app notification center, per-category delivery preferences, and realtime WebSocket tickets.
+  - name: Certificates
+    description: >-
+      Certificate template of a course, the certificates issued from it as PDF,
+      and their public verification by code or QR.
   - name: Trash
     description: >-
       Recycle bin of deleted courses, sections, activities, categories and
@@ -14840,6 +14844,509 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/courses/{courseId}/certificate/template:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    get:
+      tags:
+        - Certificates
+      operationId: getCertificateTemplate
+      summary: Read the certificate template of a course
+      description: >-
+        Requires `course:edit` on the course. A course without a stored template
+        gets the default layout, with `is_configured: false`.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The stored template, or the default one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Certificates
+      operationId: updateCertificateTemplate
+      summary: Save the certificate template of a course
+      description: >-
+        Requires `course:edit` on the course. Replaces the settings and every
+        element; the background image has its own operations and is kept.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateTemplateInput"
+      responses:
+        "200":
+          description: The saved template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/certificate/template/background:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    get:
+      tags:
+        - Certificates
+      operationId: getCertificateBackground
+      summary: Fetch the background image of a certificate template
+      description: >-
+        Requires `course:edit` on the course: only the template editor shows the
+        image on its own.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: v
+          in: query
+          required: false
+          description: >-
+            Ignored by the server. Send `background_version` of the template, so
+            that a replaced image is not taken from the browser's cache.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The background image, PNG or JPEG
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+            Content-Security-Policy:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+          content:
+            "image/*":
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Certificates
+      operationId: uploadCertificateBackground
+      summary: Upload the background image of a certificate template
+      description: >-
+        Requires `course:edit` on the course. Accepts a PNG or JPEG image of at
+        most 10 MiB and 4096 pixels a side; SVG, WebP and anything else are
+        refused. Metadata such as EXIF is removed. The image is stored under a
+        new random name and the one it replaces is deleted. A course without a
+        stored template gets the default one.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UploadCertificateBackgroundRequest"
+      responses:
+        "201":
+          description: The template with its new background
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateTemplate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Certificates
+      operationId: deleteCertificateBackground
+      summary: Remove the background image of a certificate template
+      description: >-
+        Requires `course:edit` on the course. Certificates are then printed with
+        the built-in frame.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Background removed, or there was none
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/certificate/template/preview-pdf:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    post:
+      tags:
+        - Certificates
+      operationId: previewCertificatePdf
+      summary: Render a sample certificate as PDF
+      description: >-
+        Requires `course:edit` on the course. Renders the configuration in the
+        body, saved or not, on the stored background, with sample data and the
+        code `SAMPLE-PREVIEW`. With the second page enabled, it shows sample
+        components and their total on the scale in the body. Nothing is stored or
+        issued.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateTemplateInput"
+      responses:
+        "200":
+          description: The sample certificate
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/certificates:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    get:
+      tags:
+        - Certificates
+      operationId: listCourseCertificates
+      summary: List the certificates issued in a course
+      description: >-
+        Requires `course:edit` or `gradebook:edit` on the course. Newest first,
+        revoked ones included.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The certificates of the course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/certificates/issue:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    post:
+      tags:
+        - Certificates
+      operationId: issueCourseCertificates
+      summary: Issue certificates to enrolled students
+      description: >-
+        Requires `course:edit` or `gradebook:edit` on the course. Issues to
+        `user_id`, `user_ids`, or both; every user must be an enrolled student
+        whose enrolment is not suspended. A student who has a certificate keeps
+        it unchanged, and a revoked one becomes valid again with the same code.
+        Answers 409 `certificates_disabled` while the course has no enabled
+        template.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueCertificatesRequest"
+      responses:
+        "200":
+          description: The certificates of the requested students
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueCertificatesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/courses/{courseId}/certificate/me:
+    parameters:
+      - $ref: "#/components/parameters/CertificateCourseId"
+    get:
+      tags:
+        - Certificates
+      operationId: getMyCourseCertificate
+      summary: Read the caller's own certificate in a course
+      description: >-
+        `certificate` is absent while the caller has none. Without a certificate
+        the caller needs `course:read` on the course.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's certificate status in the course
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyCourseCertificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/certificates/me:
+    get:
+      tags:
+        - Certificates
+      operationId: listMyCertificates
+      summary: List the caller's own certificates in every course
+      description: Newest first, revoked ones included.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's certificates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/certificates/{id}/download:
+    parameters:
+      - $ref: "#/components/parameters/CertificateId"
+    get:
+      tags:
+        - Certificates
+      operationId: downloadCertificate
+      summary: Download a certificate as PDF
+      description: >-
+        For the holder, and for staff with `course:edit` on the course. The
+        holder of a revoked certificate is answered 403 `certificate_revoked`;
+        staff get it with a visible "revoked" mark across the page.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The certificate
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/certificates/{id}/revoke:
+    parameters:
+      - $ref: "#/components/parameters/CertificateId"
+    post:
+      tags:
+        - Certificates
+      operationId: revokeCertificate
+      summary: Revoke a certificate
+      description: >-
+        Requires `course:edit` or `gradebook:edit` on the course. The reason is
+        shown on the public verification page. Answers 409
+        `certificate_already_revoked` for a revoked certificate.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevokeCertificateRequest"
+      responses:
+        "200":
+          description: The revoked certificate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/certificates/{id}/reinstate:
+    parameters:
+      - $ref: "#/components/parameters/CertificateId"
+    post:
+      tags:
+        - Certificates
+      operationId: reinstateCertificate
+      summary: Make a revoked certificate valid again
+      description: >-
+        Requires `course:edit` or `gradebook:edit` on the course. The certificate
+        keeps its code. Answers 409 `certificate_not_revoked` for a valid one.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The valid certificate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/certificates/verify/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        description: The certificate code, compared without regard to case.
+        schema:
+          type: string
+          maxLength: 64
+    get:
+      tags:
+        - Certificates
+      operationId: verifyCertificate
+      summary: Verify a certificate by its code
+      description: >-
+        Public, and rate-limited per client address. Tells only what the
+        certificate itself states: never an email address, username, user id or
+        grade. An unknown code is answered 404 without details.
+      responses:
+        "200":
+          description: The certificate exists, valid or revoked
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CertificateVerification"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -14861,6 +15368,20 @@ components:
         15 minutes, that address is answered 429 until the window ends.
 
   parameters:
+    CertificateCourseId:
+      name: courseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CertificateId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CategoryId:
       name: id
       in: path
@@ -16514,6 +17035,519 @@ components:
         row_number:
           type: integer
           minimum: 2
+          description: 1-based line number in the uploaded CSV file (header is line 1).
+        username:
+          type: string
+        first_name:
+          type: string
+        last_name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+        cohort:
+          type: string
+        status:
+          $ref: "#/components/schemas/UserImportRowStatus"
+        user_id:
+          type: string
+          format: uuid
+          description: Created user's UUID when `status` is `created`.
+        password_generated:
+          type: boolean
+          description: True when a strong random password was generated and `force_password_change` was enabled.
+        generated_password:
+          type: string
+          format: password
+          description: >-
+            Generated plaintext password, returned once when `status` is `created`
+            and `password_generated` is true. Never stored or logged.
+        error_code:
+          type: string
+          description: Machine-readable reason code when `status` is `skipped` or `failed`.
+        message:
+          type: string
+          description: Human-readable reason when `status` is `skipped` or `failed`.
+
+    UserImportExecuteResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - total_rows
+        - created_rows
+        - skipped_rows
+        - failed_rows
+        - rows
+        - report_csv
+      properties:
+        total_rows:
+          type: integer
+          minimum: 0
+        created_rows:
+          type: integer
+          minimum: 0
+        skipped_rows:
+          type: integer
+          minimum: 0
+        failed_rows:
+          type: integer
+          minimum: 0
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserImportResultRow"
+        report_csv:
+          type: string
+          description: >-
+            Formula-injection-safe UTF-8 CSV report (with byte order mark) for
+            one-click download, including generated passwords shown once.
+
+    Role:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - slug
+        - name
+        - description
+        - is_system
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        is_system:
+          type: boolean
+
+    RoleList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+
+    RoleAssignment:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - role_id
+        - role_slug
+        - role_name
+        - context_type
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        role_id:
+          type: string
+          format: uuid
+        role_slug:
+          type: string
+        role_name:
+          type: string
+        context_type:
+          $ref: "#/components/schemas/ContextType"
+        context_id:
+          type: string
+          format: uuid
+          description: Absent for the system context.
+        created_at:
+          type: string
+          format: date-time
+
+    AssignRoleRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - role_slug
+      properties:
+        role_slug:
+          type: string
+        context_type:
+          $ref: "#/components/schemas/ContextType"
+        context_id:
+          type: string
+          format: uuid
+          description: Required unless context_type is system (the default).
+
+    Category:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - sort_order
+        - is_visible
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        parent_id:
+          type: string
+          format: uuid
+          description: Absent for top-level categories.
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CategoryList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+
+    CreateCategoryRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - slug
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          description: Lower-case letters and digits separated by single hyphens.
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 5000
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+          default: true
+
+    UpdateCategoryRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        parent_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null moves the category to the top level.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        slug:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 5000
+        sort_order:
+          type: integer
+        is_visible:
+          type: boolean
+
+    CourseStatus:
+      type: string
+      enum:
+        - draft
+        - published
+        - archived
+      x-enum-varnames:
+        - CourseStatusDraft
+        - CourseStatusPublished
+        - CourseStatusArchived
+
+    CourseVisibility:
+      type: string
+      enum:
+        - public
+        - private
+      x-enum-varnames:
+        - CourseVisibilityPublic
+        - CourseVisibilityPrivate
+
+    CourseFormat:
+      type: string
+      enum:
+        - topics
+        - weekly
+        - single_activity
+      x-enum-varnames:
+        - CourseFormatTopics
+        - CourseFormatWeekly
+        - CourseFormatSingleActivity
+
+    CourseHiddenSections:
+      type: string
+      enum:
+        - collapsed
+        - invisible
+      x-enum-varnames:
+        - CourseHiddenSectionsCollapsed
+        - CourseHiddenSectionsInvisible
+
+    CourseLayout:
+      type: string
+      enum:
+        - all_sections
+        - one_section_per_page
+      x-enum-varnames:
+        - CourseLayoutAllSections
+        - CourseLayoutOneSectionPerPage
+
+    CourseForceLanguage:
+      type: string
+      pattern: "^$|^[a-z]{2,3}(-[a-z0-9]{2,4})?$"
+      maxLength: 8
+      description: >-
+        Empty string for no forced language, or an active UI locale code
+        (built-in `id`/`en` or an enabled dynamic language pack).
+
+    CourseGroupMode:
+      type: string
+      enum:
+        - none
+        - separate
+        - visible
+      x-enum-varnames:
+        - CourseGroupModeNone
+        - CourseGroupModeSeparate
+        - CourseGroupModeVisible
+
+    UploadCourseImageRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
+
+    CourseImageUploadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - image_url
+        - content_type
+        - file_size
+      properties:
+        image_url:
+          type: string
+        content_type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+
+    CourseTagList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            type: string
+
+    Course:
+      type: object
+      required:
+        - id
+        - category_id
+        - code
+        - title
+        - short_name
+        - summary
+        - status
+        - visibility
+        - visible
+        - course_format
+        - hidden_sections
+        - course_layout
+        - force_language
+        - announcements_count
+        - show_grades
+        - show_activity_dates
+        - max_upload_bytes
+        - completion_enabled
+        - show_completion_conditions
+        - group_mode
+        - force_group_mode
+        - tags
+        - self_enrol_enabled
+        - has_enrollment_key
+        - created_by
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        category_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        id_number:
+          type: string
+          description: Optional institutional ID number, unique among active courses ignoring case.
+        title:
+          type: string
+        short_name:
+          type: string
+        summary:
+          type: string
+          description: Sanitized HTML course summary.
+        status:
+          $ref: "#/components/schemas/CourseStatus"
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+          description: Whether the course is shown (true) or hidden from students and the public catalog (false).
+        start_date:
+          type: string
+          format: date-time
+          description: Optional course start timestamp in UTC.
+        end_date:
+          type: string
+          format: date-time
+          description: Optional course end timestamp in UTC; always after start_date when both are set.
+        image_url:
+          type: string
+          description: URL of the course cover image when one has been uploaded.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
+          type: integer
+          minimum: 0
+          maximum: 10
+        show_grades:
+          type: boolean
+        show_activity_dates:
+          type: boolean
+        max_upload_bytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 26214400
+          description: Maximum upload size in bytes enforced by course-scoped uploads.
+        completion_enabled:
+          type: boolean
+        show_completion_conditions:
+          type: boolean
+        group_mode:
+          $ref: "#/components/schemas/CourseGroupMode"
+        force_group_mode:
+          type: boolean
+        tags:
+          type: array
+          items:
+            type: string
+        self_enrol_enabled:
+          type: boolean
+        has_enrollment_key:
+          type: boolean
+          description: The key itself is write-only.
+        max_students:
+          type: integer
+          description: Absent when unlimited.
+        created_by:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CourseDetail:
+      allOf:
+        - $ref: "#/components/schemas/Course"
+        - type: object
+          required:
+            - sections
+          properties:
+            sections:
+              type: array
+              items:
+                $ref: "#/components/schemas/Section"
+
+    CourseList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Course"
+        total:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    CreateCourseRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - category_id
+        - code
+        - title
+      properties:
         category_id:
           type: string
           format: uuid
@@ -29054,3 +30088,498 @@ components:
                 type: boolean
               email_enabled:
                 type: boolean
+
+    CertificateOrientation:
+      type: string
+      description: Orientation of the A4 page.
+      enum: [landscape, portrait]
+      x-enum-varnames: [CertificateLandscape, CertificatePortrait]
+
+    CertificateElementKey:
+      type: string
+      description: >-
+        What an element prints: a placeholder filled in from the certificate, or
+        `custom_text` for the fixed text in `static_text`.
+      enum:
+        - "{{student_name}}"
+        - "{{course_title}}"
+        - "{{completion_date}}"
+        - "{{final_grade}}"
+        - "{{final_letter}}"
+        - "{{final_predicate}}"
+        - "{{certificate_code}}"
+        - "{{qr_code}}"
+        - custom_text
+      x-enum-varnames:
+        - CertificateKeyStudentName
+        - CertificateKeyCourseTitle
+        - CertificateKeyCompletionDate
+        - CertificateKeyFinalGrade
+        - CertificateKeyFinalLetter
+        - CertificateKeyFinalPredicate
+        - CertificateKeyCertificateCode
+        - CertificateKeyQrCode
+        - CertificateKeyCustomText
+
+    CertificateFontFamily:
+      type: string
+      enum: [sans, sans_bold, mono]
+      x-enum-varnames: [CertificateFontSans, CertificateFontSansBold, CertificateFontMono]
+
+    CertificateTextAlign:
+      type: string
+      enum: [left, center, right]
+      x-enum-varnames: [CertificateAlignLeft, CertificateAlignCenter, CertificateAlignRight]
+
+    CertificateElement:
+      type: object
+      description: >-
+        One placed element. Positions and sizes are percentages of the page, from
+        its top left corner. Text wraps inside the width of its box and grows
+        downwards; a QR code is a square whose side is `width_pct` of the page
+        width.
+      additionalProperties: false
+      required:
+        - id
+        - key
+        - x_pct
+        - y_pct
+        - width_pct
+        - height_pct
+        - font_family
+        - font_size
+        - color
+        - align
+        - visible
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Unique within the template; letters, digits, `-` and `_`.
+        key:
+          $ref: "#/components/schemas/CertificateElementKey"
+        label:
+          type: string
+          maxLength: 80
+          description: Name of the element in the editor. It is not printed.
+        static_text:
+          type: string
+          maxLength: 200
+          description: >-
+            The text of a `custom_text` element, which requires it. For a
+            placeholder, text printed right before its value, and left out when
+            the value is empty. Not allowed for `{{qr_code}}`.
+        x_pct:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        y_pct:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        width_pct:
+          type: number
+          format: double
+          minimum: 5
+          maximum: 100
+          description: "`x_pct` and `width_pct` together must not exceed 100."
+        height_pct:
+          type: number
+          format: double
+          minimum: 5
+          maximum: 100
+          description: Height of the box in the editor. The printed height follows the content.
+        font_family:
+          $ref: "#/components/schemas/CertificateFontFamily"
+        font_size:
+          type: number
+          format: double
+          minimum: 8
+          maximum: 72
+          description: In points.
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        align:
+          $ref: "#/components/schemas/CertificateTextAlign"
+        visible:
+          type: boolean
+
+    CertificateTranscriptMode:
+      type: string
+      description: >-
+        `summary` prints the final grade only; `detailed` also lists every
+        component of the gradebook that counts towards it.
+      enum: [summary, detailed]
+      x-enum-varnames: [CertificateTranscriptSummary, CertificateTranscriptDetailed]
+
+    CertificateGradeBand:
+      type: object
+      description: >-
+        A band of the grade scale. It reaches from `min_score` up to the next
+        higher band. At least one of `letter` and `predicate` must not be blank.
+      additionalProperties: false
+      required:
+        - min_score
+        - letter
+        - predicate
+      properties:
+        min_score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+          description: Lowest percentage of the band, with at most two decimals. Unique in the scale.
+        letter:
+          type: string
+          maxLength: 10
+        predicate:
+          type: string
+          maxLength: 60
+
+    CertificateTranscriptConfig:
+      type: object
+      description: >-
+        The optional second page, a grade transcript. The scale also decides
+        `{{final_letter}}` and `{{final_predicate}}` on the first page, whether or
+        not the second page is enabled. Grades, letters and predicates are fixed
+        when a certificate is issued; the other settings apply to every download.
+      additionalProperties: false
+      required:
+        - enabled
+        - mode
+        - title
+        - show_letter_grade
+        - show_predicate
+        - show_item_weights
+        - grade_scale
+      properties:
+        enabled:
+          type: boolean
+          description: Whether the PDF has the second page.
+        mode:
+          $ref: "#/components/schemas/CertificateTranscriptMode"
+        title:
+          type: string
+          maxLength: 120
+          description: Heading of the second page. Empty uses the default heading in the language of the document.
+        show_letter_grade:
+          type: boolean
+        show_predicate:
+          type: boolean
+        show_item_weights:
+          type: boolean
+          description: Applies to the `detailed` mode.
+        grade_scale:
+          type: array
+          maxItems: 12
+          description: Returned from the highest band to the lowest. An empty scale is replaced by the default one.
+          items:
+            $ref: "#/components/schemas/CertificateGradeBand"
+
+    CertificateTemplateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - is_enabled
+        - auto_issue_on_completion
+        - orientation
+        - code_prefix
+        - elements
+        - transcript_config
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          description: Title of the PDF document. Empty uses the course title.
+        is_enabled:
+          type: boolean
+          description: Whether certificates can be issued in the course.
+        auto_issue_on_completion:
+          type: boolean
+          description: Whether a student gets the certificate on completing the course.
+        orientation:
+          $ref: "#/components/schemas/CertificateOrientation"
+        code_prefix:
+          type: string
+          minLength: 1
+          maxLength: 16
+          pattern: "^[A-Za-z0-9]+$"
+          description: First part of new certificate codes, stored in upper case.
+        elements:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/CertificateElement"
+        transcript_config:
+          $ref: "#/components/schemas/CertificateTranscriptConfig"
+
+    CertificateLayouts:
+      type: object
+      description: The default elements for each orientation.
+      additionalProperties: false
+      required:
+        - landscape
+        - portrait
+      properties:
+        landscape:
+          type: array
+          items:
+            $ref: "#/components/schemas/CertificateElement"
+        portrait:
+          type: array
+          items:
+            $ref: "#/components/schemas/CertificateElement"
+
+    CertificateTemplate:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - is_configured
+        - title
+        - is_enabled
+        - auto_issue_on_completion
+        - orientation
+        - code_prefix
+        - elements
+        - transcript_config
+        - has_background
+        - default_layouts
+        - default_grade_scale
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        is_configured:
+          type: boolean
+          description: False for the default template of a course that never saved one.
+        title:
+          type: string
+        is_enabled:
+          type: boolean
+        auto_issue_on_completion:
+          type: boolean
+        orientation:
+          $ref: "#/components/schemas/CertificateOrientation"
+        code_prefix:
+          type: string
+        elements:
+          type: array
+          items:
+            $ref: "#/components/schemas/CertificateElement"
+        transcript_config:
+          $ref: "#/components/schemas/CertificateTranscriptConfig"
+        has_background:
+          type: boolean
+        background_width:
+          type: integer
+          description: In pixels. Absent without a background.
+        background_height:
+          type: integer
+          description: In pixels. Absent without a background.
+        background_version:
+          type: string
+          description: Changes with every new background. Absent without one.
+        default_layouts:
+          $ref: "#/components/schemas/CertificateLayouts"
+        default_grade_scale:
+          type: array
+          description: The scale an empty one is replaced by, from the highest band to the lowest.
+          items:
+            $ref: "#/components/schemas/CertificateGradeBand"
+        updated_at:
+          type: string
+          format: date-time
+          description: Absent while `is_configured` is false.
+
+    UploadCertificateBackgroundRequest:
+      type: object
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: A PNG or JPEG image of at most 10 MiB.
+
+    CertificateStatus:
+      type: string
+      enum: [valid, revoked]
+      x-enum-varnames: [CertificateStatusValid, CertificateStatusRevoked]
+
+    Certificate:
+      type: object
+      description: >-
+        An issued certificate. Name, titles, completion date and grade are those
+        of the moment it was issued.
+      additionalProperties: false
+      required:
+        - id
+        - course_id
+        - user_id
+        - code
+        - status
+        - recipient_name
+        - course_title
+        - institution_name
+        - completion_date
+        - final_grade
+        - auto_issued
+        - issued_at
+        - verification_url
+      properties:
+        id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        status:
+          $ref: "#/components/schemas/CertificateStatus"
+        recipient_name:
+          type: string
+        course_title:
+          type: string
+        institution_name:
+          type: string
+        completion_date:
+          type: string
+          format: date
+          description: The calendar date printed on the certificate.
+        final_grade:
+          type: string
+          description: For example `92.50%`; empty when the course had no final grade.
+        auto_issued:
+          type: boolean
+          description: Whether completing the course issued it, rather than a person.
+        issued_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        revoke_reason:
+          type: string
+        verification_url:
+          type: string
+          description: The public page that the QR code leads to.
+
+    CertificateList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certificate"
+
+    IssueCertificatesRequest:
+      type: object
+      description: At least one of the two is required.
+      additionalProperties: false
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        user_ids:
+          type: array
+          maxItems: 200
+          items:
+            type: string
+            format: uuid
+
+    IssueCertificatesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - issued_count
+        - reinstated_count
+        - existing_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certificate"
+        issued_count:
+          type: integer
+        reinstated_count:
+          type: integer
+          description: Revoked certificates that are valid again.
+        existing_count:
+          type: integer
+          description: Valid certificates that were left as they are.
+
+    RevokeCertificateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Shown on the public verification page.
+
+    MyCourseCertificate:
+      type: object
+      additionalProperties: false
+      required:
+        - course_id
+        - enabled
+      properties:
+        course_id:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+          description: Whether the course issues certificates.
+        certificate:
+          $ref: "#/components/schemas/Certificate"
+
+    CertificateVerification:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - status
+        - recipient_name
+        - course_title
+        - institution_name
+        - completion_date
+        - issued_at
+      properties:
+        code:
+          type: string
+        status:
+          $ref: "#/components/schemas/CertificateStatus"
+        recipient_name:
+          type: string
+        course_title:
+          type: string
+        institution_name:
+          type: string
+        completion_date:
+          type: string
+          format: date
+        issued_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+        revoke_reason:
+          type: string

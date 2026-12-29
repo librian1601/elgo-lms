@@ -286,6 +286,22 @@ func (q *Queries) LockActivityCompletion(ctx context.Context, arg LockActivityCo
 	return i, err
 }
 
+const lockActivityCompletionSlot = `-- name: LockActivityCompletionSlot :exec
+SELECT pg_advisory_xact_lock(hashtextextended('completion.state:' || $1::text || ':' || $2::text, 0))
+`
+
+type LockActivityCompletionSlotParams struct {
+	ActivityID string `json:"activity_id"`
+	UserID     string `json:"user_id"`
+}
+
+// Serializes the writers of one user's completion of one activity, also while the
+// row does not exist yet and LockActivityCompletion has nothing to lock.
+func (q *Queries) LockActivityCompletionSlot(ctx context.Context, arg LockActivityCompletionSlotParams) error {
+	_, err := q.db.Exec(ctx, lockActivityCompletionSlot, arg.ActivityID, arg.UserID)
+	return err
+}
+
 const lockCourseCompletionGraph = `-- name: LockCourseCompletionGraph :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended('completion.prereq_graph:' || $1::text, 0))

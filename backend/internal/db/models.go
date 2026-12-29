@@ -272,6 +272,47 @@ type Category struct {
 	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
+type Certificate struct {
+	ID              uuid.UUID  `json:"id"`
+	CourseID        uuid.UUID  `json:"course_id"`
+	TemplateID      *uuid.UUID `json:"template_id"`
+	UserID          uuid.UUID  `json:"user_id"`
+	CertificateCode string     `json:"certificate_code"`
+	RecipientName   string     `json:"recipient_name"`
+	CourseTitle     string     `json:"course_title"`
+	InstitutionName string     `json:"institution_name"`
+	CompletionDate  time.Time  `json:"completion_date"`
+	FinalGrade      string     `json:"final_grade"`
+	GradeSnapshot   []byte     `json:"grade_snapshot"`
+	IssuedBy        *uuid.UUID `json:"issued_by"`
+	IssuedAt        time.Time  `json:"issued_at"`
+	RevokedAt       *time.Time `json:"revoked_at"`
+	RevokedBy       *uuid.UUID `json:"revoked_by"`
+	RevokeReason    string     `json:"revoke_reason"`
+	Metadata        []byte     `json:"metadata"`
+}
+
+type CertificateTemplate struct {
+	ID                    uuid.UUID  `json:"id"`
+	CourseID              uuid.UUID  `json:"course_id"`
+	Title                 string     `json:"title"`
+	IsEnabled             bool       `json:"is_enabled"`
+	AutoIssueOnCompletion bool       `json:"auto_issue_on_completion"`
+	Orientation           string     `json:"orientation"`
+	BackgroundStorageKey  *string    `json:"background_storage_key"`
+	BackgroundMime        *string    `json:"background_mime"`
+	BackgroundWidth       *int32     `json:"background_width"`
+	BackgroundHeight      *int32     `json:"background_height"`
+	CodePrefix            string     `json:"code_prefix"`
+	Elements              []byte     `json:"elements"`
+	TranscriptConfig      []byte     `json:"transcript_config"`
+	Metadata              []byte     `json:"metadata"`
+	CreatedBy             *uuid.UUID `json:"created_by"`
+	UpdatedBy             *uuid.UUID `json:"updated_by"`
+	CreatedAt             time.Time  `json:"created_at"`
+	UpdatedAt             time.Time  `json:"updated_at"`
+}
+
 type ChoiceOption struct {
 	ID         uuid.UUID `json:"id"`
 	ActivityID uuid.UUID `json:"activity_id"`

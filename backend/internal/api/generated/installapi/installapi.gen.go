@@ -497,6 +497,12 @@ type TrashEntityType string
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
 
+// CertificateCourseId defines model for CertificateCourseId.
+type CertificateCourseId = openapi_types.UUID
+
+// CertificateId defines model for CertificateId.
+type CertificateId = openapi_types.UUID
+
 // CohortId defines model for CohortId.
 type CohortId = openapi_types.UUID
 

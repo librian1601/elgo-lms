@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -70,6 +71,8 @@ const (
 	maxLanguagePackBodyBytes = site.MaxLanguagePackBytes + (64 << 10)
 	// maxCourseBackupUploadBytes caps portable .elgo course backup restores at 100 MiB + form headroom.
 	maxCourseBackupUploadBytes = coursetransfer.MaxBackupBytes + maxBodyBytes
+	// maxCertificateBackgroundUploadBytes caps certificate background images at 10 MiB + form headroom.
+	maxCertificateBackgroundUploadBytes = certificate.MaxBackgroundSize + maxBodyBytes
 	// transferTimeout replaces the server's timeouts, which are too short for
 	// moving a file over a slow connection or running synchronous bulk imports.
 	transferTimeout = 5 * time.Minute
@@ -105,6 +108,10 @@ const (
 	courseBackupRoute     = "POST /api/v1/courses/{id}/backup"
 	courseRestoreRoute    = "POST /api/v1/courses/restore"
 	quizReportExportRoute = "GET /api/v1/quizzes/{id}/reports/export"
+
+	certificateBackgroundUploadRoute = "POST /api/v1/courses/{courseId}/certificate/template/background"
+	certificatePreviewRoute          = "POST /api/v1/courses/{courseId}/certificate/template/preview-pdf"
+	certificateDownloadRoute         = "GET /api/v1/certificates/{id}/download"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
@@ -112,7 +119,7 @@ func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
 		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) || isPackageUpload(route) ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
-		route == courseRestoreRoute || isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
+		route == courseRestoreRoute || route == certificateBackgroundUploadRoute || isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
 
 func isDatabaseEntryUpload(route string) bool {
@@ -181,6 +188,8 @@ var routeAccess = map[string]iam.Access{
 	// Personal RFC 5545 .ics calendar feed authenticated by SHA-256 token hash
 	// and strictly rate-limited per client IP.
 	calendarFeedICSRoute: iam.AccessPublic,
+	// Anyone who holds a certificate may check it, for example by its QR code.
+	certificateVerifyRoute: iam.AccessPublic,
 	// What a user who must change their password may still do.
 	meRoute:       iam.AccessSession,
 	passwordRoute: iam.AccessSession,
@@ -215,6 +224,7 @@ type (
 	completionHandler     = completion.Handler
 	calendarHandler       = calendar.Handler
 	notificationHandler   = notification.Handler
+	certificateHandler    = certificate.Handler
 	workerHandler         = worker.Handler
 	trashHandler          = trash.Handler
 )
@@ -248,6 +258,7 @@ type Server struct {
 	*completionHandler
 	*calendarHandler
 	*notificationHandler
+	*certificateHandler
 	*workerHandler
 	*trashHandler
 	downloadHandler
@@ -266,7 +277,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
 	imscpModule *imscp.Handler, scormModule *scorm.Handler, h5pModule *h5p.Handler,
 	completionModule *completion.Handler, calendarModule *calendar.Handler, notificationModule *notification.Handler,
-	workerModule *worker.Handler, trashModule *trash.Handler,
+	certificateModule *certificate.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
@@ -278,7 +289,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
 		imscpHandler: imscpModule, scormHandler: scormModule, h5pHandler: h5pModule,
 		completionHandler: completionModule, calendarHandler: calendarModule, notificationHandler: notificationModule,
-		workerHandler: workerModule, trashHandler: trashModule,
+		certificateHandler: certificateModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
 }
@@ -365,6 +376,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxLanguagePackBodyBytes
 		case route == courseRestoreRoute:
 			limit = maxCourseBackupUploadBytes
+		case route == certificateBackgroundUploadRoute:
+			limit = maxCertificateBackgroundUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}
@@ -379,7 +392,8 @@ func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute ||
-				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute || route == quizReportExportRoute {
+				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute || route == quizReportExportRoute ||
+				route == certificatePreviewRoute || route == certificateDownloadRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))
