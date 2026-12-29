@@ -6533,6 +6533,259 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/courses/{courseId}/certificate/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the certificate template of a course
+         * @description Requires `course:edit` on the course. A course without a stored template gets the default layout, with `is_configured: false`.
+         */
+        get: operations["getCertificateTemplate"];
+        /**
+         * Save the certificate template of a course
+         * @description Requires `course:edit` on the course. Replaces the settings and every element; the background image has its own operations and is kept.
+         */
+        put: operations["updateCertificateTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/certificate/template/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch the background image of a certificate template
+         * @description Requires `course:edit` on the course: only the template editor shows the image on its own.
+         */
+        get: operations["getCertificateBackground"];
+        put?: never;
+        /**
+         * Upload the background image of a certificate template
+         * @description Requires `course:edit` on the course. Accepts a PNG or JPEG image of at most 10 MiB and 4096 pixels a side; SVG, WebP and anything else are refused. Metadata such as EXIF is removed. The image is stored under a new random name and the one it replaces is deleted. A course without a stored template gets the default one.
+         */
+        post: operations["uploadCertificateBackground"];
+        /**
+         * Remove the background image of a certificate template
+         * @description Requires `course:edit` on the course. Certificates are then printed with the built-in frame.
+         */
+        delete: operations["deleteCertificateBackground"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/certificate/template/preview-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Render a sample certificate as PDF
+         * @description Requires `course:edit` on the course. Renders the configuration in the body, saved or not, on the stored background, with sample data and the code `SAMPLE-PREVIEW`. With the second page enabled, it shows sample components and their total on the scale in the body. Nothing is stored or issued.
+         */
+        post: operations["previewCertificatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the certificates issued in a course
+         * @description Requires `course:edit` or `gradebook:edit` on the course. Newest first, revoked ones included.
+         */
+        get: operations["listCourseCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/certificates/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue certificates to enrolled students
+         * @description Requires `course:edit` or `gradebook:edit` on the course. Issues to `user_id`, `user_ids`, or both; every user must be an enrolled student whose enrolment is not suspended. A student who has a certificate keeps it unchanged, and a revoked one becomes valid again with the same code. Answers 409 `certificates_disabled` while the course has no enabled template.
+         */
+        post: operations["issueCourseCertificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/certificate/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the caller's own certificate in a course
+         * @description `certificate` is absent while the caller has none. Without a certificate the caller needs `course:read` on the course.
+         */
+        get: operations["getMyCourseCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the caller's own certificates in every course
+         * @description Newest first, revoked ones included.
+         */
+        get: operations["listMyCertificates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a certificate as PDF
+         * @description For the holder, and for staff with `course:edit` on the course. The holder of a revoked certificate is answered 403 `certificate_revoked`; staff get it with a visible "revoked" mark across the page.
+         */
+        get: operations["downloadCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a certificate
+         * @description Requires `course:edit` or `gradebook:edit` on the course. The reason is shown on the public verification page. Answers 409 `certificate_already_revoked` for a revoked certificate.
+         */
+        post: operations["revokeCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/{id}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a revoked certificate valid again
+         * @description Requires `course:edit` or `gradebook:edit` on the course. The certificate keeps its code. Answers 409 `certificate_not_revoked` for a valid one.
+         */
+        post: operations["reinstateCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/verify/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The certificate code, compared without regard to case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Verify a certificate by its code
+         * @description Public, and rate-limited per client address. Tells only what the certificate itself states: never an email address, username, user id or grade. An unknown code is answered 404 without details.
+         */
+        get: operations["verifyCertificate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12397,6 +12650,209 @@ export interface components {
                 email_enabled: boolean;
             }[];
         };
+        /**
+         * @description Orientation of the A4 page.
+         * @enum {string}
+         */
+        CertificateOrientation: "landscape" | "portrait";
+        /**
+         * @description What an element prints: a placeholder filled in from the certificate, or `custom_text` for the fixed text in `static_text`.
+         * @enum {string}
+         */
+        CertificateElementKey: "{{student_name}}" | "{{course_title}}" | "{{completion_date}}" | "{{final_grade}}" | "{{final_letter}}" | "{{final_predicate}}" | "{{certificate_code}}" | "{{qr_code}}" | "custom_text";
+        /** @enum {string} */
+        CertificateFontFamily: "sans" | "sans_bold" | "mono";
+        /** @enum {string} */
+        CertificateTextAlign: "left" | "center" | "right";
+        /** @description One placed element. Positions and sizes are percentages of the page, from its top left corner. Text wraps inside the width of its box and grows downwards; a QR code is a square whose side is `width_pct` of the page width. */
+        CertificateElement: {
+            /** @description Unique within the template; letters, digits, `-` and `_`. */
+            id: string;
+            key: components["schemas"]["CertificateElementKey"];
+            /** @description Name of the element in the editor. It is not printed. */
+            label?: string;
+            /** @description The text of a `custom_text` element, which requires it. For a placeholder, text printed right before its value, and left out when the value is empty. Not allowed for `{{qr_code}}`. */
+            static_text?: string;
+            /** Format: double */
+            x_pct: number;
+            /** Format: double */
+            y_pct: number;
+            /**
+             * Format: double
+             * @description `x_pct` and `width_pct` together must not exceed 100.
+             */
+            width_pct: number;
+            /**
+             * Format: double
+             * @description Height of the box in the editor. The printed height follows the content.
+             */
+            height_pct: number;
+            font_family: components["schemas"]["CertificateFontFamily"];
+            /**
+             * Format: double
+             * @description In points.
+             */
+            font_size: number;
+            color: string;
+            align: components["schemas"]["CertificateTextAlign"];
+            visible: boolean;
+        };
+        /**
+         * @description `summary` prints the final grade only; `detailed` also lists every component of the gradebook that counts towards it.
+         * @enum {string}
+         */
+        CertificateTranscriptMode: "summary" | "detailed";
+        /** @description A band of the grade scale. It reaches from `min_score` up to the next higher band. At least one of `letter` and `predicate` must not be blank. */
+        CertificateGradeBand: {
+            /**
+             * Format: double
+             * @description Lowest percentage of the band, with at most two decimals. Unique in the scale.
+             */
+            min_score: number;
+            letter: string;
+            predicate: string;
+        };
+        /** @description The optional second page, a grade transcript. The scale also decides `{{final_letter}}` and `{{final_predicate}}` on the first page, whether or not the second page is enabled. Grades, letters and predicates are fixed when a certificate is issued; the other settings apply to every download. */
+        CertificateTranscriptConfig: {
+            /** @description Whether the PDF has the second page. */
+            enabled: boolean;
+            mode: components["schemas"]["CertificateTranscriptMode"];
+            /** @description Heading of the second page. Empty uses the default heading in the language of the document. */
+            title: string;
+            show_letter_grade: boolean;
+            show_predicate: boolean;
+            /** @description Applies to the `detailed` mode. */
+            show_item_weights: boolean;
+            /** @description Returned from the highest band to the lowest. An empty scale is replaced by the default one. */
+            grade_scale: components["schemas"]["CertificateGradeBand"][];
+        };
+        CertificateTemplateInput: {
+            /** @description Title of the PDF document. Empty uses the course title. */
+            title: string;
+            /** @description Whether certificates can be issued in the course. */
+            is_enabled: boolean;
+            /** @description Whether a student gets the certificate on completing the course. */
+            auto_issue_on_completion: boolean;
+            orientation: components["schemas"]["CertificateOrientation"];
+            /** @description First part of new certificate codes, stored in upper case. */
+            code_prefix: string;
+            elements: components["schemas"]["CertificateElement"][];
+            transcript_config: components["schemas"]["CertificateTranscriptConfig"];
+        };
+        /** @description The default elements for each orientation. */
+        CertificateLayouts: {
+            landscape: components["schemas"]["CertificateElement"][];
+            portrait: components["schemas"]["CertificateElement"][];
+        };
+        CertificateTemplate: {
+            /** Format: uuid */
+            course_id: string;
+            /** @description False for the default template of a course that never saved one. */
+            is_configured: boolean;
+            title: string;
+            is_enabled: boolean;
+            auto_issue_on_completion: boolean;
+            orientation: components["schemas"]["CertificateOrientation"];
+            code_prefix: string;
+            elements: components["schemas"]["CertificateElement"][];
+            transcript_config: components["schemas"]["CertificateTranscriptConfig"];
+            has_background: boolean;
+            /** @description In pixels. Absent without a background. */
+            background_width?: number;
+            /** @description In pixels. Absent without a background. */
+            background_height?: number;
+            /** @description Changes with every new background. Absent without one. */
+            background_version?: string;
+            default_layouts: components["schemas"]["CertificateLayouts"];
+            /** @description The scale an empty one is replaced by, from the highest band to the lowest. */
+            default_grade_scale: components["schemas"]["CertificateGradeBand"][];
+            /**
+             * Format: date-time
+             * @description Absent while `is_configured` is false.
+             */
+            updated_at?: string;
+        };
+        UploadCertificateBackgroundRequest: {
+            /**
+             * Format: binary
+             * @description A PNG or JPEG image of at most 10 MiB.
+             */
+            file: string;
+        };
+        /** @enum {string} */
+        CertificateStatus: "valid" | "revoked";
+        /** @description An issued certificate. Name, titles, completion date and grade are those of the moment it was issued. */
+        Certificate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            course_id: string;
+            /** Format: uuid */
+            user_id: string;
+            code: string;
+            status: components["schemas"]["CertificateStatus"];
+            recipient_name: string;
+            course_title: string;
+            institution_name: string;
+            /**
+             * Format: date
+             * @description The calendar date printed on the certificate.
+             */
+            completion_date: string;
+            /** @description For example `92.50%`; empty when the course had no final grade. */
+            final_grade: string;
+            /** @description Whether completing the course issued it, rather than a person. */
+            auto_issued: boolean;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            revoked_at?: string;
+            revoke_reason?: string;
+            /** @description The public page that the QR code leads to. */
+            verification_url: string;
+        };
+        CertificateList: {
+            items: components["schemas"]["Certificate"][];
+        };
+        /** @description At least one of the two is required. */
+        IssueCertificatesRequest: {
+            /** Format: uuid */
+            user_id?: string;
+            user_ids?: string[];
+        };
+        IssueCertificatesResponse: {
+            items: components["schemas"]["Certificate"][];
+            issued_count: number;
+            /** @description Revoked certificates that are valid again. */
+            reinstated_count: number;
+            /** @description Valid certificates that were left as they are. */
+            existing_count: number;
+        };
+        RevokeCertificateRequest: {
+            /** @description Shown on the public verification page. */
+            reason: string;
+        };
+        MyCourseCertificate: {
+            /** Format: uuid */
+            course_id: string;
+            /** @description Whether the course issues certificates. */
+            enabled: boolean;
+            certificate?: components["schemas"]["Certificate"];
+        };
+        CertificateVerification: {
+            code: string;
+            status: components["schemas"]["CertificateStatus"];
+            recipient_name: string;
+            course_title: string;
+            institution_name: string;
+            /** Format: date */
+            completion_date: string;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            revoked_at?: string;
+            revoke_reason?: string;
+        };
     };
     responses: {
         /** @description The request is invalid */
@@ -12484,6 +12940,8 @@ export interface components {
         };
     };
     parameters: {
+        CertificateCourseId: string;
+        CertificateId: string;
         CategoryId: string;
         CohortId: string;
         CourseId: string;
@@ -23709,6 +24167,412 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCertificateTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stored template, or the default one */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateTemplate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateCertificateTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The saved template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateTemplate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCertificateBackground: {
+        parameters: {
+            query?: {
+                /** @description Ignored by the server. Send `background_version` of the template, so that a replaced image is not taken from the browser's cache. */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The background image, PNG or JPEG */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadCertificateBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadCertificateBackgroundRequest"];
+            };
+        };
+        responses: {
+            /** @description The template with its new background */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateTemplate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    deleteCertificateBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Background removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    previewCertificatePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The sample certificate */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCourseCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificates of the course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueCourseCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCertificatesRequest"];
+            };
+        };
+        responses: {
+            /** @description The certificates of the requested students */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCertificatesResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getMyCourseCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                courseId: components["parameters"]["CertificateCourseId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's certificate status in the course */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCourseCertificate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listMyCertificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's certificates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    downloadCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificate */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeCertificateRequest"];
+            };
+        };
+        responses: {
+            /** @description The revoked certificate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certificate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    reinstateCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["CertificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The valid certificate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certificate"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    verifyCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The certificate code, compared without regard to case. */
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The certificate exists, valid or revoked */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateVerification"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["UnexpectedError"];
         };
     };

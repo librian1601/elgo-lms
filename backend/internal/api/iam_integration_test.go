@@ -38,6 +38,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -85,6 +86,8 @@ const (
 	integrationPassword = "integration-password"
 	refreshCookie       = "elgo_refresh_token"
 	cleanupTimeout      = 10 * time.Second
+	// integrationSettleDelay stands in for the delay of the live server.
+	integrationSettleDelay = 200 * time.Millisecond
 	// bulkCleanupTimeout covers deleting 1,000 users, which fires every foreign
 	// key trigger per row and competes for CPU with the parallel -race tests.
 	bulkCleanupTimeout = 60 * time.Second
@@ -450,6 +453,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Activities: NewCompletionActivities(activityService),
 		Roster:     NewCompletionRoster(courseRepo),
 		Directory:  NewCompletionDirectory(service),
+		Publisher:  bus,
 		Logger:     logger,
 	})
 	activityService.SetPrerequisiteGuard(completionService)
@@ -566,8 +570,26 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:       logger,
 	}))
 	t.Cleanup(notificationService.Subscribe(bus))
+	certificateRepo := certificate.NewRepository(pool)
+	certificateService := certificate.NewService(NewCertificateDeps(CertificateModules{
+		Store:          certificateRepo,
+		Authorizer:     checker,
+		Courses:        courseRepo,
+		Users:          service,
+		Profiles:       repo,
+		Completion:     completionService,
+		Gradebook:      gradebookService,
+		Theme:          themeService,
+		Site:           siteService,
+		Files:          files,
+		Publisher:      bus,
+		FrontendOrigin: frontendOrigin,
+		SettleDelay:    integrationSettleDelay,
+		Logger:         logger,
+	}))
+	t.Cleanup(certificateService.Subscribe(bus))
 	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, certificateRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))
@@ -576,17 +598,18 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	t.Cleanup(scormService.Subscribe(bus))
 	t.Cleanup(workshopService.Subscribe(bus))
 	trashModules := TrashModules{
-		Courses:     courseRepo,
-		Activities:  activityRepo,
-		Restorer:    activityService,
-		Users:       repo,
-		Submissions: assignmentRepo,
-		Workshops:   workshopRepo,
-		Databases:   databaseRepo,
-		Imscp:       imscpRepo,
-		Scorm:       scormRepo,
-		H5p:         h5pRepo,
-		Questions:   quizRepo,
+		Courses:      courseRepo,
+		Activities:   activityRepo,
+		Restorer:     activityService,
+		Users:        repo,
+		Submissions:  assignmentRepo,
+		Workshops:    workshopRepo,
+		Databases:    databaseRepo,
+		Imscp:        imscpRepo,
+		Scorm:        scormRepo,
+		H5p:          h5pRepo,
+		Questions:    quizRepo,
+		Certificates: certificateRepo,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
 		Store:      trash.NewRepository(pool),
@@ -708,6 +731,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		completion.NewHandler(completionService),
 		calendar.NewHandler(calendarService),
 		notification.NewHandler(notificationService),
+		certificate.NewHandler(certificateService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		files,

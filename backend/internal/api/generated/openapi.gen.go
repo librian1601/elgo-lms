@@ -284,6 +284,141 @@ func (e CasVersion) Valid() bool {
 	}
 }
 
+// Defines values for CertificateElementKey.
+const (
+	CertificateKeyCertificateCode CertificateElementKey = "{{certificate_code}}"
+	CertificateKeyCompletionDate  CertificateElementKey = "{{completion_date}}"
+	CertificateKeyCourseTitle     CertificateElementKey = "{{course_title}}"
+	CertificateKeyCustomText      CertificateElementKey = "custom_text"
+	CertificateKeyFinalGrade      CertificateElementKey = "{{final_grade}}"
+	CertificateKeyFinalLetter     CertificateElementKey = "{{final_letter}}"
+	CertificateKeyFinalPredicate  CertificateElementKey = "{{final_predicate}}"
+	CertificateKeyQrCode          CertificateElementKey = "{{qr_code}}"
+	CertificateKeyStudentName     CertificateElementKey = "{{student_name}}"
+)
+
+// Valid indicates whether the value is a known member of the CertificateElementKey enum.
+func (e CertificateElementKey) Valid() bool {
+	switch e {
+	case CertificateKeyCertificateCode:
+		return true
+	case CertificateKeyCompletionDate:
+		return true
+	case CertificateKeyCourseTitle:
+		return true
+	case CertificateKeyCustomText:
+		return true
+	case CertificateKeyFinalGrade:
+		return true
+	case CertificateKeyFinalLetter:
+		return true
+	case CertificateKeyFinalPredicate:
+		return true
+	case CertificateKeyQrCode:
+		return true
+	case CertificateKeyStudentName:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateFontFamily.
+const (
+	CertificateFontMono     CertificateFontFamily = "mono"
+	CertificateFontSans     CertificateFontFamily = "sans"
+	CertificateFontSansBold CertificateFontFamily = "sans_bold"
+)
+
+// Valid indicates whether the value is a known member of the CertificateFontFamily enum.
+func (e CertificateFontFamily) Valid() bool {
+	switch e {
+	case CertificateFontMono:
+		return true
+	case CertificateFontSans:
+		return true
+	case CertificateFontSansBold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateOrientation.
+const (
+	CertificateLandscape CertificateOrientation = "landscape"
+	CertificatePortrait  CertificateOrientation = "portrait"
+)
+
+// Valid indicates whether the value is a known member of the CertificateOrientation enum.
+func (e CertificateOrientation) Valid() bool {
+	switch e {
+	case CertificateLandscape:
+		return true
+	case CertificatePortrait:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateStatus.
+const (
+	CertificateStatusRevoked CertificateStatus = "revoked"
+	CertificateStatusValid   CertificateStatus = "valid"
+)
+
+// Valid indicates whether the value is a known member of the CertificateStatus enum.
+func (e CertificateStatus) Valid() bool {
+	switch e {
+	case CertificateStatusRevoked:
+		return true
+	case CertificateStatusValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateTextAlign.
+const (
+	CertificateAlignCenter CertificateTextAlign = "center"
+	CertificateAlignLeft   CertificateTextAlign = "left"
+	CertificateAlignRight  CertificateTextAlign = "right"
+)
+
+// Valid indicates whether the value is a known member of the CertificateTextAlign enum.
+func (e CertificateTextAlign) Valid() bool {
+	switch e {
+	case CertificateAlignCenter:
+		return true
+	case CertificateAlignLeft:
+		return true
+	case CertificateAlignRight:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CertificateTranscriptMode.
+const (
+	CertificateTranscriptDetailed CertificateTranscriptMode = "detailed"
+	CertificateTranscriptSummary  CertificateTranscriptMode = "summary"
+)
+
+// Valid indicates whether the value is a known member of the CertificateTranscriptMode enum.
+func (e CertificateTranscriptMode) Valid() bool {
+	switch e {
+	case CertificateTranscriptDetailed:
+		return true
+	case CertificateTranscriptSummary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoiceShowResults.
 const (
 	ChoiceShowResultsAfterAnswer ChoiceShowResults = "after_answer"
@@ -3068,6 +3203,194 @@ type CategoryScore struct {
 	Percent *float64 `json:"percent,omitempty"`
 }
 
+// Certificate An issued certificate. Name, titles, completion date and grade are those of the moment it was issued.
+type Certificate struct {
+	// AutoIssued Whether completing the course issued it, rather than a person.
+	AutoIssued bool   `json:"auto_issued"`
+	Code       string `json:"code"`
+
+	// CompletionDate The calendar date printed on the certificate.
+	CompletionDate openapi_types.Date `json:"completion_date"`
+	CourseId       openapi_types.UUID `json:"course_id"`
+	CourseTitle    string             `json:"course_title"`
+
+	// FinalGrade For example `92.50%`; empty when the course had no final grade.
+	FinalGrade      string             `json:"final_grade"`
+	Id              openapi_types.UUID `json:"id"`
+	InstitutionName string             `json:"institution_name"`
+	IssuedAt        time.Time          `json:"issued_at"`
+	RecipientName   string             `json:"recipient_name"`
+	RevokeReason    *string            `json:"revoke_reason,omitempty"`
+	RevokedAt       *time.Time         `json:"revoked_at,omitempty"`
+	Status          CertificateStatus  `json:"status"`
+	UserId          openapi_types.UUID `json:"user_id"`
+
+	// VerificationUrl The public page that the QR code leads to.
+	VerificationUrl string `json:"verification_url"`
+}
+
+// CertificateElement One placed element. Positions and sizes are percentages of the page, from its top left corner. Text wraps inside the width of its box and grows downwards; a QR code is a square whose side is `width_pct` of the page width.
+type CertificateElement struct {
+	Align      CertificateTextAlign  `json:"align"`
+	Color      string                `json:"color"`
+	FontFamily CertificateFontFamily `json:"font_family"`
+
+	// FontSize In points.
+	FontSize float64 `json:"font_size"`
+
+	// HeightPct Height of the box in the editor. The printed height follows the content.
+	HeightPct float64 `json:"height_pct"`
+
+	// Id Unique within the template; letters, digits, `-` and `_`.
+	Id string `json:"id"`
+
+	// Key What an element prints: a placeholder filled in from the certificate, or `custom_text` for the fixed text in `static_text`.
+	Key CertificateElementKey `json:"key"`
+
+	// Label Name of the element in the editor. It is not printed.
+	Label *string `json:"label,omitempty"`
+
+	// StaticText The text of a `custom_text` element, which requires it. For a placeholder, text printed right before its value, and left out when the value is empty. Not allowed for `{{qr_code}}`.
+	StaticText *string `json:"static_text,omitempty"`
+	Visible    bool    `json:"visible"`
+
+	// WidthPct `x_pct` and `width_pct` together must not exceed 100.
+	WidthPct float64 `json:"width_pct"`
+	XPct     float64 `json:"x_pct"`
+	YPct     float64 `json:"y_pct"`
+}
+
+// CertificateElementKey What an element prints: a placeholder filled in from the certificate, or `custom_text` for the fixed text in `static_text`.
+type CertificateElementKey string
+
+// CertificateFontFamily defines model for CertificateFontFamily.
+type CertificateFontFamily string
+
+// CertificateGradeBand A band of the grade scale. It reaches from `min_score` up to the next higher band. At least one of `letter` and `predicate` must not be blank.
+type CertificateGradeBand struct {
+	Letter string `json:"letter"`
+
+	// MinScore Lowest percentage of the band, with at most two decimals. Unique in the scale.
+	MinScore  float64 `json:"min_score"`
+	Predicate string  `json:"predicate"`
+}
+
+// CertificateLayouts The default elements for each orientation.
+type CertificateLayouts struct {
+	Landscape []CertificateElement `json:"landscape"`
+	Portrait  []CertificateElement `json:"portrait"`
+}
+
+// CertificateList defines model for CertificateList.
+type CertificateList struct {
+	Items []Certificate `json:"items"`
+}
+
+// CertificateOrientation Orientation of the A4 page.
+type CertificateOrientation string
+
+// CertificateStatus defines model for CertificateStatus.
+type CertificateStatus string
+
+// CertificateTemplate defines model for CertificateTemplate.
+type CertificateTemplate struct {
+	AutoIssueOnCompletion bool `json:"auto_issue_on_completion"`
+
+	// BackgroundHeight In pixels. Absent without a background.
+	BackgroundHeight *int `json:"background_height,omitempty"`
+
+	// BackgroundVersion Changes with every new background. Absent without one.
+	BackgroundVersion *string `json:"background_version,omitempty"`
+
+	// BackgroundWidth In pixels. Absent without a background.
+	BackgroundWidth *int               `json:"background_width,omitempty"`
+	CodePrefix      string             `json:"code_prefix"`
+	CourseId        openapi_types.UUID `json:"course_id"`
+
+	// DefaultGradeScale The scale an empty one is replaced by, from the highest band to the lowest.
+	DefaultGradeScale []CertificateGradeBand `json:"default_grade_scale"`
+
+	// DefaultLayouts The default elements for each orientation.
+	DefaultLayouts CertificateLayouts   `json:"default_layouts"`
+	Elements       []CertificateElement `json:"elements"`
+	HasBackground  bool                 `json:"has_background"`
+
+	// IsConfigured False for the default template of a course that never saved one.
+	IsConfigured bool `json:"is_configured"`
+	IsEnabled    bool `json:"is_enabled"`
+
+	// Orientation Orientation of the A4 page.
+	Orientation CertificateOrientation `json:"orientation"`
+	Title       string                 `json:"title"`
+
+	// TranscriptConfig The optional second page, a grade transcript. The scale also decides `{{final_letter}}` and `{{final_predicate}}` on the first page, whether or not the second page is enabled. Grades, letters and predicates are fixed when a certificate is issued; the other settings apply to every download.
+	TranscriptConfig CertificateTranscriptConfig `json:"transcript_config"`
+
+	// UpdatedAt Absent while `is_configured` is false.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// CertificateTemplateInput defines model for CertificateTemplateInput.
+type CertificateTemplateInput struct {
+	// AutoIssueOnCompletion Whether a student gets the certificate on completing the course.
+	AutoIssueOnCompletion bool `json:"auto_issue_on_completion"`
+
+	// CodePrefix First part of new certificate codes, stored in upper case.
+	CodePrefix string               `json:"code_prefix"`
+	Elements   []CertificateElement `json:"elements"`
+
+	// IsEnabled Whether certificates can be issued in the course.
+	IsEnabled bool `json:"is_enabled"`
+
+	// Orientation Orientation of the A4 page.
+	Orientation CertificateOrientation `json:"orientation"`
+
+	// Title Title of the PDF document. Empty uses the course title.
+	Title string `json:"title"`
+
+	// TranscriptConfig The optional second page, a grade transcript. The scale also decides `{{final_letter}}` and `{{final_predicate}}` on the first page, whether or not the second page is enabled. Grades, letters and predicates are fixed when a certificate is issued; the other settings apply to every download.
+	TranscriptConfig CertificateTranscriptConfig `json:"transcript_config"`
+}
+
+// CertificateTextAlign defines model for CertificateTextAlign.
+type CertificateTextAlign string
+
+// CertificateTranscriptConfig The optional second page, a grade transcript. The scale also decides `{{final_letter}}` and `{{final_predicate}}` on the first page, whether or not the second page is enabled. Grades, letters and predicates are fixed when a certificate is issued; the other settings apply to every download.
+type CertificateTranscriptConfig struct {
+	// Enabled Whether the PDF has the second page.
+	Enabled bool `json:"enabled"`
+
+	// GradeScale Returned from the highest band to the lowest. An empty scale is replaced by the default one.
+	GradeScale []CertificateGradeBand `json:"grade_scale"`
+
+	// Mode `summary` prints the final grade only; `detailed` also lists every component of the gradebook that counts towards it.
+	Mode CertificateTranscriptMode `json:"mode"`
+
+	// ShowItemWeights Applies to the `detailed` mode.
+	ShowItemWeights bool `json:"show_item_weights"`
+	ShowLetterGrade bool `json:"show_letter_grade"`
+	ShowPredicate   bool `json:"show_predicate"`
+
+	// Title Heading of the second page. Empty uses the default heading in the language of the document.
+	Title string `json:"title"`
+}
+
+// CertificateTranscriptMode `summary` prints the final grade only; `detailed` also lists every component of the gradebook that counts towards it.
+type CertificateTranscriptMode string
+
+// CertificateVerification defines model for CertificateVerification.
+type CertificateVerification struct {
+	Code            string             `json:"code"`
+	CompletionDate  openapi_types.Date `json:"completion_date"`
+	CourseTitle     string             `json:"course_title"`
+	InstitutionName string             `json:"institution_name"`
+	IssuedAt        time.Time          `json:"issued_at"`
+	RecipientName   string             `json:"recipient_name"`
+	RevokeReason    *string            `json:"revoke_reason,omitempty"`
+	RevokedAt       *time.Time         `json:"revoked_at,omitempty"`
+	Status          CertificateStatus  `json:"status"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"current_password"`
@@ -5076,6 +5399,23 @@ type InterestList struct {
 	Items []string `json:"items"`
 }
 
+// IssueCertificatesRequest At least one of the two is required.
+type IssueCertificatesRequest struct {
+	UserId  *openapi_types.UUID   `json:"user_id,omitempty"`
+	UserIds *[]openapi_types.UUID `json:"user_ids,omitempty"`
+}
+
+// IssueCertificatesResponse defines model for IssueCertificatesResponse.
+type IssueCertificatesResponse struct {
+	// ExistingCount Valid certificates that were left as they are.
+	ExistingCount int           `json:"existing_count"`
+	IssuedCount   int           `json:"issued_count"`
+	Items         []Certificate `json:"items"`
+
+	// ReinstatedCount Revoked certificates that are valid again.
+	ReinstatedCount int `json:"reinstated_count"`
+}
+
 // LanguageBundle defines model for LanguageBundle.
 type LanguageBundle struct {
 	Bcp47 string `json:"bcp47"`
@@ -5510,6 +5850,16 @@ type MoveQuestionsResponse struct {
 
 // MultiSelectScoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
 type MultiSelectScoring string
+
+// MyCourseCertificate defines model for MyCourseCertificate.
+type MyCourseCertificate struct {
+	// Certificate An issued certificate. Name, titles, completion date and grade are those of the moment it was issued.
+	Certificate *Certificate       `json:"certificate,omitempty"`
+	CourseId    openapi_types.UUID `json:"course_id"`
+
+	// Enabled Whether the course issues certificates.
+	Enabled bool `json:"enabled"`
+}
 
 // Notification defines model for Notification.
 type Notification struct {
@@ -6515,6 +6865,12 @@ type RestoreCourseBackupRequest struct {
 type RevertWikiPageRequest struct {
 	EditSummary     *string `json:"edit_summary,omitempty"`
 	ExpectedVersion *int    `json:"expected_version,omitempty"`
+}
+
+// RevokeCertificateRequest defines model for RevokeCertificateRequest.
+type RevokeCertificateRequest struct {
+	// Reason Shown on the public verification page.
+	Reason string `json:"reason"`
 }
 
 // Role defines model for Role.
@@ -7908,6 +8264,12 @@ type UploadAvatarRequest struct {
 	File openapi_types.File `json:"file"`
 }
 
+// UploadCertificateBackgroundRequest defines model for UploadCertificateBackgroundRequest.
+type UploadCertificateBackgroundRequest struct {
+	// File A PNG or JPEG image of at most 10 MiB.
+	File openapi_types.File `json:"file"`
+}
+
 // UploadCourseImageRequest defines model for UploadCourseImageRequest.
 type UploadCourseImageRequest struct {
 	// File PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
@@ -8510,6 +8872,12 @@ type CasStateCookie = string
 // CategoryId defines model for CategoryId.
 type CategoryId = openapi_types.UUID
 
+// CertificateCourseId defines model for CertificateCourseId.
+type CertificateCourseId = openapi_types.UUID
+
+// CertificateId defines model for CertificateId.
+type CertificateId = openapi_types.UUID
+
 // CohortId defines model for CohortId.
 type CohortId = openapi_types.UUID
 
@@ -8719,6 +9087,12 @@ type ListCoursesParams struct {
 type ListMyCoursesParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetCertificateBackgroundParams defines parameters for GetCertificateBackground.
+type GetCertificateBackgroundParams struct {
+	// V Ignored by the server. Send `background_version` of the template, so that a replaced image is not taken from the browser's cache.
+	V *string `form:"v,omitempty" json:"v,omitempty"`
 }
 
 // SearchEnrollmentCandidatesParams defines parameters for SearchEnrollmentCandidates.
@@ -9090,6 +9464,9 @@ type CreateCategoryJSONRequestBody = CreateCategoryRequest
 // UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
 type UpdateCategoryJSONRequestBody = UpdateCategoryRequest
 
+// RevokeCertificateJSONRequestBody defines body for RevokeCertificate for application/json ContentType.
+type RevokeCertificateJSONRequestBody = RevokeCertificateRequest
+
 // UpdateChoiceJSONRequestBody defines body for UpdateChoice for application/json ContentType.
 type UpdateChoiceJSONRequestBody = UpdateChoiceRequest
 
@@ -9113,6 +9490,18 @@ type CreateCourseJSONRequestBody = CreateCourseRequest
 
 // RestoreCourseBackupMultipartRequestBody defines body for RestoreCourseBackup for multipart/form-data ContentType.
 type RestoreCourseBackupMultipartRequestBody = RestoreCourseBackupRequest
+
+// UpdateCertificateTemplateJSONRequestBody defines body for UpdateCertificateTemplate for application/json ContentType.
+type UpdateCertificateTemplateJSONRequestBody = CertificateTemplateInput
+
+// UploadCertificateBackgroundMultipartRequestBody defines body for UploadCertificateBackground for multipart/form-data ContentType.
+type UploadCertificateBackgroundMultipartRequestBody = UploadCertificateBackgroundRequest
+
+// PreviewCertificatePdfJSONRequestBody defines body for PreviewCertificatePdf for application/json ContentType.
+type PreviewCertificatePdfJSONRequestBody = CertificateTemplateInput
+
+// IssueCourseCertificatesJSONRequestBody defines body for IssueCourseCertificates for application/json ContentType.
+type IssueCourseCertificatesJSONRequestBody = IssueCertificatesRequest
 
 // CreateCourseCohortSyncJSONRequestBody defines body for CreateCourseCohortSync for application/json ContentType.
 type CreateCourseCohortSyncJSONRequestBody = CreateCourseCohortSyncRequest
@@ -9845,6 +10234,21 @@ type ServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(w http.ResponseWriter, r *http.Request, id CategoryId)
+	// ListMyCertificates List the caller's own certificates in every course
+	// (GET /api/v1/certificates/me)
+	ListMyCertificates(w http.ResponseWriter, r *http.Request)
+	// VerifyCertificate Verify a certificate by its code
+	// (GET /api/v1/certificates/verify/{code})
+	VerifyCertificate(w http.ResponseWriter, r *http.Request, code string)
+	// DownloadCertificate Download a certificate as PDF
+	// (GET /api/v1/certificates/{id}/download)
+	DownloadCertificate(w http.ResponseWriter, r *http.Request, id CertificateId)
+	// ReinstateCertificate Make a revoked certificate valid again
+	// (POST /api/v1/certificates/{id}/reinstate)
+	ReinstateCertificate(w http.ResponseWriter, r *http.Request, id CertificateId)
+	// RevokeCertificate Revoke a certificate
+	// (POST /api/v1/certificates/{id}/revoke)
+	RevokeCertificate(w http.ResponseWriter, r *http.Request, id CertificateId)
 	// GetChoice Get a choice poll and visible results
 	// (GET /api/v1/choices/{activityId})
 	GetChoice(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID)
@@ -9911,6 +10315,33 @@ type ServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
+	// GetMyCourseCertificate Read the caller's own certificate in a course
+	// (GET /api/v1/courses/{courseId}/certificate/me)
+	GetMyCourseCertificate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// GetCertificateTemplate Read the certificate template of a course
+	// (GET /api/v1/courses/{courseId}/certificate/template)
+	GetCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// UpdateCertificateTemplate Save the certificate template of a course
+	// (PUT /api/v1/courses/{courseId}/certificate/template)
+	UpdateCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// DeleteCertificateBackground Remove the background image of a certificate template
+	// (DELETE /api/v1/courses/{courseId}/certificate/template/background)
+	DeleteCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// GetCertificateBackground Fetch the background image of a certificate template
+	// (GET /api/v1/courses/{courseId}/certificate/template/background)
+	GetCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId, params GetCertificateBackgroundParams)
+	// UploadCertificateBackground Upload the background image of a certificate template
+	// (POST /api/v1/courses/{courseId}/certificate/template/background)
+	UploadCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// PreviewCertificatePdf Render a sample certificate as PDF
+	// (POST /api/v1/courses/{courseId}/certificate/template/preview-pdf)
+	PreviewCertificatePdf(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// ListCourseCertificates List the certificates issued in a course
+	// (GET /api/v1/courses/{courseId}/certificates)
+	ListCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
+	// IssueCourseCertificates Issue certificates to enrolled students
+	// (POST /api/v1/courses/{courseId}/certificates/issue)
+	IssueCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId)
 	// ListCourseCohortSyncs List cohorts synced to a course
 	// (GET /api/v1/courses/{courseId}/cohort-syncs)
 	ListCourseCohortSyncs(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID)
@@ -11260,6 +11691,36 @@ func (_ Unimplemented) UpdateCategory(w http.ResponseWriter, r *http.Request, id
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyCertificates List the caller's own certificates in every course
+// (GET /api/v1/certificates/me)
+func (_ Unimplemented) ListMyCertificates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyCertificate Verify a certificate by its code
+// (GET /api/v1/certificates/verify/{code})
+func (_ Unimplemented) VerifyCertificate(w http.ResponseWriter, r *http.Request, code string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DownloadCertificate Download a certificate as PDF
+// (GET /api/v1/certificates/{id}/download)
+func (_ Unimplemented) DownloadCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReinstateCertificate Make a revoked certificate valid again
+// (POST /api/v1/certificates/{id}/reinstate)
+func (_ Unimplemented) ReinstateCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeCertificate Revoke a certificate
+// (POST /api/v1/certificates/{id}/revoke)
+func (_ Unimplemented) RevokeCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetChoice Get a choice poll and visible results
 // (GET /api/v1/choices/{activityId})
 func (_ Unimplemented) GetChoice(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
@@ -11389,6 +11850,60 @@ func (_ Unimplemented) RestoreCourseBackup(w http.ResponseWriter, r *http.Reques
 // ListActivities List the activities of a course
 // (GET /api/v1/courses/{courseId}/activities)
 func (_ Unimplemented) ListActivities(w http.ResponseWriter, r *http.Request, courseId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyCourseCertificate Read the caller's own certificate in a course
+// (GET /api/v1/courses/{courseId}/certificate/me)
+func (_ Unimplemented) GetMyCourseCertificate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCertificateTemplate Read the certificate template of a course
+// (GET /api/v1/courses/{courseId}/certificate/template)
+func (_ Unimplemented) GetCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCertificateTemplate Save the certificate template of a course
+// (PUT /api/v1/courses/{courseId}/certificate/template)
+func (_ Unimplemented) UpdateCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCertificateBackground Remove the background image of a certificate template
+// (DELETE /api/v1/courses/{courseId}/certificate/template/background)
+func (_ Unimplemented) DeleteCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCertificateBackground Fetch the background image of a certificate template
+// (GET /api/v1/courses/{courseId}/certificate/template/background)
+func (_ Unimplemented) GetCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId, params GetCertificateBackgroundParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadCertificateBackground Upload the background image of a certificate template
+// (POST /api/v1/courses/{courseId}/certificate/template/background)
+func (_ Unimplemented) UploadCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewCertificatePdf Render a sample certificate as PDF
+// (POST /api/v1/courses/{courseId}/certificate/template/preview-pdf)
+func (_ Unimplemented) PreviewCertificatePdf(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCourseCertificates List the certificates issued in a course
+// (GET /api/v1/courses/{courseId}/certificates)
+func (_ Unimplemented) ListCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssueCourseCertificates Issue certificates to enrolled students
+// (POST /api/v1/courses/{courseId}/certificates/issue)
+func (_ Unimplemented) IssueCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15398,6 +15913,124 @@ func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ListMyCertificates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyCertificates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyCertificate operation middleware
+func (siw *ServerInterfaceWrapper) VerifyCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "code" -------------
+	var code string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "code", chi.URLParam(r, "code"), &code, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyCertificate(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DownloadCertificate operation middleware
+func (siw *ServerInterfaceWrapper) DownloadCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CertificateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadCertificate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReinstateCertificate operation middleware
+func (siw *ServerInterfaceWrapper) ReinstateCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CertificateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReinstateCertificate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeCertificate operation middleware
+func (siw *ServerInterfaceWrapper) RevokeCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CertificateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeCertificate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetChoice operation middleware
 func (siw *ServerInterfaceWrapper) GetChoice(w http.ResponseWriter, r *http.Request) {
 
@@ -16189,6 +16822,256 @@ func (siw *ServerInterfaceWrapper) ListActivities(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListActivities(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyCourseCertificate operation middleware
+func (siw *ServerInterfaceWrapper) GetMyCourseCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyCourseCertificate(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCertificateTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetCertificateTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCertificateTemplate(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCertificateTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCertificateTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCertificateTemplate(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCertificateBackground operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCertificateBackground(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCertificateBackground(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCertificateBackground operation middleware
+func (siw *ServerInterfaceWrapper) GetCertificateBackground(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCertificateBackgroundParams
+
+	// ------------- Optional query parameter "v" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "v", r.URL.Query(), &params.V, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "v"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "v", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCertificateBackground(w, r, courseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadCertificateBackground operation middleware
+func (siw *ServerInterfaceWrapper) UploadCertificateBackground(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadCertificateBackground(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCertificatePdf operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCertificatePdf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCertificatePdf(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCourseCertificates operation middleware
+func (siw *ServerInterfaceWrapper) ListCourseCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCourseCertificates(w, r, courseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueCourseCertificates operation middleware
+func (siw *ServerInterfaceWrapper) IssueCourseCertificates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "courseId" -------------
+	var courseId CertificateCourseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "courseId", chi.URLParam(r, "courseId"), &courseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "courseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueCourseCertificates(w, r, courseId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25889,6 +26772,48 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/notifications/realtime-ticket", wrapper.IssueNotificationRealtimeTicket)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template", wrapper.GetCertificateTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template", wrapper.UpdateCertificateTemplate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template/background", wrapper.DeleteCertificateBackground)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template/background", wrapper.GetCertificateBackground)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template/background", wrapper.UploadCertificateBackground)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/certificate/template/preview-pdf", wrapper.PreviewCertificatePdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/certificates", wrapper.ListCourseCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/certificates/issue", wrapper.IssueCourseCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/certificate/me", wrapper.GetMyCourseCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/certificates/me", wrapper.ListMyCertificates)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/certificates/{id}/download", wrapper.DownloadCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/certificates/{id}/revoke", wrapper.RevokeCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/certificates/{id}/reinstate", wrapper.ReinstateCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/certificates/verify/{code}", wrapper.VerifyCertificate)
+	})
 
 	return r
 }
@@ -34633,6 +35558,538 @@ func (response UpdateCategorydefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListMyCertificatesRequestObject struct {
+}
+
+type ListMyCertificatesResponseObject interface {
+	VisitListMyCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ListMyCertificates200JSONResponse CertificateList
+
+func (response ListMyCertificates200JSONResponse) VisitListMyCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyCertificates401ApplicationProblemPlusJSONResponse) VisitListMyCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCertificatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListMyCertificatesdefaultApplicationProblemPlusJSONResponse) VisitListMyCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyCertificateRequestObject struct {
+	Code string `json:"code"`
+}
+
+type VerifyCertificateResponseObject interface {
+	VisitVerifyCertificateResponse(w http.ResponseWriter) error
+}
+
+type VerifyCertificate200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type VerifyCertificate200JSONResponse struct {
+	Body    CertificateVerification
+	Headers VerifyCertificate200ResponseHeaders
+}
+
+func (response VerifyCertificate200JSONResponse) VisitVerifyCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyCertificate404ApplicationProblemPlusJSONResponse) VisitVerifyCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyCertificate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyCertificate429ApplicationProblemPlusJSONResponse) VisitVerifyCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response VerifyCertificatedefaultApplicationProblemPlusJSONResponse) VisitVerifyCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadCertificateRequestObject struct {
+	Id CertificateId `json:"id"`
+}
+
+type DownloadCertificateResponseObject interface {
+	VisitDownloadCertificateResponse(w http.ResponseWriter) error
+}
+
+type DownloadCertificate200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type DownloadCertificate200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       DownloadCertificate200ResponseHeaders
+	ContentLength int64
+}
+
+func (response DownloadCertificate200ApplicationpdfResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadCertificate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadCertificate400ApplicationProblemPlusJSONResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadCertificate401ApplicationProblemPlusJSONResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadCertificate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadCertificate403ApplicationProblemPlusJSONResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DownloadCertificate404ApplicationProblemPlusJSONResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DownloadCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DownloadCertificatedefaultApplicationProblemPlusJSONResponse) VisitDownloadCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificateRequestObject struct {
+	Id CertificateId `json:"id"`
+}
+
+type ReinstateCertificateResponseObject interface {
+	VisitReinstateCertificateResponse(w http.ResponseWriter) error
+}
+
+type ReinstateCertificate200JSONResponse Certificate
+
+func (response ReinstateCertificate200JSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReinstateCertificate400ApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReinstateCertificate401ApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReinstateCertificate403ApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReinstateCertificate404ApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReinstateCertificate409ApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReinstateCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ReinstateCertificatedefaultApplicationProblemPlusJSONResponse) VisitReinstateCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificateRequestObject struct {
+	Id   CertificateId `json:"id"`
+	Body *RevokeCertificateJSONRequestBody
+}
+
+type RevokeCertificateResponseObject interface {
+	VisitRevokeCertificateResponse(w http.ResponseWriter) error
+}
+
+type RevokeCertificate200JSONResponse Certificate
+
+func (response RevokeCertificate200JSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCertificate400ApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCertificate401ApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCertificate403ApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCertificate404ApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCertificate409ApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RevokeCertificatedefaultApplicationProblemPlusJSONResponse) VisitRevokeCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetChoiceRequestObject struct {
 	ActivityId openapi_types.UUID `json:"activityId"`
 }
@@ -36957,6 +38414,1029 @@ type ListActivitiesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListActivitiesdefaultApplicationProblemPlusJSONResponse) VisitListActivitiesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificateRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+}
+
+type GetMyCourseCertificateResponseObject interface {
+	VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error
+}
+
+type GetMyCourseCertificate200JSONResponse MyCourseCertificate
+
+func (response GetMyCourseCertificate200JSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyCourseCertificate400ApplicationProblemPlusJSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyCourseCertificate401ApplicationProblemPlusJSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyCourseCertificate403ApplicationProblemPlusJSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyCourseCertificate404ApplicationProblemPlusJSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyCourseCertificatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetMyCourseCertificatedefaultApplicationProblemPlusJSONResponse) VisitGetMyCourseCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplateRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+}
+
+type GetCertificateTemplateResponseObject interface {
+	VisitGetCertificateTemplateResponse(w http.ResponseWriter) error
+}
+
+type GetCertificateTemplate200JSONResponse CertificateTemplate
+
+func (response GetCertificateTemplate200JSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateTemplate400ApplicationProblemPlusJSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateTemplate401ApplicationProblemPlusJSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateTemplate403ApplicationProblemPlusJSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateTemplate404ApplicationProblemPlusJSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCertificateTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplateRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+	Body     *UpdateCertificateTemplateJSONRequestBody
+}
+
+type UpdateCertificateTemplateResponseObject interface {
+	VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error
+}
+
+type UpdateCertificateTemplate200JSONResponse CertificateTemplate
+
+func (response UpdateCertificateTemplate200JSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCertificateTemplate400ApplicationProblemPlusJSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCertificateTemplate401ApplicationProblemPlusJSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCertificateTemplate403ApplicationProblemPlusJSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCertificateTemplate404ApplicationProblemPlusJSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCertificateTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateCertificateTemplatedefaultApplicationProblemPlusJSONResponse) VisitUpdateCertificateTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCertificateBackgroundRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+}
+
+type DeleteCertificateBackgroundResponseObject interface {
+	VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error
+}
+
+type DeleteCertificateBackground204Response struct {
+}
+
+func (response DeleteCertificateBackground204Response) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCertificateBackground400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCertificateBackground400ApplicationProblemPlusJSONResponse) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCertificateBackground401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCertificateBackground401ApplicationProblemPlusJSONResponse) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCertificateBackground403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCertificateBackground403ApplicationProblemPlusJSONResponse) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCertificateBackground404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCertificateBackground404ApplicationProblemPlusJSONResponse) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCertificateBackgrounddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response DeleteCertificateBackgrounddefaultApplicationProblemPlusJSONResponse) VisitDeleteCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateBackgroundRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+	Params   GetCertificateBackgroundParams
+}
+
+type GetCertificateBackgroundResponseObject interface {
+	VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error
+}
+
+type GetCertificateBackground200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetCertificateBackground200ImageResponse struct {
+	Body          io.Reader
+	Headers       GetCertificateBackground200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetCertificateBackground200ImageResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCertificateBackground400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateBackground400ApplicationProblemPlusJSONResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateBackground401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateBackground401ApplicationProblemPlusJSONResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateBackground403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateBackground403ApplicationProblemPlusJSONResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateBackground404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCertificateBackground404ApplicationProblemPlusJSONResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCertificateBackgrounddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCertificateBackgrounddefaultApplicationProblemPlusJSONResponse) VisitGetCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackgroundRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+	Body     *multipart.Reader
+}
+
+type UploadCertificateBackgroundResponseObject interface {
+	VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error
+}
+
+type UploadCertificateBackground201JSONResponse CertificateTemplate
+
+func (response UploadCertificateBackground201JSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackground400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCertificateBackground400ApplicationProblemPlusJSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackground401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCertificateBackground401ApplicationProblemPlusJSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackground403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCertificateBackground403ApplicationProblemPlusJSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackground404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UploadCertificateBackground404ApplicationProblemPlusJSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadCertificateBackgrounddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadCertificateBackgrounddefaultApplicationProblemPlusJSONResponse) VisitUploadCertificateBackgroundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCertificatePdfRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+	Body     *PreviewCertificatePdfJSONRequestBody
+}
+
+type PreviewCertificatePdfResponseObject interface {
+	VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error
+}
+
+type PreviewCertificatePdf200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type PreviewCertificatePdf200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       PreviewCertificatePdf200ResponseHeaders
+	ContentLength int64
+}
+
+func (response PreviewCertificatePdf200ApplicationpdfResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PreviewCertificatePdf400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCertificatePdf400ApplicationProblemPlusJSONResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCertificatePdf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCertificatePdf401ApplicationProblemPlusJSONResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCertificatePdf403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCertificatePdf403ApplicationProblemPlusJSONResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCertificatePdf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCertificatePdf404ApplicationProblemPlusJSONResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCertificatePdfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PreviewCertificatePdfdefaultApplicationProblemPlusJSONResponse) VisitPreviewCertificatePdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificatesRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+}
+
+type ListCourseCertificatesResponseObject interface {
+	VisitListCourseCertificatesResponse(w http.ResponseWriter) error
+}
+
+type ListCourseCertificates200JSONResponse CertificateList
+
+func (response ListCourseCertificates200JSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCertificates400ApplicationProblemPlusJSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCertificates401ApplicationProblemPlusJSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCertificates403ApplicationProblemPlusJSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListCourseCertificates404ApplicationProblemPlusJSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCourseCertificatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCourseCertificatesdefaultApplicationProblemPlusJSONResponse) VisitListCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificatesRequestObject struct {
+	CourseId CertificateCourseId `json:"courseId"`
+	Body     *IssueCourseCertificatesJSONRequestBody
+}
+
+type IssueCourseCertificatesResponseObject interface {
+	VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error
+}
+
+type IssueCourseCertificates200JSONResponse IssueCertificatesResponse
+
+func (response IssueCourseCertificates200JSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response IssueCourseCertificates400ApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueCourseCertificates401ApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response IssueCourseCertificates403ApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response IssueCourseCertificates404ApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificates409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response IssueCourseCertificates409ApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueCourseCertificatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response IssueCourseCertificatesdefaultApplicationProblemPlusJSONResponse) VisitIssueCourseCertificatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -65821,6 +68301,21 @@ type StrictServerInterface interface {
 	// UpdateCategory Update or move a category
 	// (PATCH /api/v1/categories/{id})
 	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
+	// ListMyCertificates List the caller's own certificates in every course
+	// (GET /api/v1/certificates/me)
+	ListMyCertificates(ctx context.Context, request ListMyCertificatesRequestObject) (ListMyCertificatesResponseObject, error)
+	// VerifyCertificate Verify a certificate by its code
+	// (GET /api/v1/certificates/verify/{code})
+	VerifyCertificate(ctx context.Context, request VerifyCertificateRequestObject) (VerifyCertificateResponseObject, error)
+	// DownloadCertificate Download a certificate as PDF
+	// (GET /api/v1/certificates/{id}/download)
+	DownloadCertificate(ctx context.Context, request DownloadCertificateRequestObject) (DownloadCertificateResponseObject, error)
+	// ReinstateCertificate Make a revoked certificate valid again
+	// (POST /api/v1/certificates/{id}/reinstate)
+	ReinstateCertificate(ctx context.Context, request ReinstateCertificateRequestObject) (ReinstateCertificateResponseObject, error)
+	// RevokeCertificate Revoke a certificate
+	// (POST /api/v1/certificates/{id}/revoke)
+	RevokeCertificate(ctx context.Context, request RevokeCertificateRequestObject) (RevokeCertificateResponseObject, error)
 	// GetChoice Get a choice poll and visible results
 	// (GET /api/v1/choices/{activityId})
 	GetChoice(ctx context.Context, request GetChoiceRequestObject) (GetChoiceResponseObject, error)
@@ -65887,6 +68382,33 @@ type StrictServerInterface interface {
 	// ListActivities List the activities of a course
 	// (GET /api/v1/courses/{courseId}/activities)
 	ListActivities(ctx context.Context, request ListActivitiesRequestObject) (ListActivitiesResponseObject, error)
+	// GetMyCourseCertificate Read the caller's own certificate in a course
+	// (GET /api/v1/courses/{courseId}/certificate/me)
+	GetMyCourseCertificate(ctx context.Context, request GetMyCourseCertificateRequestObject) (GetMyCourseCertificateResponseObject, error)
+	// GetCertificateTemplate Read the certificate template of a course
+	// (GET /api/v1/courses/{courseId}/certificate/template)
+	GetCertificateTemplate(ctx context.Context, request GetCertificateTemplateRequestObject) (GetCertificateTemplateResponseObject, error)
+	// UpdateCertificateTemplate Save the certificate template of a course
+	// (PUT /api/v1/courses/{courseId}/certificate/template)
+	UpdateCertificateTemplate(ctx context.Context, request UpdateCertificateTemplateRequestObject) (UpdateCertificateTemplateResponseObject, error)
+	// DeleteCertificateBackground Remove the background image of a certificate template
+	// (DELETE /api/v1/courses/{courseId}/certificate/template/background)
+	DeleteCertificateBackground(ctx context.Context, request DeleteCertificateBackgroundRequestObject) (DeleteCertificateBackgroundResponseObject, error)
+	// GetCertificateBackground Fetch the background image of a certificate template
+	// (GET /api/v1/courses/{courseId}/certificate/template/background)
+	GetCertificateBackground(ctx context.Context, request GetCertificateBackgroundRequestObject) (GetCertificateBackgroundResponseObject, error)
+	// UploadCertificateBackground Upload the background image of a certificate template
+	// (POST /api/v1/courses/{courseId}/certificate/template/background)
+	UploadCertificateBackground(ctx context.Context, request UploadCertificateBackgroundRequestObject) (UploadCertificateBackgroundResponseObject, error)
+	// PreviewCertificatePdf Render a sample certificate as PDF
+	// (POST /api/v1/courses/{courseId}/certificate/template/preview-pdf)
+	PreviewCertificatePdf(ctx context.Context, request PreviewCertificatePdfRequestObject) (PreviewCertificatePdfResponseObject, error)
+	// ListCourseCertificates List the certificates issued in a course
+	// (GET /api/v1/courses/{courseId}/certificates)
+	ListCourseCertificates(ctx context.Context, request ListCourseCertificatesRequestObject) (ListCourseCertificatesResponseObject, error)
+	// IssueCourseCertificates Issue certificates to enrolled students
+	// (POST /api/v1/courses/{courseId}/certificates/issue)
+	IssueCourseCertificates(ctx context.Context, request IssueCourseCertificatesRequestObject) (IssueCourseCertificatesResponseObject, error)
 	// ListCourseCohortSyncs List cohorts synced to a course
 	// (GET /api/v1/courses/{courseId}/cohort-syncs)
 	ListCourseCohortSyncs(ctx context.Context, request ListCourseCohortSyncsRequestObject) (ListCourseCohortSyncsResponseObject, error)
@@ -69343,6 +71865,141 @@ func (sh *strictHandler) UpdateCategory(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListMyCertificates operation middleware
+func (sh *strictHandler) ListMyCertificates(w http.ResponseWriter, r *http.Request) {
+	var request ListMyCertificatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyCertificates(ctx, request.(ListMyCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyCertificatesResponseObject); ok {
+		if err := validResponse.VisitListMyCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyCertificate operation middleware
+func (sh *strictHandler) VerifyCertificate(w http.ResponseWriter, r *http.Request, code string) {
+	var request VerifyCertificateRequestObject
+
+	request.Code = code
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyCertificate(ctx, request.(VerifyCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyCertificateResponseObject); ok {
+		if err := validResponse.VisitVerifyCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DownloadCertificate operation middleware
+func (sh *strictHandler) DownloadCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	var request DownloadCertificateRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadCertificate(ctx, request.(DownloadCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadCertificateResponseObject); ok {
+		if err := validResponse.VisitDownloadCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReinstateCertificate operation middleware
+func (sh *strictHandler) ReinstateCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	var request ReinstateCertificateRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReinstateCertificate(ctx, request.(ReinstateCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReinstateCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReinstateCertificateResponseObject); ok {
+		if err := validResponse.VisitReinstateCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeCertificate operation middleware
+func (sh *strictHandler) RevokeCertificate(w http.ResponseWriter, r *http.Request, id CertificateId) {
+	var request RevokeCertificateRequestObject
+
+	request.Id = id
+
+	var body RevokeCertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeCertificate(ctx, request.(RevokeCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeCertificateResponseObject); ok {
+		if err := validResponse.VisitRevokeCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetChoice operation middleware
 func (sh *strictHandler) GetChoice(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID) {
 	var request GetChoiceRequestObject
@@ -69961,6 +72618,269 @@ func (sh *strictHandler) ListActivities(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListActivitiesResponseObject); ok {
 		if err := validResponse.VisitListActivitiesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyCourseCertificate operation middleware
+func (sh *strictHandler) GetMyCourseCertificate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request GetMyCourseCertificateRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyCourseCertificate(ctx, request.(GetMyCourseCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyCourseCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyCourseCertificateResponseObject); ok {
+		if err := validResponse.VisitGetMyCourseCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCertificateTemplate operation middleware
+func (sh *strictHandler) GetCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request GetCertificateTemplateRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCertificateTemplate(ctx, request.(GetCertificateTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCertificateTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCertificateTemplateResponseObject); ok {
+		if err := validResponse.VisitGetCertificateTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCertificateTemplate operation middleware
+func (sh *strictHandler) UpdateCertificateTemplate(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request UpdateCertificateTemplateRequestObject
+
+	request.CourseId = courseId
+
+	var body UpdateCertificateTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCertificateTemplate(ctx, request.(UpdateCertificateTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCertificateTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCertificateTemplateResponseObject); ok {
+		if err := validResponse.VisitUpdateCertificateTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCertificateBackground operation middleware
+func (sh *strictHandler) DeleteCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request DeleteCertificateBackgroundRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCertificateBackground(ctx, request.(DeleteCertificateBackgroundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCertificateBackground")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCertificateBackgroundResponseObject); ok {
+		if err := validResponse.VisitDeleteCertificateBackgroundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCertificateBackground operation middleware
+func (sh *strictHandler) GetCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId, params GetCertificateBackgroundParams) {
+	var request GetCertificateBackgroundRequestObject
+
+	request.CourseId = courseId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCertificateBackground(ctx, request.(GetCertificateBackgroundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCertificateBackground")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCertificateBackgroundResponseObject); ok {
+		if err := validResponse.VisitGetCertificateBackgroundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadCertificateBackground operation middleware
+func (sh *strictHandler) UploadCertificateBackground(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request UploadCertificateBackgroundRequestObject
+
+	request.CourseId = courseId
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadCertificateBackground(ctx, request.(UploadCertificateBackgroundRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadCertificateBackground")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadCertificateBackgroundResponseObject); ok {
+		if err := validResponse.VisitUploadCertificateBackgroundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCertificatePdf operation middleware
+func (sh *strictHandler) PreviewCertificatePdf(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request PreviewCertificatePdfRequestObject
+
+	request.CourseId = courseId
+
+	var body PreviewCertificatePdfJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCertificatePdf(ctx, request.(PreviewCertificatePdfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCertificatePdf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCertificatePdfResponseObject); ok {
+		if err := validResponse.VisitPreviewCertificatePdfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCourseCertificates operation middleware
+func (sh *strictHandler) ListCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request ListCourseCertificatesRequestObject
+
+	request.CourseId = courseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCourseCertificates(ctx, request.(ListCourseCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCourseCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCourseCertificatesResponseObject); ok {
+		if err := validResponse.VisitListCourseCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueCourseCertificates operation middleware
+func (sh *strictHandler) IssueCourseCertificates(w http.ResponseWriter, r *http.Request, courseId CertificateCourseId) {
+	var request IssueCourseCertificatesRequestObject
+
+	request.CourseId = courseId
+
+	var body IssueCourseCertificatesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueCourseCertificates(ctx, request.(IssueCourseCertificatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueCourseCertificates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueCourseCertificatesResponseObject); ok {
+		if err := validResponse.VisitIssueCourseCertificatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

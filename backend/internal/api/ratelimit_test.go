@@ -62,6 +62,7 @@ func limitedRouter(limits RateLimits, userID uuid.UUID) http.Handler {
 	limited.Post("/api/v1/auth/register", echo)
 	limited.Post("/api/v1/auth/resend-verification", echo)
 	limited.Get("/api/v1/auth/oauth/google/start", echo)
+	limited.Get("/api/v1/certificates/verify/{code}", echo)
 	limited.Get("/api/v1/courses/{courseId}/enrolments/candidates", echo)
 	limited.Get("/api/v1/cohorts/{id}/candidates", echo)
 	limited.Post("/api/v1/forums/{id}/threads", echo)
@@ -218,6 +219,29 @@ func TestRateLimitOAuthStart(t *testing.T) {
 	}
 	assertRateLimited(t, start("198.51.100.7:4001"))
 	if rec := start("203.0.113.9:4000"); rec.Code != http.StatusOK {
+		t.Errorf("another address = %d", rec.Code)
+	}
+}
+
+func TestRateLimitCertificateVerify(t *testing.T) {
+	t.Parallel()
+	limits, _ := testLimits(2, 0)
+	handler := limitedRouter(limits, uuid.New())
+	verify := func(address, code string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/certificates/verify/"+code, http.NoBody)
+		req.RemoteAddr = address
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	// Different codes from one address count together.
+	for i, code := range []string{"A", "B", "C", "D"} {
+		if rec := verify("198.51.100.7:4000", code); rec.Code != http.StatusOK {
+			t.Fatalf("attempt %d = %d", i+1, rec.Code)
+		}
+	}
+	assertRateLimited(t, verify("198.51.100.7:4001", "E"))
+	if rec := verify("203.0.113.9:4000", "E"); rec.Code != http.StatusOK {
 		t.Errorf("another address = %d", rec.Code)
 	}
 }

@@ -27,7 +27,9 @@ type Dependencies struct {
 	Activities Activities
 	Roster     Roster
 	Directory  Directory
-	Logger     *slog.Logger
+	// Publisher receives CourseCompleted. Without one, nothing is published.
+	Publisher Publisher
+	Logger    *slog.Logger
 }
 
 // Service implements completion rules, directed prerequisite graphs, access
@@ -39,6 +41,7 @@ type Service struct {
 	activities Activities
 	roster     Roster
 	directory  Directory
+	publisher  Publisher
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -56,6 +59,7 @@ func NewService(deps Dependencies) *Service {
 		activities: deps.Activities,
 		roster:     deps.Roster,
 		directory:  deps.Directory,
+		publisher:  deps.Publisher,
 		logger:     logger,
 		now:        time.Now,
 	}
@@ -320,11 +324,17 @@ func (s *Service) SetManualCompletion(ctx context.Context, userID, activityID uu
 		return State{}, fmt.Errorf("completion.SetManualCompletion: %w", err)
 	}
 
+	previous, err := s.store.GetCompletion(ctx, activityID, userID)
+	if err != nil && !errors.Is(err, apperr.ErrNotFound) {
+		return State{}, fmt.Errorf("completion.SetManualCompletion: %w", err)
+	}
 	var completedAt *time.Time
 	if status == StatusCompleted {
 		now := s.now().UTC()
 		completedAt = &now
 	}
+	ctx, cancel := detach(ctx)
+	defer cancel()
 	saved, err := s.store.UpsertCompletion(ctx, State{
 		ActivityID:  activityID,
 		UserID:      userID,
@@ -335,6 +345,9 @@ func (s *Service) SetManualCompletion(ctx context.Context, userID, activityID uu
 	})
 	if err != nil {
 		return State{}, fmt.Errorf("completion.SetManualCompletion: %w", err)
+	}
+	if status == StatusCompleted && previous.Status != StatusCompleted {
+		s.announceCourseCompletion(ctx, act.CourseID, userID)
 	}
 	return saved, nil
 }
@@ -411,6 +424,9 @@ func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, u
 	}
 
 	var saved State
+	newlyCompleted := false
+	ctx, cancel := detach(ctx)
+	defer cancel()
 	err = s.store.InTx(ctx, func(q Querier) error {
 		existing, lockErr := q.LockCompletion(ctx, activityID, userID)
 		found := lockErr == nil
@@ -446,6 +462,7 @@ func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, u
 			status = StatusCompleted
 			completedAt = existing.CompletedAt
 		}
+		newlyCompleted = status == StatusCompleted && (!found || existing.Status != StatusCompleted)
 
 		var upsertErr error
 		saved, upsertErr = q.UpsertCompletion(ctx, State{
@@ -460,6 +477,9 @@ func (s *Service) recordSignalState(ctx context.Context, courseID, activityID, u
 	})
 	if err != nil {
 		return State{}, false, fmt.Errorf("completion.RecordSignal: %w", err)
+	}
+	if newlyCompleted {
+		s.announceCourseCompletion(ctx, courseID, userID)
 	}
 	return saved, true, nil
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -70,6 +71,10 @@ const (
 	// timerSyncInterval is how often exam clients are sent the authoritative
 	// time left.
 	timerSyncInterval = 10 * time.Second
+
+	// certificateSettleDelay lets the grade of the last activity reach the
+	// gradebook before an automatic certificate takes its snapshot.
+	certificateSettleDelay = 2 * time.Second
 )
 
 // LiveOptions passes runtime metadata and shared operational hooks into BuildLiveWithOptions.
@@ -454,6 +459,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Activities: api.NewCompletionActivities(activityService),
 		Roster:     api.NewCompletionRoster(courseRepository),
 		Directory:  api.NewCompletionDirectory(iamService),
+		Publisher:  bus,
 		Logger:     logger,
 	})
 	activityService.SetPrerequisiteGuard(completionService)
@@ -578,6 +584,24 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Logger:       logger,
 	}))
 	notificationService.Subscribe(bus)
+	certificateRepository := certificate.NewRepository(pool)
+	certificateService := certificate.NewService(api.NewCertificateDeps(api.CertificateModules{
+		Store:          certificateRepository,
+		Authorizer:     checker,
+		Courses:        courseRepository,
+		Users:          iamService,
+		Profiles:       iamRepository,
+		Completion:     completionService,
+		Gradebook:      gradebookService,
+		Theme:          themeService,
+		Site:           siteService,
+		Files:          files,
+		Publisher:      bus,
+		FrontendOrigin: cfg.FrontendOrigin,
+		SettleDelay:    certificateSettleDelay,
+		Logger:         logger,
+	}))
+	certificateService.Subscribe(bus)
 	workerEngine.Register(worker.JobTypeIAMUserImport, iamService.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
 	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
@@ -596,6 +620,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			imscpRepository,
 			scormRepository,
 			h5pRepository,
+			certificateRepository,
 			themeService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
@@ -613,17 +638,18 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	}
 
 	trashModules := api.TrashModules{
-		Courses:     courseRepository,
-		Activities:  activityRepository,
-		Restorer:    activityService,
-		Users:       iamRepository,
-		Submissions: assignmentRepository,
-		Workshops:   workshopRepository,
-		Databases:   databaseRepository,
-		Imscp:       imscpRepository,
-		Scorm:       scormRepository,
-		H5p:         h5pRepository,
-		Questions:   quizRepository,
+		Courses:      courseRepository,
+		Activities:   activityRepository,
+		Restorer:     activityService,
+		Users:        iamRepository,
+		Submissions:  assignmentRepository,
+		Workshops:    workshopRepository,
+		Databases:    databaseRepository,
+		Imscp:        imscpRepository,
+		Scorm:        scormRepository,
+		H5p:          h5pRepository,
+		Questions:    quizRepository,
+		Certificates: certificateRepository,
 	}
 	trashService, err := trash.NewService(trash.Dependencies{
 		Store:      trash.NewRepository(pool),
@@ -747,6 +773,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		completion.NewHandler(completionService),
 		calendar.NewHandler(calendarService),
 		notification.NewHandler(notificationService),
+		certificate.NewHandler(certificateService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		downloads,
