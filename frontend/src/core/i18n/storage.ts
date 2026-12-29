@@ -1,5 +1,6 @@
 import { isSiteSettings } from '../../api/types.ts'
 import type {
+  AcademicTermSettings,
   BuiltinLocale,
   SiteLocale,
   SiteSettings,
@@ -56,9 +57,18 @@ export const DEFAULT_SUPPORTED_LOCALES: readonly SupportedLocale[] = [
   },
 ]
 
+export const DEFAULT_ACADEMIC_TERM: AcademicTermSettings = {
+  name: '',
+  start_date: null,
+  end_date: null,
+  is_active: true,
+  is_visible: true,
+}
+
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   default_locale: FALLBACK_LOCALE,
   supported_locales: [...DEFAULT_SUPPORTED_LOCALES],
+  academic_term: DEFAULT_ACADEMIC_TERM,
 }
 
 export const LOCALE_DESCRIPTORS: Readonly<Record<BuiltinLocale, LocaleDescriptor>> = {
@@ -153,6 +163,13 @@ function pickSiteSettings(settings: SiteSettings): SiteSettings {
   return {
     default_locale: settings.default_locale,
     supported_locales: settings.supported_locales,
+    academic_term: {
+      name: settings.academic_term.name,
+      start_date: settings.academic_term.start_date ?? null,
+      end_date: settings.academic_term.end_date ?? null,
+      is_active: settings.academic_term.is_active,
+      is_visible: settings.academic_term.is_visible,
+    },
     ...(settings.updated_at !== undefined ? { updated_at: settings.updated_at } : {}),
   }
 }

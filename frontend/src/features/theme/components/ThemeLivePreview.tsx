@@ -22,7 +22,11 @@ export function ThemeLivePreview({
   previewMode,
   onChangePreviewMode,
 }: ThemeLivePreviewProps) {
-  const { t } = useI18n()
+  const { t, siteSettings } = useI18n()
+  const previewTermLabel =
+    siteSettings.academic_term.is_visible && siteSettings.academic_term.name.trim() !== ''
+      ? siteSettings.academic_term.name.trim()
+      : t('theme.livePreviewTermLabel')
 
   const previewStyle = useMemo<CSSProperties>(() => {
     const safeLight = isThemePalette(draft.light) ? draft.light : DEFAULT_THEME_CONFIG.light
@@ -114,7 +118,7 @@ export function ThemeLivePreview({
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 text-xs text-text-muted">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-              <span>{t('home.semesterLabel')}</span>
+              <span>{previewTermLabel}</span>
             </div>
             <h3 className="font-display text-xl leading-snug font-medium tracking-tight text-foreground">
               {t('theme.livePreviewHeroTitle')}

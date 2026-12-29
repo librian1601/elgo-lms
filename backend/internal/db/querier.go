@@ -95,6 +95,9 @@ type Querier interface {
 	CountStickyNoteColumns(ctx context.Context, activityID uuid.UUID) (int64, error)
 	CountStickyNoteVotes(ctx context.Context, noteID uuid.UUID) (int32, error)
 	CountSubmissions(ctx context.Context, arg CountSubmissionsParams) (int64, error)
+	// Uses partial index idx_notifications_user_unread.
+	CountUnreadNotifications(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountUnreadNotificationsByUsers(ctx context.Context, userIds []uuid.UUID) ([]CountUnreadNotificationsByUsersRow, error)
 	// The real attempts of a user: previews never use one up.
 	CountUserAttempts(ctx context.Context, arg CountUserAttemptsParams) (int32, error)
 	CountUserDatabaseEntries(ctx context.Context, arg CountUserDatabaseEntriesParams) (int64, error)
@@ -192,6 +195,11 @@ type Querier interface {
 	CreateLessonSettings(ctx context.Context, arg CreateLessonSettingsParams) (LessonSetting, error)
 	// A nil position appends the item.
 	CreateManualGradeItem(ctx context.Context, arg CreateManualGradeItemParams) (CreateManualGradeItemRow, error)
+	// Queries owned by modules/notification: notifications and notification_preferences.
+	// Recipient rosters, course/activity titles, user emails, and SMTP delivery all
+	// cross narrow Go interfaces — zero cross-module SQL joins.
+	CreateNotification(ctx context.Context, arg CreateNotificationParams) (Notification, error)
+	CreateNotificationsBatch(ctx context.Context, arg CreateNotificationsBatchParams) ([]Notification, error)
 	CreatePasswordResetToken(ctx context.Context, arg CreatePasswordResetTokenParams) error
 	CreatePortalAgendaItem(ctx context.Context, arg CreatePortalAgendaItemParams) (CreatePortalAgendaItemRow, error)
 	CreatePortalAnnouncement(ctx context.Context, arg CreatePortalAnnouncementParams) (CreatePortalAnnouncementRow, error)
@@ -259,6 +267,7 @@ type Querier interface {
 	DatabaseFieldNameTaken(ctx context.Context, arg DatabaseFieldNameTakenParams) (bool, error)
 	DeleteActivityPrerequisites(ctx context.Context, activityID uuid.UUID) error
 	DeleteBookChapter(ctx context.Context, arg DeleteBookChapterParams) (DeleteBookChapterRow, error)
+	DeleteCalendarFeedToken(ctx context.Context, userID uuid.UUID) (int64, error)
 	DeleteChoiceOption(ctx context.Context, arg DeleteChoiceOptionParams) error
 	DeleteCourseCohortSync(ctx context.Context, arg DeleteCourseCohortSyncParams) (int64, error)
 	DeleteCourseMedia(ctx context.Context, id uuid.UUID) (string, error)
@@ -335,6 +344,12 @@ type Querier interface {
 	GetAttendanceSession(ctx context.Context, id uuid.UUID) (AttendanceSession, error)
 	GetAuthSettings(ctx context.Context) (GetAuthSettingsRow, error)
 	GetBackgroundJob(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
+	// Queries owned by modules/calendar: personal ICS subscription feed tokens.
+	// All calendar events are aggregated through narrow Go interfaces implemented
+	// by the owning domain modules (course, activity, assignment, quiz, attendance,
+	// site) — zero cross-module SQL joins.
+	GetCalendarFeedTokenByUser(ctx context.Context, userID uuid.UUID) (GetCalendarFeedTokenByUserRow, error)
+	GetCalendarFeedUserByTokenHash(ctx context.Context, tokenHash string) (GetCalendarFeedUserByTokenHashRow, error)
 	GetCategory(ctx context.Context, id uuid.UUID) (GetCategoryRow, error)
 	// Number of levels below the category; 0 for a leaf.
 	GetCategorySubtreeHeight(ctx context.Context, arg GetCategorySubtreeHeightParams) (int32, error)
@@ -396,6 +411,8 @@ type Querier interface {
 	GetOAuthIdentityUserID(ctx context.Context, arg GetOAuthIdentityUserIDParams) (uuid.UUID, error)
 	// Served by uq_quiz_attempts_active_user.
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
+	GetPortalAgendaItemByID(ctx context.Context, id uuid.UUID) (GetPortalAgendaItemByIDRow, error)
+	GetPortalAnnouncementByID(ctx context.Context, id uuid.UUID) (GetPortalAnnouncementByIDRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
 	GetQuestionCategory(ctx context.Context, arg GetQuestionCategoryParams) (GetQuestionCategoryRow, error)
 	GetQuestionCategorySubtreeHeight(ctx context.Context, arg GetQuestionCategorySubtreeHeightParams) (int32, error)
@@ -419,6 +436,8 @@ type Querier interface {
 	// the session has ended, or its user may no longer sign in.
 	GetSessionState(ctx context.Context, arg GetSessionStateParams) (bool, error)
 	GetSessionUserAttendanceRecord(ctx context.Context, arg GetSessionUserAttendanceRecordParams) (AttendanceRecord, error)
+	// Dynamic Academic Term settings (owned by modules/site, migration v43)
+	GetSiteAcademicTerm(ctx context.Context) (GetSiteAcademicTermRow, error)
 	// Queries of the site module: its settings row and the public portal content
 	// (portal_announcements, portal_agenda_items).
 	//
@@ -485,12 +504,21 @@ type Querier interface {
 	// deleted; from a deleted account it is taken over. An account that is linked to
 	// another user of the provider already violates uq_user_oauth_identities_user.
 	LinkOAuthIdentity(ctx context.Context, arg LinkOAuthIdentityParams) (int64, error)
+	// Active enrolled users (students + teaching staff) of a live course.
+	ListActiveCourseParticipantIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
 	// The students of a live course whose enrolment is active, for the gradebook.
 	ListActiveStudentIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error)
+	// Notifications & Calendar ----------------------------------------------------
+	// Active, non-suspended, approved users eligible for site-wide announcements.
+	ListActiveUserIDsForNotifications(ctx context.Context, arg ListActiveUserIDsForNotificationsParams) ([]uuid.UUID, error)
 	// Which of user_ids hold an active enrolment in the course, in any role.
 	ListActivelyEnrolledAmong(ctx context.Context, arg ListActivelyEnrolledAmongParams) ([]uuid.UUID, error)
 	// Oldest first, the order purges go in.
 	ListActivitiesDeletedBefore(ctx context.Context, arg ListActivitiesDeletedBeforeParams) ([]uuid.UUID, error)
+	// Calendar --------------------------------------------------------------------
+	// Live activities of the requested courses and calendar-capable kinds.
+	// Visibility filtering (including section visibility) is enforced in Go per course.
+	ListActivitiesForCalendar(ctx context.Context, arg ListActivitiesForCalendarParams) ([]ListActivitiesForCalendarRow, error)
 	ListActivityAttendanceRecords(ctx context.Context, activityID uuid.UUID) ([]AttendanceRecord, error)
 	// Which of user_ids created an activity or uploaded course media, deleted
 	// activities included: both keep them from being purged (ON DELETE RESTRICT).
@@ -512,11 +540,18 @@ type Querier interface {
 	// Finds another active cohort sync on the same course covering each user, so
 	// removing one overlapping cohort reassigns the sync instead of unenrolling.
 	ListAlternativeCourseSyncs(ctx context.Context, arg ListAlternativeCourseSyncsParams) ([]ListAlternativeCourseSyncsRow, error)
+	// Calendar --------------------------------------------------------------------
+	ListAssignmentsForCalendar(ctx context.Context, arg ListAssignmentsForCalendarParams) ([]ListAssignmentsForCalendarRow, error)
 	// Batch progress summary per attempt for proctoring (zero N+1, never leaks answer content).
 	ListAttemptResponseStats(ctx context.Context, attemptIds []uuid.UUID) ([]ListAttemptResponseStatsRow, error)
 	ListAttendanceSessions(ctx context.Context, activityID uuid.UUID) ([]AttendanceSession, error)
+	ListAttendanceSessionsForCalendar(ctx context.Context, arg ListAttendanceSessionsForCalendarParams) ([]ListAttendanceSessionsForCalendarRow, error)
 	ListBackgroundJobs(ctx context.Context, arg ListBackgroundJobsParams) ([]BackgroundJob, error)
 	ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]ListBookChaptersRow, error)
+	// Calendar & Notifications ----------------------------------------------------
+	// Every live course the user created, holds direct course:edit on, or has an
+	// active enrolment in (visible courses only for non-editing learners).
+	ListCalendarCoursesForUser(ctx context.Context, arg ListCalendarCoursesForUserParams) ([]ListCalendarCoursesForUserRow, error)
 	// Queries owned by modules/course: categories, courses, course_sections and
 	// enrollments.
 	//
@@ -686,11 +721,17 @@ type Querier interface {
 	// categories, but for exclude_ids. Served by questions_course_category_idx.
 	ListLiveQuestionIDsInCategories(ctx context.Context, arg ListLiveQuestionIDsInCategoriesParams) ([]uuid.UUID, error)
 	ListMyCourses(ctx context.Context, arg ListMyCoursesParams) ([]ListMyCoursesRow, error)
+	ListNotificationPreferences(ctx context.Context, userID uuid.UUID) ([]ListNotificationPreferencesRow, error)
+	ListNotificationPreferencesForUsers(ctx context.Context, arg ListNotificationPreferencesForUsersParams) ([]ListNotificationPreferencesForUsersRow, error)
+	// Keyset-paginated newest first using idx_notifications_user_created.
+	ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]Notification, error)
 	// An empty ids lists every open attempt of the quiz. Previews are left to
 	// their teachers.
 	ListOpenAttemptIDs(ctx context.Context, arg ListOpenAttemptIDsParams) ([]uuid.UUID, error)
 	// upcoming_after, when set, leaves out the items that ended before it.
 	ListPortalAgendaItems(ctx context.Context, arg ListPortalAgendaItemsParams) ([]ListPortalAgendaItemsRow, error)
+	// Calendar & Notification helper reads (owned by modules/site)
+	ListPortalAgendaItemsInRange(ctx context.Context, arg ListPortalAgendaItemsInRangeParams) ([]ListPortalAgendaItemsInRangeRow, error)
 	ListPortalAnnouncements(ctx context.Context, arg ListPortalAnnouncementsParams) ([]ListPortalAnnouncementsRow, error)
 	ListPrerequisitesByActivities(ctx context.Context, activityIds []uuid.UUID) ([]ActivityPrerequisite, error)
 	ListProctorActionsByQuiz(ctx context.Context, arg ListProctorActionsByQuizParams) ([]QuizProctorAction, error)
@@ -725,6 +766,8 @@ type Querier interface {
 	// questions from the bank of the course. Served by idx_quiz_questions_question
 	// and idx_quiz_questions_random_category.
 	ListQuizzesDependingOnQuestions(ctx context.Context, arg ListQuizzesDependingOnQuestionsParams) ([]uuid.UUID, error)
+	// Calendar --------------------------------------------------------------------
+	ListQuizzesForCalendar(ctx context.Context, arg ListQuizzesForCalendarParams) ([]ListQuizzesForCalendarRow, error)
 	// Live and deleted quizzes with a random slot drawing from one of the
 	// categories. Served by idx_quiz_questions_random_category.
 	ListQuizzesUsingQuestionCategories(ctx context.Context, categoryIds []uuid.UUID) ([]uuid.UUID, error)
@@ -794,6 +837,7 @@ type Querier interface {
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
 	// Oldest first, the order purges go in.
 	ListUsersDeletedBefore(ctx context.Context, arg ListUsersDeletedBeforeParams) ([]uuid.UUID, error)
+	ListVisibleSectionIDsByCourses(ctx context.Context, courseIds []uuid.UUID) ([]ListVisibleSectionIDsByCoursesRow, error)
 	ListWikiPageVersions(ctx context.Context, pageID uuid.UUID) ([]ListWikiPageVersionsRow, error)
 	ListWikiPages(ctx context.Context, activityID uuid.UUID) ([]WikiPage, error)
 	ListWorkshopAllAssessmentScores(ctx context.Context, activityID uuid.UUID) ([]WorkshopAssessmentScore, error)
@@ -939,10 +983,12 @@ type Querier interface {
 	LockWorkshopSubmission(ctx context.Context, arg LockWorkshopSubmissionParams) (WorkshopSubmission, error)
 	// Submissions -----------------------------------------------------------------
 	LockWorkshopSubmissionSlot(ctx context.Context, lockName string) error
+	MarkAllNotificationsRead(ctx context.Context, userID uuid.UUID) (int64, error)
 	MarkBackgroundJobCompleted(ctx context.Context, arg MarkBackgroundJobCompletedParams) (BackgroundJob, error)
 	MarkBackgroundJobFailed(ctx context.Context, arg MarkBackgroundJobFailedParams) (BackgroundJob, error)
 	MarkBackgroundJobRetry(ctx context.Context, arg MarkBackgroundJobRetryParams) (BackgroundJob, error)
 	MarkBackgroundJobRunning(ctx context.Context, id uuid.UUID) (BackgroundJob, error)
+	MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (Notification, error)
 	MarkRefreshTokenReplaced(ctx context.Context, arg MarkRefreshTokenReplacedParams) error
 	MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (MarkUserEmailVerifiedRow, error)
 	// Takes the participants who are on a page to another one, or to none.
@@ -1184,6 +1230,7 @@ type Querier interface {
 	UpsertActivityCompletion(ctx context.Context, arg UpsertActivityCompletionParams) (ActivityCompletion, error)
 	UpsertActivityCompletionRule(ctx context.Context, arg UpsertActivityCompletionRuleParams) (ActivityCompletionRule, error)
 	UpsertAttendanceRecord(ctx context.Context, arg UpsertAttendanceRecordParams) (AttendanceRecord, error)
+	UpsertCalendarFeedToken(ctx context.Context, arg UpsertCalendarFeedTokenParams) (UpsertCalendarFeedTokenRow, error)
 	UpsertDatabaseEntryValue(ctx context.Context, arg UpsertDatabaseEntryValueParams) (UpsertDatabaseEntryValueRow, error)
 	// Records a grade unless the stored grade of the record is newer: delivery is
 	// asynchronous and unordered. Returns no row for an outdated grade.
@@ -1192,8 +1239,10 @@ type Querier interface {
 	UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePackParams) (UpsertLanguagePackRow, error)
 	// A branch that has the id already belongs to the page: the module checks it.
 	UpsertLessonBranch(ctx context.Context, arg UpsertLessonBranchParams) (LessonBranch, error)
+	UpsertNotificationPreference(ctx context.Context, arg UpsertNotificationPreferenceParams) (UpsertNotificationPreferenceRow, error)
 	// Data model ------------------------------------------------------------------
 	UpsertScormEntries(ctx context.Context, arg UpsertScormEntriesParams) error
+	UpsertSiteAcademicTerm(ctx context.Context, arg UpsertSiteAcademicTermParams) (UpsertSiteAcademicTermRow, error)
 	UpsertSiteSettings(ctx context.Context, arg UpsertSiteSettingsParams) (InstitutionSetting, error)
 	UpsertUserProfile(ctx context.Context, arg UpsertUserProfileParams) error
 	UpsertWorkshopAssessmentScore(ctx context.Context, arg UpsertWorkshopAssessmentScoreParams) (WorkshopAssessmentScore, error)

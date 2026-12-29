@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 )
@@ -28,6 +30,11 @@ const (
 	// DirLTR and DirRTL are the allowed UI text directions.
 	DirLTR = "ltr"
 	DirRTL = "rtl"
+
+	// MaxAcademicTermNameLen caps the dynamic academic term label.
+	MaxAcademicTermNameLen = 120
+
+	dateLayout = "2006-01-02"
 )
 
 // Locale is a validated lowercase BCP-47 UI locale code.
@@ -123,18 +130,98 @@ func (l Locale) Supported() bool {
 	return IsBuiltinLocale(l)
 }
 
+// AcademicTerm holds the institution-wide dynamic academic term configuration
+// displayed on the home page and dashboard in place of static semester text.
+type AcademicTerm struct {
+	Name      string  `json:"name"`
+	StartDate *string `json:"start_date,omitempty"`
+	EndDate   *string `json:"end_date,omitempty"`
+	IsActive  bool    `json:"is_active"`
+	IsVisible bool    `json:"is_visible"`
+}
+
+// DefaultAcademicTerm returns the safe initial academic term settings.
+func DefaultAcademicTerm() AcademicTerm {
+	return AcademicTerm{
+		Name:      "",
+		IsActive:  true,
+		IsVisible: true,
+	}
+}
+
+// NormalizeAcademicTerm trims and validates an AcademicTerm payload.
+func NormalizeAcademicTerm(in AcademicTerm) (AcademicTerm, error) {
+	name := strings.TrimSpace(in.Name)
+	if !utf8.ValidString(name) || strings.ContainsFunc(name, unicode.IsControl) {
+		return AcademicTerm{}, apperr.Invalid("academic_term.name", "contains invalid characters")
+	}
+	if utf8.RuneCountInString(name) > MaxAcademicTermNameLen {
+		return AcademicTerm{}, apperr.Invalid("academic_term.name", fmt.Sprintf("must be at most %d characters", MaxAcademicTermNameLen))
+	}
+
+	var startParsed, endParsed time.Time
+	var hasStart, hasEnd bool
+	var startOut, endOut *string
+
+	if in.StartDate != nil {
+		s := strings.TrimSpace(*in.StartDate)
+		if s != "" {
+			parsed, err := time.Parse(dateLayout, s)
+			if err != nil {
+				return AcademicTerm{}, apperr.Invalid("academic_term.start_date", "must be in YYYY-MM-DD format")
+			}
+			formatted := parsed.Format(dateLayout)
+			startOut = &formatted
+			startParsed = parsed
+			hasStart = true
+		}
+	}
+	if in.EndDate != nil {
+		s := strings.TrimSpace(*in.EndDate)
+		if s != "" {
+			parsed, err := time.Parse(dateLayout, s)
+			if err != nil {
+				return AcademicTerm{}, apperr.Invalid("academic_term.end_date", "must be in YYYY-MM-DD format")
+			}
+			formatted := parsed.Format(dateLayout)
+			endOut = &formatted
+			endParsed = parsed
+			hasEnd = true
+		}
+	}
+	if hasStart && hasEnd && endParsed.Before(startParsed) {
+		return AcademicTerm{}, apperr.Invalid("academic_term.end_date", "must be on or after start_date")
+	}
+
+	return AcademicTerm{
+		Name:      name,
+		StartDate: startOut,
+		EndDate:   endOut,
+		IsActive:  in.IsActive,
+		IsVisible: in.IsVisible,
+	}, nil
+}
+
 // Settings are the effective site settings, including the active supported
-// locales (built-in + enabled dynamic language packs).
+// locales (built-in + enabled dynamic language packs) and academic term.
 type Settings struct {
 	DefaultLocale    Locale            `json:"default_locale"`
 	SupportedLocales []SupportedLocale `json:"supported_locales"`
+	AcademicTerm     AcademicTerm      `json:"academic_term"`
 	// UpdatedAt is nil while the built-in defaults are in effect.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
-// Input holds the settings an administrator may change.
+// Input holds the settings an administrator may change via PUT /api/v1/site.
 type Input struct {
 	DefaultLocale Locale
+	AcademicTerm  *AcademicTerm
+}
+
+// PatchInput holds optional partial updates via PATCH /api/v1/admin/site.
+type PatchInput struct {
+	DefaultLocale *Locale
+	AcademicTerm  *AcademicTerm
 }
 
 // Default returns the built-in settings used until an administrator saves any.
@@ -142,6 +229,7 @@ func Default() Settings {
 	return Settings{
 		DefaultLocale:    LocaleID,
 		SupportedLocales: BuiltinLocales(),
+		AcademicTerm:     DefaultAcademicTerm(),
 	}
 }
 
@@ -156,8 +244,8 @@ func (s Settings) HasLocale(code Locale) bool {
 }
 
 // ETag returns a strong quoted ETag of the settings as served, including every
-// active supported locale and its version, so clients revalidate whenever
-// default_locale or any language pack changes.
+// active supported locale, its version, and the academic term, so clients
+// revalidate whenever any field changes.
 func (s Settings) ETag() string {
 	locales := s.SupportedLocales
 	if len(locales) == 0 {
@@ -166,8 +254,9 @@ func (s Settings) ETag() string {
 	raw, err := json.Marshal(struct {
 		DefaultLocale    Locale            `json:"default_locale"`
 		SupportedLocales []SupportedLocale `json:"supported_locales"`
+		AcademicTerm     AcademicTerm      `json:"academic_term"`
 		UpdatedAt        *time.Time        `json:"updated_at,omitempty"`
-	}{s.DefaultLocale, locales, s.UpdatedAt})
+	}{s.DefaultLocale, locales, s.AcademicTerm, s.UpdatedAt})
 	if err != nil {
 		// Unreachable: every field marshals. Still yield a usable validator.
 		return fmt.Sprintf(`"%s"`, s.DefaultLocale)

@@ -239,6 +239,33 @@ func (e BackgroundJobStatus) Valid() bool {
 	}
 }
 
+// Defines values for CalendarEventSourceType.
+const (
+	CalendarEventSourceTypeAssignmentDue     CalendarEventSourceType = "assignment_due"
+	CalendarEventSourceTypeAttendanceSession CalendarEventSourceType = "attendance_session"
+	CalendarEventSourceTypePortalAgenda      CalendarEventSourceType = "portal_agenda"
+	CalendarEventSourceTypeQuizClose         CalendarEventSourceType = "quiz_close"
+	CalendarEventSourceTypeQuizOpen          CalendarEventSourceType = "quiz_open"
+)
+
+// Valid indicates whether the value is a known member of the CalendarEventSourceType enum.
+func (e CalendarEventSourceType) Valid() bool {
+	switch e {
+	case CalendarEventSourceTypeAssignmentDue:
+		return true
+	case CalendarEventSourceTypeAttendanceSession:
+		return true
+	case CalendarEventSourceTypePortalAgenda:
+		return true
+	case CalendarEventSourceTypeQuizClose:
+		return true
+	case CalendarEventSourceTypeQuizOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CasVersion.
 const (
 	CasVersion20 CasVersion = "2.0"
@@ -1259,6 +1286,36 @@ func (e MultiSelectScoring) Valid() bool {
 	}
 }
 
+// Defines values for NotificationCategory.
+const (
+	NotificationCategoryAnnouncement NotificationCategory = "announcement"
+	NotificationCategoryAssignment   NotificationCategory = "assignment"
+	NotificationCategoryEnrollment   NotificationCategory = "enrollment"
+	NotificationCategoryGrade        NotificationCategory = "grade"
+	NotificationCategoryQuiz         NotificationCategory = "quiz"
+	NotificationCategorySystem       NotificationCategory = "system"
+)
+
+// Valid indicates whether the value is a known member of the NotificationCategory enum.
+func (e NotificationCategory) Valid() bool {
+	switch e {
+	case NotificationCategoryAnnouncement:
+		return true
+	case NotificationCategoryAssignment:
+		return true
+	case NotificationCategoryEnrollment:
+		return true
+	case NotificationCategoryGrade:
+		return true
+	case NotificationCategoryQuiz:
+		return true
+	case NotificationCategorySystem:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProctorActionKind.
 const (
 	ProctorActionExtendTime  ProctorActionKind = "extend_time"
@@ -2156,6 +2213,24 @@ func (e WorkshopPhase) Valid() bool {
 	}
 }
 
+// AcademicTermSettings defines model for AcademicTermSettings.
+type AcademicTermSettings struct {
+	// EndDate Optional term end date (`YYYY-MM-DD`, must be >= `start_date`).
+	EndDate nullable.Nullable[string] `json:"end_date,omitempty"`
+
+	// IsActive Whether the academic term is currently active.
+	IsActive bool `json:"is_active"`
+
+	// IsVisible Whether to display the academic term badge on the home page and dashboard.
+	IsVisible bool `json:"is_visible"`
+
+	// Name Display label of the academic term. Empty hides the banner.
+	Name string `json:"name"`
+
+	// StartDate Optional term start date (`YYYY-MM-DD`).
+	StartDate nullable.Nullable[string] `json:"start_date,omitempty"`
+}
+
 // Activity defines model for Activity.
 type Activity struct {
 	CourseId  openapi_types.UUID `json:"course_id"`
@@ -2903,6 +2978,63 @@ type BulkDeleteQuizAttemptsRequest struct {
 
 	// ForceActive Must be true to terminate and delete any selected attempt currently in `in_progress` status.
 	ForceActive *bool `json:"force_active,omitempty"`
+}
+
+// CalendarCourseOption defines model for CalendarCourseOption.
+type CalendarCourseOption struct {
+	Code  string             `json:"code"`
+	Id    openapi_types.UUID `json:"id"`
+	Title string             `json:"title"`
+}
+
+// CalendarEvent defines model for CalendarEvent.
+type CalendarEvent struct {
+	ActivityId  *openapi_types.UUID          `json:"activity_id,omitempty"`
+	AllDay      bool                         `json:"all_day"`
+	CourseId    *openapi_types.UUID          `json:"course_id,omitempty"`
+	CourseTitle *string                      `json:"course_title,omitempty"`
+	Description string                       `json:"description"`
+	EndsAt      nullable.Nullable[time.Time] `json:"ends_at,omitempty"`
+	Id          string                       `json:"id"`
+	LinkUrl     string                       `json:"link_url"`
+	SourceType  CalendarEventSourceType      `json:"source_type"`
+	StartsAt    time.Time                    `json:"starts_at"`
+	Title       string                       `json:"title"`
+}
+
+// CalendarEventList defines model for CalendarEventList.
+type CalendarEventList struct {
+	// Courses Accessible courses that the caller can filter by.
+	Courses []CalendarCourseOption `json:"courses"`
+
+	// From Effective inclusive start date (`YYYY-MM-DD`).
+	From  string          `json:"from"`
+	Items []CalendarEvent `json:"items"`
+
+	// To Effective inclusive end date (`YYYY-MM-DD`).
+	To string `json:"to"`
+}
+
+// CalendarEventSourceType defines model for CalendarEventSourceType.
+type CalendarEventSourceType string
+
+// CalendarFeedTokenIssued defines model for CalendarFeedTokenIssued.
+type CalendarFeedTokenIssued struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// FeedUrl Relative API path to the personal RFC 5545 `.ics` subscription feed.
+	FeedUrl string `json:"feed_url"`
+
+	// Token One-time raw token; stored only as a SHA-256 digest on the server.
+	Token     string    `json:"token"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// CalendarFeedTokenStatus defines model for CalendarFeedTokenStatus.
+type CalendarFeedTokenStatus struct {
+	CreatedAt *time.Time `json:"created_at,omitempty"`
+	HasToken  bool       `json:"has_token"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
 
 // CasVersion defines model for CasVersion.
@@ -5310,6 +5442,12 @@ type LoginRequest struct {
 	Password string `json:"password"`
 }
 
+// MarkAllNotificationsReadResponse defines model for MarkAllNotificationsReadResponse.
+type MarkAllNotificationsReadResponse struct {
+	UnreadCount  int64 `json:"unread_count"`
+	UpdatedCount int64 `json:"updated_count"`
+}
+
 // MeResponse defines model for MeResponse.
 type MeResponse struct {
 	// ApprovalStatus Whether an administrator let the account in. Only a registration on a site that asks for approval is ever anything but `approved`.
@@ -5373,6 +5511,50 @@ type MoveQuestionsResponse struct {
 // MultiSelectScoring `all_or_nothing` awards the points only for exactly the correct set. `partial` awards points × (right choices − wrong choices) / correct options, never below 0.
 type MultiSelectScoring string
 
+// Notification defines model for Notification.
+type Notification struct {
+	Body      string                       `json:"body"`
+	Category  NotificationCategory         `json:"category"`
+	CreatedAt time.Time                    `json:"created_at"`
+	EventType string                       `json:"event_type"`
+	Id        openapi_types.UUID           `json:"id"`
+	LinkUrl   string                       `json:"link_url"`
+	Metadata  map[string]any               `json:"metadata"`
+	ReadAt    nullable.Nullable[time.Time] `json:"read_at,omitempty"`
+	Title     string                       `json:"title"`
+}
+
+// NotificationCategory defines model for NotificationCategory.
+type NotificationCategory string
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Items       []Notification `json:"items"`
+	NextCursor  *string        `json:"next_cursor,omitempty"`
+	UnreadCount int64          `json:"unread_count"`
+}
+
+// NotificationPreference defines model for NotificationPreference.
+type NotificationPreference struct {
+	Category     NotificationCategory `json:"category"`
+	EmailEnabled bool                 `json:"email_enabled"`
+	InAppEnabled bool                 `json:"in_app_enabled"`
+	UpdatedAt    *time.Time           `json:"updated_at,omitempty"`
+}
+
+// NotificationPreferencesResponse defines model for NotificationPreferencesResponse.
+type NotificationPreferencesResponse struct {
+	Items []NotificationPreference `json:"items"`
+
+	// SmtpEnabled Whether the site currently has SMTP enabled for email notification delivery.
+	SmtpEnabled bool `json:"smtp_enabled"`
+}
+
+// NotificationUnreadCount defines model for NotificationUnreadCount.
+type NotificationUnreadCount struct {
+	UnreadCount int64 `json:"unread_count"`
+}
+
 // OverrideWorkshopAssessmentGradeRequest defines model for OverrideWorkshopAssessmentGradeRequest.
 type OverrideWorkshopAssessmentGradeRequest struct {
 	OverrideGrade nullable.Nullable[float64] `json:"override_grade,omitempty"`
@@ -5414,6 +5596,14 @@ type Participant struct {
 	FullName string             `json:"full_name"`
 	Id       openapi_types.UUID `json:"id"`
 	Username string             `json:"username"`
+}
+
+// PatchAdminSiteSettingsRequest defines model for PatchAdminSiteSettingsRequest.
+type PatchAdminSiteSettingsRequest struct {
+	AcademicTerm *AcademicTermSettings `json:"academic_term,omitempty"`
+
+	// DefaultLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
+	DefaultLocale *SiteLocale `json:"default_locale,omitempty"`
 }
 
 // PatchLanguagePackRequest defines model for PatchLanguagePackRequest.
@@ -6660,6 +6850,8 @@ type SiteLocale = string
 
 // SiteSettings defines model for SiteSettings.
 type SiteSettings struct {
+	AcademicTerm AcademicTermSettings `json:"academic_term"`
+
 	// DefaultLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	DefaultLocale SiteLocale `json:"default_locale"`
 
@@ -7445,6 +7637,15 @@ type UpdateLessonRequest struct {
 	Title         *string                      `json:"title,omitempty"`
 }
 
+// UpdateNotificationPreferencesRequest defines model for UpdateNotificationPreferencesRequest.
+type UpdateNotificationPreferencesRequest struct {
+	Items []struct {
+		Category     NotificationCategory `json:"category"`
+		EmailEnabled bool                 `json:"email_enabled"`
+		InAppEnabled bool                 `json:"in_app_enabled"`
+	} `json:"items"`
+}
+
 // UpdatePortalAgendaItemRequest Omitted fields are left unchanged. `ends_at` is removed with null.
 type UpdatePortalAgendaItemRequest struct {
 	Description *string                      `json:"description,omitempty"`
@@ -7559,6 +7760,8 @@ type UpdateSectionRequest struct {
 
 // UpdateSiteSettingsRequest defines model for UpdateSiteSettingsRequest.
 type UpdateSiteSettingsRequest struct {
+	AcademicTerm *AcademicTermSettings `json:"academic_term,omitempty"`
+
 	// DefaultLocale Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	DefaultLocale SiteLocale `json:"default_locale"`
 }
@@ -8444,6 +8647,21 @@ type RefreshSessionParams struct {
 	ElgoRefreshToken *RefreshTokenCookie `form:"elgo_refresh_token,omitempty" json:"elgo_refresh_token,omitempty"`
 }
 
+// ListCalendarEventsParams defines parameters for ListCalendarEvents.
+type ListCalendarEventsParams struct {
+	// From Inclusive start date in `YYYY-MM-DD` format (UTC).
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Inclusive end date in `YYYY-MM-DD` format (UTC). Must be within 180 days of `from`.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// CourseId Optional course UUID filter.
+	CourseId *openapi_types.UUID `form:"course_id,omitempty" json:"course_id,omitempty"`
+
+	// Types Optional comma-separated list of source types (`assignment_due,quiz_open,quiz_close,attendance_session,portal_agenda`).
+	Types *string `form:"types,omitempty" json:"types,omitempty"`
+}
+
 // ListCategoriesParams defines parameters for ListCategories.
 type ListCategoriesParams struct {
 	IncludeHidden *bool `form:"include_hidden,omitempty" json:"include_hidden,omitempty"`
@@ -8647,6 +8865,14 @@ type ListLessonAttemptsParams struct {
 	Offset *PageOffset `form:"offset,omitempty" json:"offset,omitempty"`
 }
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	UnreadOnly *bool                 `form:"unread_only,omitempty" json:"unread_only,omitempty"`
+	Category   *NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
+	Limit      *int                  `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor     *string               `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListPortalAgendaItemsParams defines parameters for ListPortalAgendaItems.
 type ListPortalAgendaItemsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8794,6 +9020,9 @@ type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
 
 // UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
 type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
+
+// PatchAdminSiteSettingsJSONRequestBody defines body for PatchAdminSiteSettings for application/json ContentType.
+type PatchAdminSiteSettingsJSONRequestBody = PatchAdminSiteSettingsRequest
 
 // UpdateAdminLegalPageJSONRequestBody defines body for UpdateAdminLegalPage for application/json ContentType.
 type UpdateAdminLegalPageJSONRequestBody = UpdateLegalPageRequest
@@ -9103,6 +9332,9 @@ type ReorderLessonPagesJSONRequestBody = ReorderLessonPagesRequest
 
 // UpdateLessonPageJSONRequestBody defines body for UpdateLessonPage for application/json ContentType.
 type UpdateLessonPageJSONRequestBody = LessonPageInput
+
+// UpdateNotificationPreferencesJSONRequestBody defines body for UpdateNotificationPreferences for application/json ContentType.
+type UpdateNotificationPreferencesJSONRequestBody = UpdateNotificationPreferencesRequest
 
 // CreatePortalAgendaItemJSONRequestBody defines body for CreatePortalAgendaItem for application/json ContentType.
 type CreatePortalAgendaItemJSONRequestBody = CreatePortalAgendaItemRequest
@@ -9439,6 +9671,9 @@ type ServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// PatchAdminSiteSettings Partially update institution site settings and academic term
+	// (PATCH /api/v1/admin/site)
+	PatchAdminSiteSettings(w http.ResponseWriter, r *http.Request)
 	// ListAdminLegalPages List all editable legal pages
 	// (GET /api/v1/admin/site/legal)
 	ListAdminLegalPages(w http.ResponseWriter, r *http.Request)
@@ -9583,6 +9818,21 @@ type ServerInterface interface {
 	// GetAvatar Fetch a user's picture
 	// (GET /api/v1/avatars/{filename})
 	GetAvatar(w http.ResponseWriter, r *http.Request, filename string)
+	// ListCalendarEvents List unified academic calendar events for the signed-in user
+	// (GET /api/v1/calendar/events)
+	ListCalendarEvents(w http.ResponseWriter, r *http.Request, params ListCalendarEventsParams)
+	// RevokeCalendarFeedToken Revoke the personal ICS calendar subscription token
+	// (DELETE /api/v1/calendar/feed-token)
+	RevokeCalendarFeedToken(w http.ResponseWriter, r *http.Request)
+	// GetCalendarFeedToken Check personal ICS calendar subscription token status
+	// (GET /api/v1/calendar/feed-token)
+	GetCalendarFeedToken(w http.ResponseWriter, r *http.Request)
+	// RotateCalendarFeedToken Create or rotate the personal ICS calendar subscription token
+	// (POST /api/v1/calendar/feed-token)
+	RotateCalendarFeedToken(w http.ResponseWriter, r *http.Request)
+	// GetCalendarFeedICS Subscribe to a user's personal RFC 5545 academic calendar feed
+	// (GET /api/v1/calendar/feed/{token}.ics)
+	GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, token string)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams)
@@ -10090,6 +10340,27 @@ type ServerInterface interface {
 	// UpdateLessonPage Replace a page
 	// (PUT /api/v1/lessons/{activityId}/pages/{pageId})
 	UpdateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID)
+	// ListNotifications List notifications for the signed-in user
+	// (GET /api/v1/notifications)
+	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
+	// GetNotificationPreferences Get notification delivery preferences for the signed-in user
+	// (GET /api/v1/notifications/preferences)
+	GetNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// UpdateNotificationPreferences Update notification delivery preferences for the signed-in user
+	// (PUT /api/v1/notifications/preferences)
+	UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request)
+	// MarkAllNotificationsRead Mark all notifications for the signed-in user as read
+	// (POST /api/v1/notifications/read-all)
+	MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request)
+	// IssueNotificationRealtimeTicket Issue a single-use WebSocket ticket for live notifications
+	// (POST /api/v1/notifications/realtime-ticket)
+	IssueNotificationRealtimeTicket(w http.ResponseWriter, r *http.Request)
+	// GetNotificationUnreadCount Get unread notification count for the signed-in user
+	// (GET /api/v1/notifications/unread-count)
+	GetNotificationUnreadCount(w http.ResponseWriter, r *http.Request)
+	// MarkNotificationRead Mark a single notification as read
+	// (POST /api/v1/notifications/{id}/read)
+	MarkNotificationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(w http.ResponseWriter, r *http.Request, params ListPortalAgendaItemsParams)
@@ -10641,6 +10912,12 @@ func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PatchAdminSiteSettings Partially update institution site settings and academic term
+// (PATCH /api/v1/admin/site)
+func (_ Unimplemented) PatchAdminSiteSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAdminLegalPages List all editable legal pages
 // (GET /api/v1/admin/site/legal)
 func (_ Unimplemented) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
@@ -10926,6 +11203,36 @@ func (_ Unimplemented) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 // GetAvatar Fetch a user's picture
 // (GET /api/v1/avatars/{filename})
 func (_ Unimplemented) GetAvatar(w http.ResponseWriter, r *http.Request, filename string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCalendarEvents List unified academic calendar events for the signed-in user
+// (GET /api/v1/calendar/events)
+func (_ Unimplemented) ListCalendarEvents(w http.ResponseWriter, r *http.Request, params ListCalendarEventsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeCalendarFeedToken Revoke the personal ICS calendar subscription token
+// (DELETE /api/v1/calendar/feed-token)
+func (_ Unimplemented) RevokeCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCalendarFeedToken Check personal ICS calendar subscription token status
+// (GET /api/v1/calendar/feed-token)
+func (_ Unimplemented) GetCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RotateCalendarFeedToken Create or rotate the personal ICS calendar subscription token
+// (POST /api/v1/calendar/feed-token)
+func (_ Unimplemented) RotateCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCalendarFeedICS Subscribe to a user's personal RFC 5545 academic calendar feed
+// (GET /api/v1/calendar/feed/{token}.ics)
+func (_ Unimplemented) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, token string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11940,6 +12247,48 @@ func (_ Unimplemented) DeleteLessonPage(w http.ResponseWriter, r *http.Request, 
 // UpdateLessonPage Replace a page
 // (PUT /api/v1/lessons/{activityId}/pages/{pageId})
 func (_ Unimplemented) UpdateLessonPage(w http.ResponseWriter, r *http.Request, activityId openapi_types.UUID, pageId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListNotifications List notifications for the signed-in user
+// (GET /api/v1/notifications)
+func (_ Unimplemented) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotificationPreferences Get notification delivery preferences for the signed-in user
+// (GET /api/v1/notifications/preferences)
+func (_ Unimplemented) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNotificationPreferences Update notification delivery preferences for the signed-in user
+// (PUT /api/v1/notifications/preferences)
+func (_ Unimplemented) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkAllNotificationsRead Mark all notifications for the signed-in user as read
+// (POST /api/v1/notifications/read-all)
+func (_ Unimplemented) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// IssueNotificationRealtimeTicket Issue a single-use WebSocket ticket for live notifications
+// (POST /api/v1/notifications/realtime-ticket)
+func (_ Unimplemented) IssueNotificationRealtimeTicket(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotificationUnreadCount Get unread notification count for the signed-in user
+// (GET /api/v1/notifications/unread-count)
+func (_ Unimplemented) GetNotificationUnreadCount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MarkNotificationRead Mark a single notification as read
+// (POST /api/v1/notifications/{id}/read)
+func (_ Unimplemented) MarkNotificationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13463,6 +13812,20 @@ func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// PatchAdminSiteSettings operation middleware
+func (siw *ServerInterfaceWrapper) PatchAdminSiteSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchAdminSiteSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminLegalPages operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
 
@@ -14787,6 +15150,146 @@ func (siw *ServerInterfaceWrapper) GetAvatar(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAvatar(w, r, filename)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCalendarEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListCalendarEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCalendarEventsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "course_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "course_id", r.URL.Query(), &params.CourseId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "course_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "course_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "types" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "types", r.URL.Query(), &params.Types, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "types"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "types", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCalendarEvents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeCalendarFeedToken operation middleware
+func (siw *ServerInterfaceWrapper) RevokeCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeCalendarFeedToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCalendarFeedToken operation middleware
+func (siw *ServerInterfaceWrapper) GetCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCalendarFeedToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateCalendarFeedToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateCalendarFeedToken(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCalendarFeedICS operation middleware
+func (siw *ServerInterfaceWrapper) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCalendarFeedICS(w, r, token)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20509,6 +21012,174 @@ func (siw *ServerInterfaceWrapper) UpdateLessonPage(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListNotifications operation middleware
+func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListNotificationsParams
+
+	// ------------- Optional query parameter "unread_only" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unread_only", r.URL.Query(), &params.UnreadOnly, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unread_only"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unread_only", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListNotifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotificationPreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotificationPreferences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkAllNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkAllNotificationsRead(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueNotificationRealtimeTicket operation middleware
+func (siw *ServerInterfaceWrapper) IssueNotificationRealtimeTicket(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueNotificationRealtimeTicket(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationUnreadCount operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationUnreadCount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationUnreadCount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkNotificationRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkNotificationRead(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPortalAgendaItems operation middleware
 func (siw *ServerInterfaceWrapper) ListPortalAgendaItems(w http.ResponseWriter, r *http.Request) {
 
@@ -24655,6 +25326,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/site", wrapper.UpdateSiteSettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/admin/site", wrapper.PatchAdminSiteSettings)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/site/legal/{slug}", wrapper.GetLegalPage)
 	})
 	r.Group(func(r chi.Router) {
@@ -25178,6 +25852,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/courses/{courseId}/completion/report", wrapper.GetCourseCompletionReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/events", wrapper.ListCalendarEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/calendar/feed-token", wrapper.RevokeCalendarFeedToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/feed-token", wrapper.GetCalendarFeedToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/calendar/feed-token", wrapper.RotateCalendarFeedToken)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/calendar/feed/{token}.ics", wrapper.GetCalendarFeedICS)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/notifications", wrapper.ListNotifications)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/notifications/unread-count", wrapper.GetNotificationUnreadCount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/notifications/{id}/read", wrapper.MarkNotificationRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/notifications/read-all", wrapper.MarkAllNotificationsRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/notifications/preferences", wrapper.GetNotificationPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/notifications/preferences", wrapper.UpdateNotificationPreferences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/notifications/realtime-ticket", wrapper.IssueNotificationRealtimeTicket)
 	})
 
 	return r
@@ -28535,6 +29245,119 @@ type UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchAdminSiteSettingsRequestObject struct {
+	Body *PatchAdminSiteSettingsJSONRequestBody
+}
+
+type PatchAdminSiteSettingsResponseObject interface {
+	VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error
+}
+
+type PatchAdminSiteSettings200ResponseHeaders struct {
+	CacheControl *string
+	ETag         *string
+}
+
+type PatchAdminSiteSettings200JSONResponse struct {
+	Body    SiteSettings
+	Headers PatchAdminSiteSettings200ResponseHeaders
+}
+
+func (response PatchAdminSiteSettings200JSONResponse) VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchAdminSiteSettings400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PatchAdminSiteSettings400ApplicationProblemPlusJSONResponse) VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchAdminSiteSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PatchAdminSiteSettings401ApplicationProblemPlusJSONResponse) VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchAdminSiteSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PatchAdminSiteSettings403ApplicationProblemPlusJSONResponse) VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PatchAdminSiteSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PatchAdminSiteSettingsdefaultApplicationProblemPlusJSONResponse) VisitPatchAdminSiteSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -33029,6 +33852,353 @@ type GetAvatardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAvatardefaultApplicationProblemPlusJSONResponse) VisitGetAvatarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCalendarEventsRequestObject struct {
+	Params ListCalendarEventsParams
+}
+
+type ListCalendarEventsResponseObject interface {
+	VisitListCalendarEventsResponse(w http.ResponseWriter) error
+}
+
+type ListCalendarEvents200JSONResponse CalendarEventList
+
+func (response ListCalendarEvents200JSONResponse) VisitListCalendarEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCalendarEvents400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListCalendarEvents400ApplicationProblemPlusJSONResponse) VisitListCalendarEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCalendarEvents401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCalendarEvents401ApplicationProblemPlusJSONResponse) VisitListCalendarEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCalendarEventsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListCalendarEventsdefaultApplicationProblemPlusJSONResponse) VisitListCalendarEventsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCalendarFeedTokenRequestObject struct {
+}
+
+type RevokeCalendarFeedTokenResponseObject interface {
+	VisitRevokeCalendarFeedTokenResponse(w http.ResponseWriter) error
+}
+
+type RevokeCalendarFeedToken204Response struct {
+}
+
+func (response RevokeCalendarFeedToken204Response) VisitRevokeCalendarFeedTokenResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeCalendarFeedToken401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeCalendarFeedToken401ApplicationProblemPlusJSONResponse) VisitRevokeCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeCalendarFeedTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RevokeCalendarFeedTokendefaultApplicationProblemPlusJSONResponse) VisitRevokeCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedTokenRequestObject struct {
+}
+
+type GetCalendarFeedTokenResponseObject interface {
+	VisitGetCalendarFeedTokenResponse(w http.ResponseWriter) error
+}
+
+type GetCalendarFeedToken200JSONResponse CalendarFeedTokenStatus
+
+func (response GetCalendarFeedToken200JSONResponse) VisitGetCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedToken401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCalendarFeedToken401ApplicationProblemPlusJSONResponse) VisitGetCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCalendarFeedTokendefaultApplicationProblemPlusJSONResponse) VisitGetCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateCalendarFeedTokenRequestObject struct {
+}
+
+type RotateCalendarFeedTokenResponseObject interface {
+	VisitRotateCalendarFeedTokenResponse(w http.ResponseWriter) error
+}
+
+type RotateCalendarFeedToken200JSONResponse CalendarFeedTokenIssued
+
+func (response RotateCalendarFeedToken200JSONResponse) VisitRotateCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateCalendarFeedToken401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RotateCalendarFeedToken401ApplicationProblemPlusJSONResponse) VisitRotateCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateCalendarFeedTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response RotateCalendarFeedTokendefaultApplicationProblemPlusJSONResponse) VisitRotateCalendarFeedTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedICSRequestObject struct {
+	Token string `json:"token"`
+}
+
+type GetCalendarFeedICSResponseObject interface {
+	VisitGetCalendarFeedICSResponse(w http.ResponseWriter) error
+}
+
+type GetCalendarFeedICS200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type GetCalendarFeedICS200TextcalendarCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       GetCalendarFeedICS200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCalendarFeedICS200TextcalendarCharsetUtf8Response) VisitGetCalendarFeedICSResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCalendarFeedICS404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCalendarFeedICS404ApplicationProblemPlusJSONResponse) VisitGetCalendarFeedICSResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedICS429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetCalendarFeedICS429ApplicationProblemPlusJSONResponse) VisitGetCalendarFeedICSResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendarFeedICSdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetCalendarFeedICSdefaultApplicationProblemPlusJSONResponse) VisitGetCalendarFeedICSResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -51611,6 +52781,435 @@ func (response UpdateLessonPagedefaultApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type ListNotificationsRequestObject struct {
+	Params ListNotificationsParams
+}
+
+type ListNotificationsResponseObject interface {
+	VisitListNotificationsResponse(w http.ResponseWriter) error
+}
+
+type ListNotifications200JSONResponse NotificationList
+
+func (response ListNotifications200JSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListNotifications400ApplicationProblemPlusJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotifications401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListNotifications401ApplicationProblemPlusJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListNotificationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ListNotificationsdefaultApplicationProblemPlusJSONResponse) VisitListNotificationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferencesRequestObject struct {
+}
+
+type GetNotificationPreferencesResponseObject interface {
+	VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationPreferences200JSONResponse NotificationPreferencesResponse
+
+func (response GetNotificationPreferences200JSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferences401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetNotificationPreferences401ApplicationProblemPlusJSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationPreferencesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetNotificationPreferencesdefaultApplicationProblemPlusJSONResponse) VisitGetNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferencesRequestObject struct {
+	Body *UpdateNotificationPreferencesJSONRequestBody
+}
+
+type UpdateNotificationPreferencesResponseObject interface {
+	VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error
+}
+
+type UpdateNotificationPreferences200JSONResponse NotificationPreferencesResponse
+
+func (response UpdateNotificationPreferences200JSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationPreferences400ApplicationProblemPlusJSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferences401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationPreferences401ApplicationProblemPlusJSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationPreferencesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UpdateNotificationPreferencesdefaultApplicationProblemPlusJSONResponse) VisitUpdateNotificationPreferencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsReadRequestObject struct {
+}
+
+type MarkAllNotificationsReadResponseObject interface {
+	VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error
+}
+
+type MarkAllNotificationsRead200JSONResponse MarkAllNotificationsReadResponse
+
+func (response MarkAllNotificationsRead200JSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsRead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MarkAllNotificationsRead401ApplicationProblemPlusJSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllNotificationsReaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response MarkAllNotificationsReaddefaultApplicationProblemPlusJSONResponse) VisitMarkAllNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueNotificationRealtimeTicketRequestObject struct {
+}
+
+type IssueNotificationRealtimeTicketResponseObject interface {
+	VisitIssueNotificationRealtimeTicketResponse(w http.ResponseWriter) error
+}
+
+type IssueNotificationRealtimeTicket200JSONResponse RealtimeTicket
+
+func (response IssueNotificationRealtimeTicket200JSONResponse) VisitIssueNotificationRealtimeTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueNotificationRealtimeTicket401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response IssueNotificationRealtimeTicket401ApplicationProblemPlusJSONResponse) VisitIssueNotificationRealtimeTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueNotificationRealtimeTicketdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response IssueNotificationRealtimeTicketdefaultApplicationProblemPlusJSONResponse) VisitIssueNotificationRealtimeTicketResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationUnreadCountRequestObject struct {
+}
+
+type GetNotificationUnreadCountResponseObject interface {
+	VisitGetNotificationUnreadCountResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationUnreadCount200JSONResponse NotificationUnreadCount
+
+func (response GetNotificationUnreadCount200JSONResponse) VisitGetNotificationUnreadCountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationUnreadCount401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetNotificationUnreadCount401ApplicationProblemPlusJSONResponse) VisitGetNotificationUnreadCountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationUnreadCountdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetNotificationUnreadCountdefaultApplicationProblemPlusJSONResponse) VisitGetNotificationUnreadCountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationReadRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type MarkNotificationReadResponseObject interface {
+	VisitMarkNotificationReadResponse(w http.ResponseWriter) error
+}
+
+type MarkNotificationRead200JSONResponse Notification
+
+func (response MarkNotificationRead200JSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MarkNotificationRead401ApplicationProblemPlusJSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationRead404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MarkNotificationRead404ApplicationProblemPlusJSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkNotificationReaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response MarkNotificationReaddefaultApplicationProblemPlusJSONResponse) VisitMarkNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPortalAgendaItemsRequestObject struct {
 	Params ListPortalAgendaItemsParams
 }
@@ -64048,6 +65647,9 @@ type StrictServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
+	// PatchAdminSiteSettings Partially update institution site settings and academic term
+	// (PATCH /api/v1/admin/site)
+	PatchAdminSiteSettings(ctx context.Context, request PatchAdminSiteSettingsRequestObject) (PatchAdminSiteSettingsResponseObject, error)
 	// ListAdminLegalPages List all editable legal pages
 	// (GET /api/v1/admin/site/legal)
 	ListAdminLegalPages(ctx context.Context, request ListAdminLegalPagesRequestObject) (ListAdminLegalPagesResponseObject, error)
@@ -64192,6 +65794,21 @@ type StrictServerInterface interface {
 	// GetAvatar Fetch a user's picture
 	// (GET /api/v1/avatars/{filename})
 	GetAvatar(ctx context.Context, request GetAvatarRequestObject) (GetAvatarResponseObject, error)
+	// ListCalendarEvents List unified academic calendar events for the signed-in user
+	// (GET /api/v1/calendar/events)
+	ListCalendarEvents(ctx context.Context, request ListCalendarEventsRequestObject) (ListCalendarEventsResponseObject, error)
+	// RevokeCalendarFeedToken Revoke the personal ICS calendar subscription token
+	// (DELETE /api/v1/calendar/feed-token)
+	RevokeCalendarFeedToken(ctx context.Context, request RevokeCalendarFeedTokenRequestObject) (RevokeCalendarFeedTokenResponseObject, error)
+	// GetCalendarFeedToken Check personal ICS calendar subscription token status
+	// (GET /api/v1/calendar/feed-token)
+	GetCalendarFeedToken(ctx context.Context, request GetCalendarFeedTokenRequestObject) (GetCalendarFeedTokenResponseObject, error)
+	// RotateCalendarFeedToken Create or rotate the personal ICS calendar subscription token
+	// (POST /api/v1/calendar/feed-token)
+	RotateCalendarFeedToken(ctx context.Context, request RotateCalendarFeedTokenRequestObject) (RotateCalendarFeedTokenResponseObject, error)
+	// GetCalendarFeedICS Subscribe to a user's personal RFC 5545 academic calendar feed
+	// (GET /api/v1/calendar/feed/{token}.ics)
+	GetCalendarFeedICS(ctx context.Context, request GetCalendarFeedICSRequestObject) (GetCalendarFeedICSResponseObject, error)
 	// ListCategories List categories
 	// (GET /api/v1/categories)
 	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
@@ -64699,6 +66316,27 @@ type StrictServerInterface interface {
 	// UpdateLessonPage Replace a page
 	// (PUT /api/v1/lessons/{activityId}/pages/{pageId})
 	UpdateLessonPage(ctx context.Context, request UpdateLessonPageRequestObject) (UpdateLessonPageResponseObject, error)
+	// ListNotifications List notifications for the signed-in user
+	// (GET /api/v1/notifications)
+	ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error)
+	// GetNotificationPreferences Get notification delivery preferences for the signed-in user
+	// (GET /api/v1/notifications/preferences)
+	GetNotificationPreferences(ctx context.Context, request GetNotificationPreferencesRequestObject) (GetNotificationPreferencesResponseObject, error)
+	// UpdateNotificationPreferences Update notification delivery preferences for the signed-in user
+	// (PUT /api/v1/notifications/preferences)
+	UpdateNotificationPreferences(ctx context.Context, request UpdateNotificationPreferencesRequestObject) (UpdateNotificationPreferencesResponseObject, error)
+	// MarkAllNotificationsRead Mark all notifications for the signed-in user as read
+	// (POST /api/v1/notifications/read-all)
+	MarkAllNotificationsRead(ctx context.Context, request MarkAllNotificationsReadRequestObject) (MarkAllNotificationsReadResponseObject, error)
+	// IssueNotificationRealtimeTicket Issue a single-use WebSocket ticket for live notifications
+	// (POST /api/v1/notifications/realtime-ticket)
+	IssueNotificationRealtimeTicket(ctx context.Context, request IssueNotificationRealtimeTicketRequestObject) (IssueNotificationRealtimeTicketResponseObject, error)
+	// GetNotificationUnreadCount Get unread notification count for the signed-in user
+	// (GET /api/v1/notifications/unread-count)
+	GetNotificationUnreadCount(ctx context.Context, request GetNotificationUnreadCountRequestObject) (GetNotificationUnreadCountResponseObject, error)
+	// MarkNotificationRead Mark a single notification as read
+	// (POST /api/v1/notifications/{id}/read)
+	MarkNotificationRead(ctx context.Context, request MarkNotificationReadRequestObject) (MarkNotificationReadResponseObject, error)
 	// ListPortalAgendaItems List portal agenda items
 	// (GET /api/v1/portal/agenda)
 	ListPortalAgendaItems(ctx context.Context, request ListPortalAgendaItemsRequestObject) (ListPortalAgendaItemsResponseObject, error)
@@ -66073,6 +67711,37 @@ func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// PatchAdminSiteSettings operation middleware
+func (sh *strictHandler) PatchAdminSiteSettings(w http.ResponseWriter, r *http.Request) {
+	var request PatchAdminSiteSettingsRequestObject
+
+	var body PatchAdminSiteSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PatchAdminSiteSettings(ctx, request.(PatchAdminSiteSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PatchAdminSiteSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PatchAdminSiteSettingsResponseObject); ok {
+		if err := validResponse.VisitPatchAdminSiteSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminLegalPages operation middleware
 func (sh *strictHandler) ListAdminLegalPages(w http.ResponseWriter, r *http.Request) {
 	var request ListAdminLegalPagesRequestObject
@@ -67427,6 +69096,130 @@ func (sh *strictHandler) GetAvatar(w http.ResponseWriter, r *http.Request, filen
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAvatarResponseObject); ok {
 		if err := validResponse.VisitGetAvatarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCalendarEvents operation middleware
+func (sh *strictHandler) ListCalendarEvents(w http.ResponseWriter, r *http.Request, params ListCalendarEventsParams) {
+	var request ListCalendarEventsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCalendarEvents(ctx, request.(ListCalendarEventsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCalendarEvents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCalendarEventsResponseObject); ok {
+		if err := validResponse.VisitListCalendarEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeCalendarFeedToken operation middleware
+func (sh *strictHandler) RevokeCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	var request RevokeCalendarFeedTokenRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeCalendarFeedToken(ctx, request.(RevokeCalendarFeedTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeCalendarFeedToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeCalendarFeedTokenResponseObject); ok {
+		if err := validResponse.VisitRevokeCalendarFeedTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCalendarFeedToken operation middleware
+func (sh *strictHandler) GetCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	var request GetCalendarFeedTokenRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCalendarFeedToken(ctx, request.(GetCalendarFeedTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCalendarFeedToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCalendarFeedTokenResponseObject); ok {
+		if err := validResponse.VisitGetCalendarFeedTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RotateCalendarFeedToken operation middleware
+func (sh *strictHandler) RotateCalendarFeedToken(w http.ResponseWriter, r *http.Request) {
+	var request RotateCalendarFeedTokenRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateCalendarFeedToken(ctx, request.(RotateCalendarFeedTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateCalendarFeedToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateCalendarFeedTokenResponseObject); ok {
+		if err := validResponse.VisitRotateCalendarFeedTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCalendarFeedICS operation middleware
+func (sh *strictHandler) GetCalendarFeedICS(w http.ResponseWriter, r *http.Request, token string) {
+	var request GetCalendarFeedICSRequestObject
+
+	request.Token = token
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCalendarFeedICS(ctx, request.(GetCalendarFeedICSRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCalendarFeedICS")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCalendarFeedICSResponseObject); ok {
+		if err := validResponse.VisitGetCalendarFeedICSResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -72463,6 +74256,185 @@ func (sh *strictHandler) UpdateLessonPage(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLessonPageResponseObject); ok {
 		if err := validResponse.VisitUpdateLessonPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListNotifications operation middleware
+func (sh *strictHandler) ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams) {
+	var request ListNotificationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListNotifications(ctx, request.(ListNotificationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListNotifications")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListNotificationsResponseObject); ok {
+		if err := validResponse.VisitListNotificationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationPreferences operation middleware
+func (sh *strictHandler) GetNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationPreferencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotificationPreferences(ctx, request.(GetNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitGetNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNotificationPreferences operation middleware
+func (sh *strictHandler) UpdateNotificationPreferences(w http.ResponseWriter, r *http.Request) {
+	var request UpdateNotificationPreferencesRequestObject
+
+	var body UpdateNotificationPreferencesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateNotificationPreferences(ctx, request.(UpdateNotificationPreferencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNotificationPreferences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNotificationPreferencesResponseObject); ok {
+		if err := validResponse.VisitUpdateNotificationPreferencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkAllNotificationsRead operation middleware
+func (sh *strictHandler) MarkAllNotificationsRead(w http.ResponseWriter, r *http.Request) {
+	var request MarkAllNotificationsReadRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkAllNotificationsRead(ctx, request.(MarkAllNotificationsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkAllNotificationsRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkAllNotificationsReadResponseObject); ok {
+		if err := validResponse.VisitMarkAllNotificationsReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueNotificationRealtimeTicket operation middleware
+func (sh *strictHandler) IssueNotificationRealtimeTicket(w http.ResponseWriter, r *http.Request) {
+	var request IssueNotificationRealtimeTicketRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueNotificationRealtimeTicket(ctx, request.(IssueNotificationRealtimeTicketRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueNotificationRealtimeTicket")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueNotificationRealtimeTicketResponseObject); ok {
+		if err := validResponse.VisitIssueNotificationRealtimeTicketResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationUnreadCount operation middleware
+func (sh *strictHandler) GetNotificationUnreadCount(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationUnreadCountRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotificationUnreadCount(ctx, request.(GetNotificationUnreadCountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationUnreadCount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationUnreadCountResponseObject); ok {
+		if err := validResponse.VisitGetNotificationUnreadCountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MarkNotificationRead operation middleware
+func (sh *strictHandler) MarkNotificationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request MarkNotificationReadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkNotificationRead(ctx, request.(MarkNotificationReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkNotificationRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkNotificationReadResponseObject); ok {
+		if err := validResponse.VisitMarkNotificationReadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

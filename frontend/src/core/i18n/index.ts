@@ -1,9 +1,11 @@
 export type {
+  AcademicTermSettings,
   BuiltinLocale,
   LanguageBundle,
   LanguageImportMode,
   LanguagePackList,
   LanguagePackSummary,
+  PatchAdminSiteSettingsRequest,
   PatchLanguagePackRequest,
   SiteLocale,
   SiteSettings,
@@ -25,6 +27,7 @@ export type { TranslationDictionary, TranslationKey } from './locales/id.ts'
 export {
   fetchLanguageBundle,
   fetchSiteSettings,
+  patchAdminSiteSettings,
   siteSettingsQueryKey,
   updateSiteSettings,
 } from './siteApi.ts'
@@ -37,6 +40,7 @@ export {
 } from './localeResolver.ts'
 export type { LocaleResolutionInput } from './localeResolver.ts'
 export {
+  DEFAULT_ACADEMIC_TERM,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_SUPPORTED_LOCALES,
   LOCALE_DESCRIPTORS,

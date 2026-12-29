@@ -190,3 +190,40 @@ func (r *Repository) DeleteAgendaItem(ctx context.Context, id uuid.UUID) error {
 	}
 	return nil
 }
+
+// ListPublishedAgendaInRange returns published portal agenda items overlapping
+// [fromAt, toAt], used by modules/calendar via an adapter (zero cross-module SQL).
+func (r *Repository) ListPublishedAgendaInRange(ctx context.Context, fromAt, toAt time.Time) ([]AgendaItem, error) {
+	rows, err := r.queries.ListPortalAgendaItemsInRange(ctx, sqlcdb.ListPortalAgendaItemsInRangeParams{
+		FromAt: fromAt.UTC(),
+		ToAt:   toAt.UTC(),
+	})
+	if err != nil {
+		return nil, portalError("ListPublishedAgendaInRange", err)
+	}
+	items := make([]AgendaItem, len(rows))
+	for i, row := range rows {
+		items[i] = toAgendaItem(sqlcdb.LockPortalAgendaItemRow(row))
+	}
+	return items, nil
+}
+
+// GetAnnouncementByID fetches one live portal announcement by ID for event
+// subscribers (such as modules/notification).
+func (r *Repository) GetAnnouncementByID(ctx context.Context, id uuid.UUID) (Announcement, error) {
+	row, err := r.queries.GetPortalAnnouncementByID(ctx, id)
+	if err != nil {
+		return Announcement{}, portalError("GetAnnouncementByID", err)
+	}
+	return toAnnouncement(sqlcdb.LockPortalAnnouncementRow(row)), nil
+}
+
+// GetAgendaItemByID fetches one live portal agenda item by ID for event
+// subscribers (such as modules/notification).
+func (r *Repository) GetAgendaItemByID(ctx context.Context, id uuid.UUID) (AgendaItem, error) {
+	row, err := r.queries.GetPortalAgendaItemByID(ctx, id)
+	if err != nil {
+		return AgendaItem{}, portalError("GetAgendaItemByID", err)
+	}
+	return toAgendaItem(sqlcdb.LockPortalAgendaItemRow(row)), nil
+}

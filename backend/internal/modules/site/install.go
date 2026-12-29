@@ -19,7 +19,7 @@ func SeedSettings(ctx context.Context, tx pgx.Tx, locale Locale, actorID uuid.UU
 	if err := Validate(in); err != nil {
 		return err
 	}
-	payload, err := json.Marshal(storedPayload(in))
+	payload, err := json.Marshal(storedPayload{DefaultLocale: in.DefaultLocale})
 	if err != nil {
 		return fmt.Errorf("site.SeedSettings: marshal payload: %w", err)
 	}

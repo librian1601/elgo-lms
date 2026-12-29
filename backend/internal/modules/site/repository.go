@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	sqlcdb "github.com/librian1601/elgo-lms/backend/internal/db"
@@ -31,7 +32,20 @@ type Store interface {
 	Upsert(ctx context.Context, payload []byte, updatedBy uuid.UUID) (Record, error)
 }
 
-// Repository backs Store, PortalStore, and LanguageStore with sqlc queries on PostgreSQL.
+// TermRecord is the persisted academic term row of site_settings.
+type TermRecord struct {
+	Term      AcademicTerm
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+// TermStore is the persistence contract for dynamic academic term settings.
+type TermStore interface {
+	GetAcademicTerm(ctx context.Context) (TermRecord, error)
+	UpsertAcademicTerm(ctx context.Context, term AcademicTerm, updatedBy uuid.UUID) (TermRecord, error)
+}
+
+// Repository backs Store, TermStore, PortalStore, LanguageStore, and LegalStore with sqlc queries on PostgreSQL.
 type Repository struct {
 	queries *sqlcdb.Queries
 	pool    *pgxpool.Pool
@@ -39,6 +53,7 @@ type Repository struct {
 
 var (
 	_ Store         = (*Repository)(nil)
+	_ TermStore     = (*Repository)(nil)
 	_ LanguageStore = (*Repository)(nil)
 )
 
@@ -77,6 +92,86 @@ func mapRecord(row sqlcdb.InstitutionSetting) Record {
 		Payload:   row.Payload,
 		UpdatedAt: row.UpdatedAt.UTC(),
 	}
+}
+
+// ---- TermStore ----
+
+// GetAcademicTerm implements TermStore.
+func (r *Repository) GetAcademicTerm(ctx context.Context) (TermRecord, error) {
+	row, err := r.queries.GetSiteAcademicTerm(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TermRecord{Term: DefaultAcademicTerm()}, nil
+	}
+	if err != nil {
+		return TermRecord{}, fmt.Errorf("site.GetAcademicTerm: %w", err)
+	}
+	return mapTermRecord(row.AcademicTermName, row.AcademicTermStartDate, row.AcademicTermEndDate,
+		row.AcademicTermActive, row.AcademicTermVisible, row.UpdatedBy, row.UpdatedAt), nil
+}
+
+// UpsertAcademicTerm implements TermStore.
+func (r *Repository) UpsertAcademicTerm(ctx context.Context, term AcademicTerm, updatedBy uuid.UUID) (TermRecord, error) {
+	startDate, err := toPGDate(term.StartDate)
+	if err != nil {
+		return TermRecord{}, fmt.Errorf("site.UpsertAcademicTerm: %w", err)
+	}
+	endDate, err := toPGDate(term.EndDate)
+	if err != nil {
+		return TermRecord{}, fmt.Errorf("site.UpsertAcademicTerm: %w", err)
+	}
+	row, err := r.queries.UpsertSiteAcademicTerm(ctx, sqlcdb.UpsertSiteAcademicTermParams{
+		AcademicTermName:      term.Name,
+		AcademicTermStartDate: startDate,
+		AcademicTermEndDate:   endDate,
+		AcademicTermActive:    term.IsActive,
+		AcademicTermVisible:   term.IsVisible,
+		UpdatedBy:             &updatedBy,
+	})
+	if err != nil {
+		return TermRecord{}, fmt.Errorf("site.UpsertAcademicTerm: %w", err)
+	}
+	return mapTermRecord(row.AcademicTermName, row.AcademicTermStartDate, row.AcademicTermEndDate,
+		row.AcademicTermActive, row.AcademicTermVisible, row.UpdatedBy, row.UpdatedAt), nil
+}
+
+func mapTermRecord(
+	name string,
+	startDate, endDate pgtype.Date,
+	isActive, isVisible bool,
+	updatedBy *uuid.UUID,
+	updatedAt time.Time,
+) TermRecord {
+	var startStr, endStr *string
+	if startDate.Valid {
+		s := startDate.Time.UTC().Format(dateLayout)
+		startStr = &s
+	}
+	if endDate.Valid {
+		s := endDate.Time.UTC().Format(dateLayout)
+		endStr = &s
+	}
+	return TermRecord{
+		Term: AcademicTerm{
+			Name:      name,
+			StartDate: startStr,
+			EndDate:   endStr,
+			IsActive:  isActive,
+			IsVisible: isVisible,
+		},
+		UpdatedBy: updatedBy,
+		UpdatedAt: updatedAt.UTC(),
+	}
+}
+
+func toPGDate(raw *string) (pgtype.Date, error) {
+	if raw == nil || *raw == "" {
+		return pgtype.Date{Valid: false}, nil
+	}
+	parsed, err := time.Parse(dateLayout, *raw)
+	if err != nil {
+		return pgtype.Date{}, apperr.Invalid("academic_term", "invalid date format")
+	}
+	return pgtype.Date{Time: parsed.UTC(), Valid: true}, nil
 }
 
 // ---- LanguageStore ----

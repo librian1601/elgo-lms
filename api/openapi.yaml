@@ -87,6 +87,10 @@ tags:
     description: Institution-wide site and locale settings
   - name: Portal
     description: Announcements and agenda of the public home page.
+  - name: Calendar
+    description: Unified academic calendar across enrolled/managed courses and personal RFC 5545 .ics feeds.
+  - name: Notifications
+    description: In-app notification center, per-category delivery preferences, and realtime WebSocket tickets.
   - name: Trash
     description: >-
       Recycle bin of deleted courses, sections, activities, categories and
@@ -7398,6 +7402,47 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/admin/site:
+    patch:
+      tags:
+        - Site
+      operationId: patchAdminSiteSettings
+      summary: Partially update institution site settings and academic term
+      description: >-
+        Requires `system:manage` in the system context. Updates `default_locale`
+        and/or `academic_term`, invalidates the site settings cache, and
+        publishes `site.settings_updated` after commit.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchAdminSiteSettingsRequest"
+      responses:
+        "200":
+          description: The saved site settings
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/site/legal/{slug}:
     get:
       tags:
@@ -14451,6 +14496,350 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/calendar/events:
+    get:
+      tags:
+        - Calendar
+      operationId: listCalendarEvents
+      summary: List unified academic calendar events for the signed-in user
+      description: >-
+        Aggregates assignment due dates, quiz open/close windows, attendance
+        sessions across the caller's active enrolled and managed courses
+        (never leaking hidden or draft activities to learners), plus published
+        portal agenda items. Defaults to the current UTC month and caps query
+        spans at 180 days.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Inclusive start date in `YYYY-MM-DD` format (UTC).
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          description: Inclusive end date in `YYYY-MM-DD` format (UTC). Must be within 180 days of `from`.
+          schema:
+            type: string
+        - name: course_id
+          in: query
+          required: false
+          description: Optional course UUID filter.
+          schema:
+            type: string
+            format: uuid
+        - name: types
+          in: query
+          required: false
+          description: >-
+            Optional comma-separated list of source types
+            (`assignment_due,quiz_open,quiz_close,attendance_session,portal_agenda`).
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Chronologically ordered calendar events
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarEventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/calendar/feed-token:
+    get:
+      tags:
+        - Calendar
+      operationId: getCalendarFeedToken
+      summary: Check personal ICS calendar subscription token status
+      description: Reports whether the caller has an active personal `.ics` token without returning the raw token.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feed token metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarFeedTokenStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    post:
+      tags:
+        - Calendar
+      operationId: rotateCalendarFeedToken
+      summary: Create or rotate the personal ICS calendar subscription token
+      description: >-
+        Generates a fresh 32-byte random token, stores only its SHA-256 hash
+        (immediately invalidating any previous token), and returns the one-time
+        token and feed URL.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Newly generated personal feed token and URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarFeedTokenIssued"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    delete:
+      tags:
+        - Calendar
+      operationId: revokeCalendarFeedToken
+      summary: Revoke the personal ICS calendar subscription token
+      description: Immediately revokes the caller's `.ics` subscription token.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Token revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/calendar/feed/{token}.ics:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags:
+        - Calendar
+      operationId: getCalendarFeedICS
+      summary: Subscribe to a user's personal RFC 5545 academic calendar feed
+      description: >-
+        Public token-authenticated `.ics` feed. Verifies the SHA-256 digest of
+        `token` and ensures the owning account is active, then renders an
+        RFC 5545 iCalendar document covering `-30` to `+180` days. Rate-limited
+        per client IP.
+      responses:
+        "200":
+          description: RFC 5545 iCalendar feed
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/calendar; charset=utf-8:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications:
+    get:
+      tags:
+        - Notifications
+      operationId: listNotifications
+      summary: List notifications for the signed-in user
+      description: >-
+        Returns keyset-paginated notifications newest first, along with the
+        caller's live `unread_count` and optional `next_cursor`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: unread_only
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/NotificationCategory"
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notification page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications/unread-count:
+    get:
+      tags:
+        - Notifications
+      operationId: getNotificationUnreadCount
+      summary: Get unread notification count for the signed-in user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current unread notification count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationUnreadCount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications/{id}/read:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Notifications
+      operationId: markNotificationRead
+      summary: Mark a single notification as read
+      description: Marks the caller's notification as read and broadcasts `notification.read` across the user's open sessions. Returns `404` for unknown or other users' notifications.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications/read-all:
+    post:
+      tags:
+        - Notifications
+      operationId: markAllNotificationsRead
+      summary: Mark all notifications for the signed-in user as read
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Count of newly marked notifications
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarkAllNotificationsReadResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications/preferences:
+    get:
+      tags:
+        - Notifications
+      operationId: getNotificationPreferences
+      summary: Get notification delivery preferences for the signed-in user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Per-category in-app and email preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+    put:
+      tags:
+        - Notifications
+      operationId: updateNotificationPreferences
+      summary: Update notification delivery preferences for the signed-in user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateNotificationPreferencesRequest"
+      responses:
+        "200":
+          description: Saved notification preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferencesResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/notifications/realtime-ticket:
+    post:
+      tags:
+        - Notifications
+      operationId: issueNotificationRealtimeTicket
+      summary: Issue a single-use WebSocket ticket for live notifications
+      description: >-
+        Issues a single-use ticket for `GET /api/v1/ws/notifications`. The
+        server binds the connection exclusively to the caller's own
+        `user:<userId>` room.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Single-use WebSocket ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RealtimeTicket"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -16125,426 +16514,39 @@ components:
         row_number:
           type: integer
           minimum: 2
-          description: 1-based line number in the uploaded CSV file (header is line 1).
-        username:
-          type: string
-        first_name:
-          type: string
-        last_name:
-          type: string
-        email:
-          type: string
-        role:
-          type: string
-        cohort:
-          type: string
-        status:
-          $ref: "#/components/schemas/UserImportRowStatus"
-        user_id:
-          type: string
-          format: uuid
-          description: Created user's UUID when `status` is `created`.
-        password_generated:
-          type: boolean
-          description: True when a strong random password was generated and `force_password_change` was enabled.
-        generated_password:
-          type: string
-          format: password
-          description: >-
-            Generated plaintext password, returned once when `status` is `created`
-            and `password_generated` is true. Never stored or logged.
-        error_code:
-          type: string
-          description: Machine-readable reason code when `status` is `skipped` or `failed`.
-        message:
-          type: string
-          description: Human-readable reason when `status` is `skipped` or `failed`.
-
-    UserImportExecuteResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - total_rows
-        - created_rows
-        - skipped_rows
-        - failed_rows
-        - rows
-        - report_csv
-      properties:
-        total_rows:
-          type: integer
-          minimum: 0
-        created_rows:
-          type: integer
-          minimum: 0
-        skipped_rows:
-          type: integer
-          minimum: 0
-        failed_rows:
-          type: integer
-          minimum: 0
-        rows:
-          type: array
-          items:
-            $ref: "#/components/schemas/UserImportResultRow"
-        report_csv:
-          type: string
-          description: >-
-            Formula-injection-safe UTF-8 CSV report (with byte order mark) for
-            one-click download, including generated passwords shown once.
-
-    Role:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - slug
-        - name
-        - description
-        - is_system
-      properties:
-        id:
-          type: string
-          format: uuid
-        slug:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        is_system:
-          type: boolean
-
-    RoleList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Role"
-
-    RoleAssignment:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - role_id
-        - role_slug
-        - role_name
-        - context_type
-        - created_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        role_id:
-          type: string
-          format: uuid
-        role_slug:
-          type: string
-        role_name:
-          type: string
-        context_type:
-          $ref: "#/components/schemas/ContextType"
-        context_id:
-          type: string
-          format: uuid
-          description: Absent for the system context.
-        created_at:
-          type: string
-          format: date-time
-
-    AssignRoleRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - role_slug
-      properties:
-        role_slug:
-          type: string
-        context_type:
-          $ref: "#/components/schemas/ContextType"
-        context_id:
-          type: string
-          format: uuid
-          description: Required unless context_type is system (the default).
-
-    Category:
-      type: object
-      required:
-        - id
-        - name
-        - slug
-        - description
-        - sort_order
-        - is_visible
-        - created_at
-        - updated_at
-      properties:
-        id:
-          type: string
-          format: uuid
-        parent_id:
-          type: string
-          format: uuid
-          description: Absent for top-level categories.
-        name:
-          type: string
-        slug:
-          type: string
-        description:
-          type: string
-        sort_order:
-          type: integer
-        is_visible:
-          type: boolean
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-
-    CategoryList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Category"
-
-    CreateCategoryRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - name
-        - slug
-      properties:
-        parent_id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        slug:
-          type: string
-          description: Lower-case letters and digits separated by single hyphens.
-          minLength: 1
-          maxLength: 100
-        description:
-          type: string
-          maxLength: 5000
-        sort_order:
-          type: integer
-        is_visible:
-          type: boolean
-          default: true
-
-    UpdateCategoryRequest:
-      type: object
-      additionalProperties: false
-      description: Omitted fields are left unchanged.
-      properties:
-        parent_id:
-          type: string
-          format: uuid
-          nullable: true
-          description: null moves the category to the top level.
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        slug:
-          type: string
-          minLength: 1
-          maxLength: 100
-        description:
-          type: string
-          maxLength: 5000
-        sort_order:
-          type: integer
-        is_visible:
-          type: boolean
-
-    CourseStatus:
-      type: string
-      enum:
-        - draft
-        - published
-        - archived
-      x-enum-varnames:
-        - CourseStatusDraft
-        - CourseStatusPublished
-        - CourseStatusArchived
-
-    CourseVisibility:
-      type: string
-      enum:
-        - public
-        - private
-      x-enum-varnames:
-        - CourseVisibilityPublic
-        - CourseVisibilityPrivate
-
-    CourseFormat:
-      type: string
-      enum:
-        - topics
-        - weekly
-        - single_activity
-      x-enum-varnames:
-        - CourseFormatTopics
-        - CourseFormatWeekly
-        - CourseFormatSingleActivity
-
-    CourseHiddenSections:
-      type: string
-      enum:
-        - collapsed
-        - invisible
-      x-enum-varnames:
-        - CourseHiddenSectionsCollapsed
-        - CourseHiddenSectionsInvisible
-
-    CourseLayout:
-      type: string
-      enum:
-        - all_sections
-        - one_section_per_page
-      x-enum-varnames:
-        - CourseLayoutAllSections
-        - CourseLayoutOneSectionPerPage
-
-    CourseForceLanguage:
-      type: string
-      pattern: "^$|^[a-z]{2,3}(-[a-z0-9]{2,4})?$"
-      maxLength: 8
-      description: >-
-        Empty string for no forced language, or an active UI locale code
-        (built-in `id`/`en` or an enabled dynamic language pack).
-
-    CourseGroupMode:
-      type: string
-      enum:
-        - none
-        - separate
-        - visible
-      x-enum-varnames:
-        - CourseGroupModeNone
-        - CourseGroupModeSeparate
-        - CourseGroupModeVisible
-
-    UploadCourseImageRequest:
-      type: object
-      required:
-        - file
-      properties:
-        file:
-          type: string
-          format: binary
-          description: PNG, JPEG or WebP image, at most 2 MiB and 4096 pixels a side.
-
-    CourseImageUploadResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - image_url
-        - content_type
-        - file_size
-      properties:
-        image_url:
-          type: string
-        content_type:
-          type: string
-        file_size:
-          type: integer
-          format: int64
-
-    CourseTagList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            type: string
-
-    Course:
-      type: object
-      required:
-        - id
-        - category_id
-        - code
-        - title
-        - short_name
-        - summary
-        - status
-        - visibility
-        - visible
-        - course_format
-        - hidden_sections
-        - course_layout
-        - force_language
-        - announcements_count
-        - show_grades
-        - show_activity_dates
-        - max_upload_bytes
-        - completion_enabled
-        - show_completion_conditions
-        - group_mode
-        - force_group_mode
-        - tags
-        - self_enrol_enabled
-        - has_enrollment_key
-        - created_by
-        - created_at
-        - updated_at
-      properties:
-        id:
-          type: string
-          format: uuid
         category_id:
           type: string
           format: uuid
         code:
           type: string
+          description: Unique among courses, ignoring case.
+          minLength: 1
+          maxLength: 50
         id_number:
           type: string
           description: Optional institutional ID number, unique among active courses ignoring case.
+          maxLength: 100
         title:
           type: string
+          minLength: 1
+          maxLength: 200
         short_name:
           type: string
+          maxLength: 100
         summary:
           type: string
-          description: Sanitized HTML course summary.
-        status:
-          $ref: "#/components/schemas/CourseStatus"
+          maxLength: 32768
         visibility:
           $ref: "#/components/schemas/CourseVisibility"
         visible:
           type: boolean
-          description: Whether the course is shown (true) or hidden from students and the public catalog (false).
+          description: Defaults to true.
         start_date:
           type: string
           format: date-time
-          description: Optional course start timestamp in UTC.
         end_date:
           type: string
           format: date-time
-          description: Optional course end timestamp in UTC; always after start_date when both are set.
-        image_url:
-          type: string
-          description: URL of the course cover image when one has been uploaded.
         course_format:
           $ref: "#/components/schemas/CourseFormat"
         hidden_sections:
@@ -16557,87 +16559,98 @@ components:
           type: integer
           minimum: 0
           maximum: 10
+          description: Defaults to 5.
         show_grades:
           type: boolean
+          description: Defaults to true.
         show_activity_dates:
           type: boolean
+          description: Defaults to true.
         max_upload_bytes:
           type: integer
           format: int64
           minimum: 1
           maximum: 26214400
-          description: Maximum upload size in bytes enforced by course-scoped uploads.
+          description: Defaults to 26214400 (25 MiB). Must not exceed the site limit.
         completion_enabled:
           type: boolean
+          description: Defaults to false.
         show_completion_conditions:
           type: boolean
+          description: Defaults to true.
         group_mode:
           $ref: "#/components/schemas/CourseGroupMode"
         force_group_mode:
           type: boolean
+          description: Defaults to false.
         tags:
           type: array
+          maxItems: 30
           items:
             type: string
+            maxLength: 50
         self_enrol_enabled:
           type: boolean
-        has_enrollment_key:
-          type: boolean
-          description: The key itself is write-only.
+          default: false
+        enrollment_key:
+          type: string
+          maxLength: 128
         max_students:
           type: integer
-          description: Absent when unlimited.
-        created_by:
+          minimum: 1
+
+    UpdateCourseRequest:
+      type: object
+      additionalProperties: false
+      description: Omitted fields are left unchanged.
+      properties:
+        category_id:
           type: string
           format: uuid
-        created_at:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        id_number:
+          type: string
+          maxLength: 100
+          nullable: true
+          description: null or an empty string clears the ID number.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        short_name:
+          type: string
+          maxLength: 100
+        summary:
+          type: string
+          maxLength: 32768
+        visibility:
+          $ref: "#/components/schemas/CourseVisibility"
+        visible:
+          type: boolean
+        start_date:
           type: string
           format: date-time
-        updated_at:
+          nullable: true
+          description: null clears the start date.
+        end_date:
           type: string
           format: date-time
-
-    CourseDetail:
-      allOf:
-        - $ref: "#/components/schemas/Course"
-        - type: object
-          required:
-            - sections
-          properties:
-            sections:
-              type: array
-              items:
-                $ref: "#/components/schemas/Section"
-
-    CourseList:
-      type: object
-      additionalProperties: false
-      required:
-        - items
-        - total
-        - limit
-        - offset
-      properties:
-        items:
-          type: array
-          items:
-            $ref: "#/components/schemas/Course"
-        total:
+          nullable: true
+          description: null clears the end date.
+        course_format:
+          $ref: "#/components/schemas/CourseFormat"
+        hidden_sections:
+          $ref: "#/components/schemas/CourseHiddenSections"
+        course_layout:
+          $ref: "#/components/schemas/CourseLayout"
+        force_language:
+          $ref: "#/components/schemas/CourseForceLanguage"
+        announcements_count:
           type: integer
-          format: int64
-        limit:
-          type: integer
-        offset:
-          type: integer
-
-    CreateCourseRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - category_id
-        - code
-        - title
-      properties:
+          minimum: 0
           maximum: 10
         show_grades:
           type: boolean
@@ -24540,12 +24553,40 @@ components:
           type: integer
           minimum: 1
 
+    AcademicTermSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - is_active
+        - is_visible
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          description: Display label of the academic term. Empty hides the banner.
+        start_date:
+          type: string
+          nullable: true
+          description: Optional term start date (`YYYY-MM-DD`).
+        end_date:
+          type: string
+          nullable: true
+          description: Optional term end date (`YYYY-MM-DD`, must be >= `start_date`).
+        is_active:
+          type: boolean
+          description: Whether the academic term is currently active.
+        is_visible:
+          type: boolean
+          description: Whether to display the academic term badge on the home page and dashboard.
+
     SiteSettings:
       type: object
       additionalProperties: false
       required:
         - default_locale
         - supported_locales
+        - academic_term
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
@@ -24556,6 +24597,8 @@ components:
           description: Active locales supported by this server (built-in id/en plus enabled dynamic language packs).
           items:
             $ref: "#/components/schemas/SupportedLocale"
+        academic_term:
+          $ref: "#/components/schemas/AcademicTermSettings"
         updated_at:
           type: string
           format: date-time
@@ -24572,6 +24615,17 @@ components:
       properties:
         default_locale:
           $ref: "#/components/schemas/SiteLocale"
+        academic_term:
+          $ref: "#/components/schemas/AcademicTermSettings"
+
+    PatchAdminSiteSettingsRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        default_locale:
+          $ref: "#/components/schemas/SiteLocale"
+        academic_term:
+          $ref: "#/components/schemas/AcademicTermSettings"
 
     LegalPageSlug:
       type: string
@@ -28724,3 +28778,279 @@ components:
           type: integer
         stats:
           $ref: "#/components/schemas/H5pResultStats"
+
+    CalendarEventSourceType:
+      type: string
+      enum:
+        - assignment_due
+        - quiz_open
+        - quiz_close
+        - attendance_session
+        - portal_agenda
+
+    CalendarEvent:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - source_type
+        - title
+        - description
+        - starts_at
+        - all_day
+        - link_url
+      properties:
+        id:
+          type: string
+        source_type:
+          $ref: "#/components/schemas/CalendarEventSourceType"
+        title:
+          type: string
+        description:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        all_day:
+          type: boolean
+        course_id:
+          type: string
+          format: uuid
+        course_title:
+          type: string
+        activity_id:
+          type: string
+          format: uuid
+        link_url:
+          type: string
+
+    CalendarCourseOption:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - code
+        - title
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        title:
+          type: string
+
+    CalendarEventList:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+        - items
+        - courses
+      properties:
+        from:
+          type: string
+          description: Effective inclusive start date (`YYYY-MM-DD`).
+        to:
+          type: string
+          description: Effective inclusive end date (`YYYY-MM-DD`).
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CalendarEvent"
+        courses:
+          type: array
+          description: Accessible courses that the caller can filter by.
+          items:
+            $ref: "#/components/schemas/CalendarCourseOption"
+
+    CalendarFeedTokenStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - has_token
+      properties:
+        has_token:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CalendarFeedTokenIssued:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - feed_url
+        - created_at
+        - updated_at
+      properties:
+        token:
+          type: string
+          description: One-time raw token; stored only as a SHA-256 digest on the server.
+        feed_url:
+          type: string
+          description: Relative API path to the personal RFC 5545 `.ics` subscription feed.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    NotificationCategory:
+      type: string
+      enum:
+        - assignment
+        - quiz
+        - grade
+        - announcement
+        - enrollment
+        - system
+
+    Notification:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - category
+        - event_type
+        - title
+        - body
+        - link_url
+        - metadata
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          $ref: "#/components/schemas/NotificationCategory"
+        event_type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        link_url:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - unread_count
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        unread_count:
+          type: integer
+          format: int64
+          minimum: 0
+        next_cursor:
+          type: string
+
+    NotificationUnreadCount:
+      type: object
+      additionalProperties: false
+      required:
+        - unread_count
+      properties:
+        unread_count:
+          type: integer
+          format: int64
+          minimum: 0
+
+    MarkAllNotificationsReadResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - updated_count
+        - unread_count
+      properties:
+        updated_count:
+          type: integer
+          format: int64
+          minimum: 0
+        unread_count:
+          type: integer
+          format: int64
+          minimum: 0
+
+    NotificationPreference:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+        - in_app_enabled
+        - email_enabled
+      properties:
+        category:
+          $ref: "#/components/schemas/NotificationCategory"
+        in_app_enabled:
+          type: boolean
+        email_enabled:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+
+    NotificationPreferencesResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - smtp_enabled
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationPreference"
+        smtp_enabled:
+          type: boolean
+          description: Whether the site currently has SMTP enabled for email notification delivery.
+
+    UpdateNotificationPreferencesRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - category
+              - in_app_enabled
+              - email_enabled
+            properties:
+              category:
+                $ref: "#/components/schemas/NotificationCategory"
+              in_app_enabled:
+                type: boolean
+              email_enabled:
+                type: boolean

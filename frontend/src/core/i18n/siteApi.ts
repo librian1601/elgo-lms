@@ -2,6 +2,7 @@ import { apiRequest } from '../../api/client.ts'
 import { isLanguageBundle, isSiteSettings } from '../../api/types.ts'
 import type {
   LanguageBundle,
+  PatchAdminSiteSettingsRequest,
   SiteLocale,
   SiteSettings,
   UpdateSiteSettingsRequest,
@@ -20,11 +21,25 @@ export async function fetchSiteSettings(signal?: AbortSignal): Promise<SiteSetti
 
 export async function updateSiteSettings(body: UpdateSiteSettingsRequest): Promise<SiteSettings> {
   // Send only the contract's fields, whatever else the caller's object carries.
-  const payload: UpdateSiteSettingsRequest = { default_locale: body.default_locale }
+  const payload: UpdateSiteSettingsRequest = {
+    default_locale: body.default_locale,
+    ...(body.academic_term !== undefined ? { academic_term: body.academic_term } : {}),
+  }
   return apiRequest<SiteSettings>('/api/v1/site', {
     method: 'PUT',
     auth: true,
     jsonBody: payload,
+    validate: isSiteSettings,
+  })
+}
+
+export async function patchAdminSiteSettings(
+  body: PatchAdminSiteSettingsRequest,
+): Promise<SiteSettings> {
+  return apiRequest<SiteSettings>('/api/v1/admin/site', {
+    method: 'PATCH',
+    auth: true,
+    jsonBody: body,
     validate: isSiteSettings,
   })
 }

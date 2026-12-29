@@ -2868,6 +2868,57 @@ func (q *Queries) ListQuizzesDependingOnQuestions(ctx context.Context, arg ListQ
 	return items, nil
 }
 
+const listQuizzesForCalendar = `-- name: ListQuizzesForCalendar :many
+
+SELECT activity_id, instructions, open_at, close_at
+FROM quizzes
+WHERE activity_id = ANY($1::uuid[])
+  AND (
+      (open_at IS NOT NULL AND open_at >= $2::timestamptz AND open_at <= $3::timestamptz)
+      OR (close_at IS NOT NULL AND close_at >= $2::timestamptz AND close_at <= $3::timestamptz)
+  )
+ORDER BY COALESCE(open_at, close_at) ASC, activity_id ASC
+`
+
+type ListQuizzesForCalendarParams struct {
+	ActivityIds []uuid.UUID `json:"activity_ids"`
+	FromAt      time.Time   `json:"from_at"`
+	ToAt        time.Time   `json:"to_at"`
+}
+
+type ListQuizzesForCalendarRow struct {
+	ActivityID   uuid.UUID  `json:"activity_id"`
+	Instructions string     `json:"instructions"`
+	OpenAt       *time.Time `json:"open_at"`
+	CloseAt      *time.Time `json:"close_at"`
+}
+
+// Calendar --------------------------------------------------------------------
+func (q *Queries) ListQuizzesForCalendar(ctx context.Context, arg ListQuizzesForCalendarParams) ([]ListQuizzesForCalendarRow, error) {
+	rows, err := q.db.Query(ctx, listQuizzesForCalendar, arg.ActivityIds, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListQuizzesForCalendarRow{}
+	for rows.Next() {
+		var i ListQuizzesForCalendarRow
+		if err := rows.Scan(
+			&i.ActivityID,
+			&i.Instructions,
+			&i.OpenAt,
+			&i.CloseAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listQuizzesUsingQuestionCategories = `-- name: ListQuizzesUsingQuestionCategories :many
 SELECT DISTINCT quiz_id
 FROM quiz_questions

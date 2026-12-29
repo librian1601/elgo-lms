@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countPortalAgendaItems = `-- name: CountPortalAgendaItems :one
@@ -244,6 +245,112 @@ func (q *Queries) GetLegalPage(ctx context.Context, slug string) (GetLegalPageRo
 	return i, err
 }
 
+const getPortalAgendaItemByID = `-- name: GetPortalAgendaItemByID :one
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+type GetPortalAgendaItemByIDRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetPortalAgendaItemByID(ctx context.Context, id uuid.UUID) (GetPortalAgendaItemByIDRow, error) {
+	row := q.db.QueryRow(ctx, getPortalAgendaItemByID, id)
+	var i GetPortalAgendaItemByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.StartsAt,
+		&i.EndsAt,
+		&i.Location,
+		&i.Published,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPortalAnnouncementByID = `-- name: GetPortalAnnouncementByID :one
+SELECT id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+FROM portal_announcements
+WHERE id = $1 AND deleted_at IS NULL
+`
+
+type GetPortalAnnouncementByIDRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	BodyHtml    string     `json:"body_html"`
+	Published   bool       `json:"published"`
+	Pinned      bool       `json:"pinned"`
+	PublishedAt *time.Time `json:"published_at"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetPortalAnnouncementByID(ctx context.Context, id uuid.UUID) (GetPortalAnnouncementByIDRow, error) {
+	row := q.db.QueryRow(ctx, getPortalAnnouncementByID, id)
+	var i GetPortalAnnouncementByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.BodyHtml,
+		&i.Published,
+		&i.Pinned,
+		&i.PublishedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getSiteAcademicTerm = `-- name: GetSiteAcademicTerm :one
+
+SELECT academic_term_name, academic_term_start_date, academic_term_end_date,
+       academic_term_active, academic_term_visible, updated_by, updated_at
+FROM site_settings
+WHERE id = TRUE
+`
+
+type GetSiteAcademicTermRow struct {
+	AcademicTermName      string      `json:"academic_term_name"`
+	AcademicTermStartDate pgtype.Date `json:"academic_term_start_date"`
+	AcademicTermEndDate   pgtype.Date `json:"academic_term_end_date"`
+	AcademicTermActive    bool        `json:"academic_term_active"`
+	AcademicTermVisible   bool        `json:"academic_term_visible"`
+	UpdatedBy             *uuid.UUID  `json:"updated_by"`
+	UpdatedAt             time.Time   `json:"updated_at"`
+}
+
+// Dynamic Academic Term settings (owned by modules/site, migration v43)
+func (q *Queries) GetSiteAcademicTerm(ctx context.Context) (GetSiteAcademicTermRow, error) {
+	row := q.db.QueryRow(ctx, getSiteAcademicTerm)
+	var i GetSiteAcademicTermRow
+	err := row.Scan(
+		&i.AcademicTermName,
+		&i.AcademicTermStartDate,
+		&i.AcademicTermEndDate,
+		&i.AcademicTermActive,
+		&i.AcademicTermVisible,
+		&i.UpdatedBy,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getSiteSettings = `-- name: GetSiteSettings :one
 
 SELECT key, payload, metadata, updated_by, created_at, updated_at
@@ -468,6 +575,67 @@ func (q *Queries) ListPortalAgendaItems(ctx context.Context, arg ListPortalAgend
 	items := []ListPortalAgendaItemsRow{}
 	for rows.Next() {
 		var i ListPortalAgendaItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Description,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.Location,
+			&i.Published,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPortalAgendaItemsInRange = `-- name: ListPortalAgendaItemsInRange :many
+
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE deleted_at IS NULL
+  AND published = TRUE
+  AND starts_at <= $1::timestamptz
+  AND COALESCE(ends_at, starts_at) >= $2::timestamptz
+ORDER BY starts_at ASC, id ASC
+`
+
+type ListPortalAgendaItemsInRangeParams struct {
+	ToAt   time.Time `json:"to_at"`
+	FromAt time.Time `json:"from_at"`
+}
+
+type ListPortalAgendaItemsInRangeRow struct {
+	ID          uuid.UUID  `json:"id"`
+	Title       string     `json:"title"`
+	Description string     `json:"description"`
+	StartsAt    time.Time  `json:"starts_at"`
+	EndsAt      *time.Time `json:"ends_at"`
+	Location    string     `json:"location"`
+	Published   bool       `json:"published"`
+	CreatedBy   uuid.UUID  `json:"created_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// Calendar & Notification helper reads (owned by modules/site)
+func (q *Queries) ListPortalAgendaItemsInRange(ctx context.Context, arg ListPortalAgendaItemsInRangeParams) ([]ListPortalAgendaItemsInRangeRow, error) {
+	rows, err := q.db.Query(ctx, listPortalAgendaItemsInRange, arg.ToAt, arg.FromAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPortalAgendaItemsInRangeRow{}
+	for rows.Next() {
+		var i ListPortalAgendaItemsInRangeRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Title,
@@ -995,6 +1163,68 @@ func (q *Queries) UpsertLanguagePack(ctx context.Context, arg UpsertLanguagePack
 		&i.Version,
 		&i.UpdatedBy,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertSiteAcademicTerm = `-- name: UpsertSiteAcademicTerm :one
+INSERT INTO site_settings (
+    id, academic_term_name, academic_term_start_date, academic_term_end_date,
+    academic_term_active, academic_term_visible, metadata, updated_by, updated_at
+)
+VALUES (
+    TRUE, $1, $2, $3,
+    $4, $5, '{}'::jsonb, $6, NOW()
+)
+ON CONFLICT (id) DO UPDATE
+SET academic_term_name       = EXCLUDED.academic_term_name,
+    academic_term_start_date = EXCLUDED.academic_term_start_date,
+    academic_term_end_date   = EXCLUDED.academic_term_end_date,
+    academic_term_active     = EXCLUDED.academic_term_active,
+    academic_term_visible    = EXCLUDED.academic_term_visible,
+    updated_by               = EXCLUDED.updated_by,
+    updated_at               = NOW()
+RETURNING academic_term_name, academic_term_start_date, academic_term_end_date,
+          academic_term_active, academic_term_visible, updated_by, updated_at
+`
+
+type UpsertSiteAcademicTermParams struct {
+	AcademicTermName      string      `json:"academic_term_name"`
+	AcademicTermStartDate pgtype.Date `json:"academic_term_start_date"`
+	AcademicTermEndDate   pgtype.Date `json:"academic_term_end_date"`
+	AcademicTermActive    bool        `json:"academic_term_active"`
+	AcademicTermVisible   bool        `json:"academic_term_visible"`
+	UpdatedBy             *uuid.UUID  `json:"updated_by"`
+}
+
+type UpsertSiteAcademicTermRow struct {
+	AcademicTermName      string      `json:"academic_term_name"`
+	AcademicTermStartDate pgtype.Date `json:"academic_term_start_date"`
+	AcademicTermEndDate   pgtype.Date `json:"academic_term_end_date"`
+	AcademicTermActive    bool        `json:"academic_term_active"`
+	AcademicTermVisible   bool        `json:"academic_term_visible"`
+	UpdatedBy             *uuid.UUID  `json:"updated_by"`
+	UpdatedAt             time.Time   `json:"updated_at"`
+}
+
+func (q *Queries) UpsertSiteAcademicTerm(ctx context.Context, arg UpsertSiteAcademicTermParams) (UpsertSiteAcademicTermRow, error) {
+	row := q.db.QueryRow(ctx, upsertSiteAcademicTerm,
+		arg.AcademicTermName,
+		arg.AcademicTermStartDate,
+		arg.AcademicTermEndDate,
+		arg.AcademicTermActive,
+		arg.AcademicTermVisible,
+		arg.UpdatedBy,
+	)
+	var i UpsertSiteAcademicTermRow
+	err := row.Scan(
+		&i.AcademicTermName,
+		&i.AcademicTermStartDate,
+		&i.AcademicTermEndDate,
+		&i.AcademicTermActive,
+		&i.AcademicTermVisible,
+		&i.UpdatedBy,
 		&i.UpdatedAt,
 	)
 	return i, err
