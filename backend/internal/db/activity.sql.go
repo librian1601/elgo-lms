@@ -754,6 +754,62 @@ func (q *Queries) ListActivitiesDeletedBefore(ctx context.Context, arg ListActiv
 	return items, nil
 }
 
+const listActivitiesForCalendar = `-- name: ListActivitiesForCalendar :many
+
+SELECT id, course_id, section_id, kind, title, summary, is_visible
+FROM activities
+WHERE course_id = ANY($1::uuid[])
+  AND kind = ANY($2::text[])
+  AND deleted_at IS NULL
+ORDER BY course_id ASC, section_id ASC, position ASC, id ASC
+`
+
+type ListActivitiesForCalendarParams struct {
+	CourseIds []uuid.UUID `json:"course_ids"`
+	Kinds     []string    `json:"kinds"`
+}
+
+type ListActivitiesForCalendarRow struct {
+	ID        uuid.UUID `json:"id"`
+	CourseID  uuid.UUID `json:"course_id"`
+	SectionID uuid.UUID `json:"section_id"`
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Summary   string    `json:"summary"`
+	IsVisible bool      `json:"is_visible"`
+}
+
+// Calendar --------------------------------------------------------------------
+// Live activities of the requested courses and calendar-capable kinds.
+// Visibility filtering (including section visibility) is enforced in Go per course.
+func (q *Queries) ListActivitiesForCalendar(ctx context.Context, arg ListActivitiesForCalendarParams) ([]ListActivitiesForCalendarRow, error) {
+	rows, err := q.db.Query(ctx, listActivitiesForCalendar, arg.CourseIds, arg.Kinds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActivitiesForCalendarRow{}
+	for rows.Next() {
+		var i ListActivitiesForCalendarRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CourseID,
+			&i.SectionID,
+			&i.Kind,
+			&i.Title,
+			&i.Summary,
+			&i.IsVisible,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActivityAuthors = `-- name: ListActivityAuthors :many
 SELECT created_by AS user_id
 FROM activities

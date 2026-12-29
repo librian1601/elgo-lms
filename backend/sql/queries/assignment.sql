@@ -168,3 +168,14 @@ SELECT id, user_id, score::numeric AS score, graded_by, graded_at::timestamptz A
 FROM assignment_submissions
 WHERE assignment_id = @assignment_id AND status = 'graded'
 ORDER BY graded_at, id;
+
+-- Calendar --------------------------------------------------------------------
+
+-- name: ListAssignmentsForCalendar :many
+SELECT activity_id, instructions, due_at
+FROM assignments
+WHERE activity_id = ANY(@activity_ids::uuid[])
+  AND due_at IS NOT NULL
+  AND due_at >= @from_at::timestamptz
+  AND due_at <= @to_at::timestamptz
+ORDER BY due_at ASC, activity_id ASC;

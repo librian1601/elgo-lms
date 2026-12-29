@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -34,6 +35,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/installer"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/notification"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -484,6 +486,12 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	if err != nil {
 		return nil, err
 	}
+	notificationSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: cfg.FrontendOrigin, Namespace: "notification", Resolver: notification.NewLive(), Tokens: iamService, Tickets: tickets,
+	})
+	if err != nil {
+		return nil, err
+	}
 	// Like the hub, the heartbeat ends when the hub is closed.
 	err = hub.StartTimerHeartbeat(context.WithoutCancel(ctx), timerSyncInterval, exams)
 	if err != nil {
@@ -543,8 +551,36 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Enabled:     cfg.WorkerEnabled,
 		Concurrency: cfg.WorkerConcurrency,
 	})
+	calendarService := calendar.NewService(api.NewCalendarDeps(api.CalendarModules{
+		Tokens:         calendar.NewRepository(pool),
+		IAM:            iamService,
+		Courses:        courseService,
+		Activities:     activityRepository,
+		Assignments:    assignmentRepository,
+		Quizzes:        quizRepository,
+		Attendance:     attendanceRepository,
+		SiteRepo:       siteRepository,
+		Theme:          themeService,
+		FrontendOrigin: cfg.FrontendOrigin,
+	}))
+	notificationService := notification.NewService(api.NewNotificationDeps(api.NotificationModules{
+		Store:        notification.NewRepository(pool),
+		Broadcaster:  hub,
+		Tickets:      tickets,
+		Enqueuer:     workerEngine,
+		IAMService:   iamService,
+		IAMRepo:      iamRepository,
+		CourseRepo:   courseRepository,
+		ActivityRepo: activityRepository,
+		ForumRepo:    forumRepository,
+		SiteService:  siteService,
+		SiteRepo:     siteRepository,
+		Logger:       logger,
+	}))
+	notificationService.Subscribe(bus)
 	workerEngine.Register(worker.JobTypeIAMUserImport, iamService.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
 	iamService.SetAsyncImport(workerEngine, api.NewRedisImportBlobStore(redisClient), cfg.JWTSecret)
 	cohortService.SetAsyncSync(workerEngine, cohort.DefaultAsyncSyncThreshold)
 	if lister, ok := files.(storage.Lister); ok {
@@ -709,6 +745,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		scorm.NewHandler(scormService, logger),
 		h5p.NewHandler(h5pService, logger),
 		completion.NewHandler(completionService),
+		calendar.NewHandler(calendarService),
+		notification.NewHandler(notificationService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		downloads,
@@ -716,6 +754,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	api.MountExamSocket(router, examSocket)
 	api.MountProctorSocket(router, proctorSocket)
 	api.MountForumSocket(router, forumSocket)
+	api.MountNotificationSocket(router, notificationSocket)
 	api.MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
 		Signer:         packageSigner,
 		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService, h5p.KindH5p: h5pService},

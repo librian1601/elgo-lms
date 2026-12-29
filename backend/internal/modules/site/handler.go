@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/oapi-codegen/nullable"
+
 	"github.com/librian1601/elgo-lms/backend/internal/api/generated"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/authctx"
@@ -52,7 +54,12 @@ func (h *Handler) UpdateSiteSettings(ctx context.Context, request generated.Upda
 	if request.Body == nil {
 		return nil, apperr.ErrValidation
 	}
-	saved, err := h.service.Update(ctx, actorID, Input{DefaultLocale: Locale(request.Body.DefaultLocale)})
+	in := Input{DefaultLocale: Locale(request.Body.DefaultLocale)}
+	if request.Body.AcademicTerm != nil {
+		term := fromGeneratedTerm(*request.Body.AcademicTerm)
+		in.AcademicTerm = &term
+	}
+	saved, err := h.service.Update(ctx, actorID, in)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +69,64 @@ func (h *Handler) UpdateSiteSettings(ctx context.Context, request generated.Upda
 		Body:    toResponse(saved),
 		Headers: generated.UpdateSiteSettings200ResponseHeaders{CacheControl: &cache, ETag: &etag},
 	}, nil
+}
+
+// PatchAdminSiteSettings implements generated.StrictServerInterface.
+func (h *Handler) PatchAdminSiteSettings(ctx context.Context, request generated.PatchAdminSiteSettingsRequestObject) (generated.PatchAdminSiteSettingsResponseObject, error) {
+	actorID, ok := authctx.UserID(ctx)
+	if !ok {
+		return nil, apperr.ErrUnauthorized
+	}
+	if request.Body == nil {
+		return nil, apperr.ErrValidation
+	}
+	var in PatchInput
+	if request.Body.DefaultLocale != nil {
+		loc := Locale(*request.Body.DefaultLocale)
+		in.DefaultLocale = &loc
+	}
+	if request.Body.AcademicTerm != nil {
+		term := fromGeneratedTerm(*request.Body.AcademicTerm)
+		in.AcademicTerm = &term
+	}
+	saved, err := h.service.Patch(ctx, actorID, in)
+	if err != nil {
+		return nil, err
+	}
+	etag := saved.ETag()
+	cache := cacheControl
+	return generated.PatchAdminSiteSettings200JSONResponse{
+		Body:    toResponse(saved),
+		Headers: generated.PatchAdminSiteSettings200ResponseHeaders{CacheControl: &cache, ETag: &etag},
+	}, nil
+}
+
+func fromGeneratedTerm(in generated.AcademicTermSettings) AcademicTerm {
+	var startDate, endDate *string
+	if in.StartDate.IsSpecified() && !in.StartDate.IsNull() {
+		if v, err := in.StartDate.Get(); err == nil {
+			startDate = &v
+		}
+	}
+	if in.EndDate.IsSpecified() && !in.EndDate.IsNull() {
+		if v, err := in.EndDate.Get(); err == nil {
+			endDate = &v
+		}
+	}
+	return AcademicTerm{
+		Name:      in.Name,
+		StartDate: startDate,
+		EndDate:   endDate,
+		IsActive:  in.IsActive,
+		IsVisible: in.IsVisible,
+	}
+}
+
+func toNullableString(v *string) nullable.Nullable[string] {
+	if v == nil {
+		return nullable.NewNullNullable[string]()
+	}
+	return nullable.NewNullableWithValue(*v)
 }
 
 func toResponse(settings Settings) generated.SiteSettings {
@@ -84,7 +149,14 @@ func toResponse(settings Settings) generated.SiteSettings {
 	return generated.SiteSettings{
 		DefaultLocale:    string(settings.DefaultLocale),
 		SupportedLocales: &locales,
-		UpdatedAt:        settings.UpdatedAt,
+		AcademicTerm: generated.AcademicTermSettings{
+			Name:      settings.AcademicTerm.Name,
+			StartDate: toNullableString(settings.AcademicTerm.StartDate),
+			EndDate:   toNullableString(settings.AcademicTerm.EndDate),
+			IsActive:  settings.AcademicTerm.IsActive,
+			IsVisible: settings.AcademicTerm.IsVisible,
+		},
+		UpdatedAt: settings.UpdatedAt,
 	}
 }
 

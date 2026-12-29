@@ -99,6 +99,16 @@ const MyCoursesPage = lazy(async () => {
   return { default: module.MyCoursesPage }
 })
 
+const CalendarPage = lazy(async () => {
+  const module = await import('../../features/calendar/pages/CalendarPage.tsx')
+  return { default: module.CalendarPage }
+})
+
+const NotificationsPage = lazy(async () => {
+  const module = await import('../../features/notifications/pages/NotificationsPage.tsx')
+  return { default: module.NotificationsPage }
+})
+
 const CourseCatalogPage = lazy(async () => {
   const module = await import('../../features/courses/pages/CourseCatalogPage.tsx')
   return { default: module.CourseCatalogPage }
@@ -631,6 +641,22 @@ const router = createBrowserRouter(
             element={
               <Suspense fallback={<WorkspaceFallback labelKey="myCourses.loading" />}>
                 <MyCoursesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/calendar"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="calendar.loading" />}>
+                <CalendarPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <Suspense fallback={<WorkspaceFallback labelKey="notifications.loading" />}>
+                <NotificationsPage />
               </Suspense>
             }
           />

@@ -91,7 +91,7 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/elgo_lms_test?sslmode=disable
           REDIS_ADDR: 127.0.0.1:6379
           TEST_REDIS_DB: "14"
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -timeout 20m ./...
 
       - name: Build release single binary & verify embedded UI
         run: |

@@ -371,6 +371,50 @@ func (q *Queries) GradeSubmission(ctx context.Context, arg GradeSubmissionParams
 	return i, err
 }
 
+const listAssignmentsForCalendar = `-- name: ListAssignmentsForCalendar :many
+
+SELECT activity_id, instructions, due_at
+FROM assignments
+WHERE activity_id = ANY($1::uuid[])
+  AND due_at IS NOT NULL
+  AND due_at >= $2::timestamptz
+  AND due_at <= $3::timestamptz
+ORDER BY due_at ASC, activity_id ASC
+`
+
+type ListAssignmentsForCalendarParams struct {
+	ActivityIds []uuid.UUID `json:"activity_ids"`
+	FromAt      time.Time   `json:"from_at"`
+	ToAt        time.Time   `json:"to_at"`
+}
+
+type ListAssignmentsForCalendarRow struct {
+	ActivityID   uuid.UUID  `json:"activity_id"`
+	Instructions string     `json:"instructions"`
+	DueAt        *time.Time `json:"due_at"`
+}
+
+// Calendar --------------------------------------------------------------------
+func (q *Queries) ListAssignmentsForCalendar(ctx context.Context, arg ListAssignmentsForCalendarParams) ([]ListAssignmentsForCalendarRow, error) {
+	rows, err := q.db.Query(ctx, listAssignmentsForCalendar, arg.ActivityIds, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAssignmentsForCalendarRow{}
+	for rows.Next() {
+		var i ListAssignmentsForCalendarRow
+		if err := rows.Scan(&i.ActivityID, &i.Instructions, &i.DueAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGradedSubmissions = `-- name: ListGradedSubmissions :many
 SELECT id, user_id, score::numeric AS score, graded_by, graded_at::timestamptz AS graded_at
 FROM assignment_submissions

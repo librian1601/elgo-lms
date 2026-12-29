@@ -376,3 +376,15 @@ UNION
 SELECT uploaded_by AS user_id
 FROM course_media
 WHERE uploaded_by = ANY(@user_ids::uuid[]);
+
+-- Calendar --------------------------------------------------------------------
+
+-- name: ListActivitiesForCalendar :many
+-- Live activities of the requested courses and calendar-capable kinds.
+-- Visibility filtering (including section visibility) is enforced in Go per course.
+SELECT id, course_id, section_id, kind, title, summary, is_visible
+FROM activities
+WHERE course_id = ANY(@course_ids::uuid[])
+  AND kind = ANY(@kinds::text[])
+  AND deleted_at IS NULL
+ORDER BY course_id ASC, section_id ASC, position ASC, id ASC;

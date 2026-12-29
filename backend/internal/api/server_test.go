@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -29,6 +30,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/notification"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -67,7 +69,8 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil), lesson.NewHandler(nil),
 		workshop.NewHandler(nil, logger), database.NewHandler(nil, logger),
 		imscp.NewHandler(nil, logger), scorm.NewHandler(nil, logger), h5p.NewHandler(nil, logger),
-		completion.NewHandler(nil), worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
+		completion.NewHandler(nil), calendar.NewHandler(nil), notification.NewHandler(nil),
+		worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
 	registered := map[string]bool{}
@@ -165,8 +168,12 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// bulk-delete quiz attempts, clone course, export .elgo backup, and restore .elgo backup.
 	// 331 before the 2 protected operations of M7-06: quiz item analysis report
 	// and exam report export (CSV/XLSX/PDF).
-	if protected != 333 {
-		t.Errorf("protected routes = %d, want 333", protected)
+	// 333 before the 12 protected operations of M7-07: PATCH /api/v1/admin/site,
+	// 4 calendar endpoints (/events + GET/POST/DELETE /feed-token; .ics feed is
+	// public token-authenticated), and 7 notification endpoints (list,
+	// unread-count, mark read, read-all, GET/PUT preferences, realtime-ticket).
+	if protected != 345 {
+		t.Errorf("protected routes = %d, want 345", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

@@ -1,6 +1,7 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { adminNavEnMessages } from './adminNav.en.ts'
+import { calendarNotificationsEnMessages } from './calendarNotifications.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
 import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
@@ -31,6 +32,7 @@ export const enMessages: TranslationDictionary = {
   ...trashEnMessages,
   ...adminNavEnMessages,
   ...legalEnMessages,
+  ...calendarNotificationsEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
@@ -194,19 +196,15 @@ export const enMessages: TranslationDictionary = {
   'widgets.lastCheck': 'Last check',
 
   // Home / Landing
-  'home.semesterLabel': 'Fall Semester 2026/2027',
   'home.heroTitle': 'A unified learning space for every academic activity.',
   'home.heroSubtitle':
     'Access course materials, submit assignments on time, take resilient realtime exams, and track grades inside one calm institutional portal.',
   'home.openDashboard': 'Open Dashboard',
   'home.signIn': 'Sign in',
-  'home.viewAnnouncements': 'View semester announcements',
+  'home.viewAnnouncements': 'View academic announcements',
   'home.announcementsTitle': 'Academic announcements',
   'home.announcementsSubtitle': 'Official portal notices',
-  'home.agendaTitle': 'Semester agenda',
-  'home.weekProgress': 'Week 14 / 16',
-  'home.calendarProgress': 'Active term progress',
-  'home.calendarProgressAria': 'Active semester progress',
+  'home.agendaTitle': 'Academic agenda',
   'home.servicesTitle': 'Core portal services',
   'home.servicesSubtitle':
     'Built for everyday school and university rhythms, from structured coursework to final assessment.',
@@ -228,26 +226,6 @@ export const enMessages: TranslationDictionary = {
   'home.statusUnavailable': 'Unavailable',
   'home.statusOperational': 'Operational',
   'home.statusDegraded': 'Degraded',
-  'home.announcement1Category': 'Assessment',
-  'home.announcement1Title': 'Fall semester final examination schedule published',
-  'home.announcement1Summary':
-    'Students can check room assignments and realtime exam sessions in each course workspace starting this week.',
-  'home.announcement2Category': 'Coursework',
-  'home.announcement2Title': 'Week 14 study packets and review guides synchronized',
-  'home.announcement2Summary':
-    'Instructors have uploaded end-of-term reading summaries and self-check practice sets across active courses.',
-  'home.announcement3Category': 'Services',
-  'home.announcement3Title': 'Device checklist for concurrent online exam sessions',
-  'home.announcement3Summary':
-    'Keep your browser up to date so local autosave protects answers seamlessly even during brief connection drops.',
-  'home.milestone1Label': 'Reading week & final consultation',
-  'home.milestone1Note': 'Week 14 of 16',
-  'home.milestone2Label': 'Final term assignment deadline',
-  'home.milestone2Note': '23:59 local time',
-  'home.milestone3Label': 'Realtime final examination window',
-  'home.milestone3Note': '14–19 December 2026',
-  'home.milestone4Label': 'Semester gradebook publication',
-  'home.milestone4Note': 'Available in gradebook',
   'home.editModeTitle': 'Portal edit mode is active',
   'home.editModeSubtitle': 'Quick shortcuts to manage branding, language, and landing page content.',
   'home.editModeThemeShortcut': 'Identity & Theme',
