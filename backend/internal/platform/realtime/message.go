@@ -57,17 +57,20 @@ type MessageType string
 
 // Server to client.
 const (
-	TypeConnected        MessageType = "connected"
-	TypePong             MessageType = "pong"
-	TypeTimerSync        MessageType = "timer.sync"
-	TypeForceSubmit      MessageType = "exam.force_submit"
-	TypeAttemptDeleted   MessageType = "exam.attempt_deleted"
-	TypeAutosaveAck      MessageType = "autosave.ack"
-	TypeProctorPresence  MessageType = "proctor.presence"
-	TypeProctorProgress  MessageType = "proctor.progress"
-	TypeProctorSubmitted MessageType = "proctor.submitted"
-	TypeProctorAction    MessageType = "proctor.action"
-	TypeError            MessageType = "error"
+	TypeConnected           MessageType = "connected"
+	TypePong                MessageType = "pong"
+	TypeTimerSync           MessageType = "timer.sync"
+	TypeForceSubmit         MessageType = "exam.force_submit"
+	TypeAttemptDeleted      MessageType = "exam.attempt_deleted"
+	TypeAutosaveAck         MessageType = "autosave.ack"
+	TypeProctorPresence     MessageType = "proctor.presence"
+	TypeProctorProgress     MessageType = "proctor.progress"
+	TypeProctorSubmitted    MessageType = "proctor.submitted"
+	TypeProctorAction       MessageType = "proctor.action"
+	TypeNotificationCreated MessageType = "notification.created"
+	TypeNotificationRead    MessageType = "notification.read"
+	TypeNotificationReadAll MessageType = "notification.read_all"
+	TypeError               MessageType = "error"
 )
 
 // Client to server.
@@ -193,6 +196,9 @@ func ForumRoom(forumID uuid.UUID) string { return "forum:" + forumID.String() }
 // ProctorRoom is the dedicated room of proctors monitoring a quiz. Students are
 // never permitted to join this room.
 func ProctorRoom(quizID uuid.UUID) string { return "proctor:" + quizID.String() }
+
+// UserRoom is the private realtime notification room of one signed-in user.
+func UserRoom(userID uuid.UUID) string { return "user:" + userID.String() }
 
 // ValidRoom reports whether room is a usable room name. The restricted alphabet
 // keeps names safe inside Redis channel names and log lines.

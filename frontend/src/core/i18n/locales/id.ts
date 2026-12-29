@@ -1,6 +1,7 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { adminNavIdMessages } from './adminNav.id.ts'
+import { calendarNotificationsIdMessages } from './calendarNotifications.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
 import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
@@ -30,6 +31,7 @@ export const idMessages = {
   ...trashIdMessages,
   ...adminNavIdMessages,
   ...legalIdMessages,
+  ...calendarNotificationsIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',
@@ -192,19 +194,15 @@ export const idMessages = {
   'widgets.lastCheck': 'Pemeriksaan terakhir',
 
   // Home / Landing
-  'home.semesterLabel': 'Semester Ganjil 2026/2027',
   'home.heroTitle': 'Ruang belajar terpadu untuk seluruh kegiatan akademik.',
   'home.heroSubtitle':
     'Akses bahan ajar, kumpulkan tugas tepat waktu, ikuti ujian realtime yang andal, dan pantau perkembangan nilai dalam satu portal institusi yang tenang dan mudah dibaca.',
   'home.openDashboard': 'Buka Dashboard',
   'home.signIn': 'Masuk',
-  'home.viewAnnouncements': 'Lihat pengumuman semester',
+  'home.viewAnnouncements': 'Lihat pengumuman akademik',
   'home.announcementsTitle': 'Pengumuman akademik',
   'home.announcementsSubtitle': 'Pembaruan resmi portal',
-  'home.agendaTitle': 'Agenda semester',
-  'home.weekProgress': 'Pekan 14 / 16',
-  'home.calendarProgress': 'Progres kalender berjalan',
-  'home.calendarProgressAria': 'Progres semester aktif',
+  'home.agendaTitle': 'Agenda akademik',
   'home.servicesTitle': 'Layanan utama portal',
   'home.servicesSubtitle':
     'Dirancang untuk ritme belajar harian di sekolah maupun kampus, dari penyampaian materi hingga penilaian akhir.',
@@ -226,26 +224,6 @@ export const idMessages = {
   'home.statusUnavailable': 'Tidak terhubung',
   'home.statusOperational': 'Operasional',
   'home.statusDegraded': 'Terbatas',
-  'home.announcement1Category': 'Evaluasi',
-  'home.announcement1Title': 'Jadwal Ujian Akhir Semester Ganjil telah diterbitkan',
-  'home.announcement1Summary':
-    'Peserta didik dapat memeriksa jadwal ruang dan sesi ujian realtime melalui halaman kelas masing-masing mulai pekan ini.',
-  'home.announcement2Category': 'Perkuliahan',
-  'home.announcement2Title': 'Sinkronisasi modul bacaan dan kisi-kisi pekan ke-14',
-  'home.announcement2Summary':
-    'Pengajar telah mengunggah ringkasan materi akhir semester serta latihan mandiri pada seluruh mata pelajaran aktif.',
-  'home.announcement3Category': 'Layanan',
-  'home.announcement3Title': 'Panduan perangkat untuk sesi ujian daring serentak',
-  'home.announcement3Summary':
-    'Pastikan peramban mutakhir agar penyimpanan jawaban otomatis berjalan lancar meski koneksi sempat melambat.',
-  'home.milestone1Label': 'Pekan tenang & bimbingan akhir',
-  'home.milestone1Note': 'Minggu ke-14 dari 16',
-  'home.milestone2Label': 'Batas unggah tugas akhir semester',
-  'home.milestone2Note': 'Pukul 23:59 waktu lokal',
-  'home.milestone3Label': 'Pelaksanaan ujian akhir realtime',
-  'home.milestone3Note': '14–19 Desember 2026',
-  'home.milestone4Label': 'Penerbitan rekap nilai semester',
-  'home.milestone4Note': 'Tersedia di buku nilai',
   'home.editModeTitle': 'Mode edit portal aktif',
   'home.editModeSubtitle': 'Akses cepat untuk mengelola tampilan, bahasa, dan konten beranda portal.',
   'home.editModeThemeShortcut': 'Identitas & Tema',
@@ -272,7 +250,7 @@ export const idMessages = {
 
   // My Courses page
   'myCourses.title': 'Kelas Saya',
-  'myCourses.subtitle': 'Daftar kelas yang Anda ikuti atau ampu pada semester berjalan.',
+  'myCourses.subtitle': 'Daftar kelas yang Anda ikuti atau ampu pada periode berjalan.',
   'myCourses.countOne': '{count} kelas',
   'myCourses.countMany': '{count} kelas',
   'myCourses.browseCatalog': 'Jelajahi Katalog',

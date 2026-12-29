@@ -18,8 +18,8 @@ import (
 
 const (
 	// CacheKey is the Redis key of the cached site settings (including active
-	// dynamic language packs metadata).
-	CacheKey = "site:settings:v2"
+	// dynamic language packs metadata and academic term).
+	CacheKey = "site:settings:v3"
 	cacheTTL = 5 * time.Minute
 )
 
@@ -33,11 +33,12 @@ type Publisher interface {
 	PublishAsync(ctx context.Context, event eventbus.Event) error
 }
 
-// Dependencies wires a site Service. Cache, Publisher, Portal, Languages, and
-// Legal may be nil (when Languages or Legal is nil and Store implements the
-// corresponding interface, Store is used automatically).
+// Dependencies wires a site Service. Cache, Publisher, Portal, Languages,
+// Legal, and Term may be nil (when nil and Store implements the corresponding
+// interface, Store is used automatically).
 type Dependencies struct {
 	Store      Store
+	Term       TermStore
 	Cache      Cache
 	Authorizer Authorizer
 	Publisher  Publisher
@@ -47,10 +48,12 @@ type Dependencies struct {
 	Logger     *slog.Logger
 }
 
-// Service reads, validates, caches and saves the site settings, public portal
-// content, legal pages, and dynamic UI language packs.
+// Service reads, validates, caches and saves the site settings, dynamic
+// academic term, public portal content, legal pages, and dynamic UI language
+// packs.
 type Service struct {
 	store      Store
+	term       TermStore
 	cache      Cache
 	authorizer Authorizer
 	publisher  Publisher
@@ -67,6 +70,12 @@ func NewService(deps Dependencies) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	term := deps.Term
+	if term == nil {
+		if ts, ok := deps.Store.(TermStore); ok {
+			term = ts
+		}
+	}
 	languages := deps.Languages
 	if languages == nil {
 		if ls, ok := deps.Store.(LanguageStore); ok {
@@ -81,6 +90,7 @@ func NewService(deps Dependencies) *Service {
 	}
 	return &Service{
 		store:      deps.Store,
+		term:       term,
 		cache:      deps.Cache,
 		authorizer: deps.Authorizer,
 		publisher:  deps.Publisher,
@@ -100,9 +110,9 @@ type storedPayload struct {
 	DefaultLocale Locale `json:"default_locale"`
 }
 
-// Get returns the site settings (including all active dynamic language packs),
-// falling back to Default when none have been saved. Cache failures are logged
-// and never fail the read.
+// Get returns the site settings (including all active dynamic language packs
+// and the academic term), falling back to Default when none have been saved.
+// Cache failures are logged and never fail the read.
 func (s *Service) Get(ctx context.Context) (Settings, error) {
 	if cached, ok := s.readCache(ctx); ok {
 		return cached, nil
@@ -112,12 +122,21 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Get: %w", err)
 	}
+	termRec, err := s.loadAcademicTerm(ctx)
+	if err != nil {
+		return Settings{}, fmt.Errorf("site.Get: %w", err)
+	}
 
 	record, err := s.store.Get(ctx)
 	if errors.Is(err, apperr.ErrNotFound) {
 		settings := Settings{
 			DefaultLocale:    LocaleID,
 			SupportedLocales: supported,
+			AcademicTerm:     termRec.Term,
+		}
+		if termRec.UpdatedBy != nil {
+			updatedAt := termRec.UpdatedAt.UTC()
+			settings.UpdatedAt = &updatedAt
 		}
 		s.writeCache(ctx, settings)
 		return settings, nil
@@ -126,7 +145,7 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 		return Settings{}, fmt.Errorf("site.Get: %w", err)
 	}
 
-	settings, err := decodeRecord(record, supported)
+	settings, err := decodeRecord(record, supported, termRec)
 	if err != nil {
 		return Settings{}, fmt.Errorf("site.Get: %w", err)
 	}
@@ -138,14 +157,29 @@ func (s *Service) Get(ctx context.Context) (Settings, error) {
 // currently active locales (built-in + enabled dynamic packs), saves it,
 // refreshes the cache, and publishes site.settings_updated after the commit.
 func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Settings, error) {
+	return s.Patch(ctx, actorID, PatchInput{
+		DefaultLocale: &in.DefaultLocale,
+		AcademicTerm:  in.AcademicTerm,
+	})
+}
+
+// Patch updates default_locale and/or academic_term atomically-by-field,
+// invalidates the cache, and publishes site.settings_updated. Requires
+// system:manage in the system context.
+func (s *Service) Patch(ctx context.Context, actorID uuid.UUID, in PatchInput) (Settings, error) {
 	if err := s.authorizeManage(ctx, actorID); err != nil {
 		return Settings{}, err
 	}
+	if in.DefaultLocale == nil && in.AcademicTerm == nil {
+		return Settings{}, apperr.Invalid("body", "at least one setting must be provided")
+	}
+
 	supported, err := s.loadSupportedLocales(ctx)
 	if err != nil {
-		return Settings{}, fmt.Errorf("site.Update: %w", err)
+		return Settings{}, fmt.Errorf("site.Patch: %w", err)
 	}
-	if !hasLocale(supported, in.DefaultLocale) {
+
+	if in.DefaultLocale != nil && !hasLocale(supported, *in.DefaultLocale) {
 		names := make([]string, len(supported))
 		for i, l := range supported {
 			names[i] = string(l.Code)
@@ -153,19 +187,72 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 		return Settings{}, apperr.Invalid("default_locale", "must be one of: "+strings.Join(names, ", "))
 	}
 
-	payload, err := json.Marshal(storedPayload(in))
-	if err != nil {
-		return Settings{}, fmt.Errorf("site.Update: marshal payload: %w", err)
+	var normalizedTerm AcademicTerm
+	if in.AcademicTerm != nil {
+		normalizedTerm, err = NormalizeAcademicTerm(*in.AcademicTerm)
+		if err != nil {
+			return Settings{}, err
+		}
 	}
 
-	// A single statement: once Upsert returns, the row is committed.
-	saved, err := s.store.Upsert(ctx, payload, actorID)
-	if err != nil {
-		return Settings{}, fmt.Errorf("site.Update: %w", err)
+	var (
+		savedRecord    Record
+		hasSavedRecord bool
+		occurredAt     = s.now().UTC()
+	)
+	if in.DefaultLocale != nil {
+		payload, marshalErr := json.Marshal(storedPayload{DefaultLocale: *in.DefaultLocale})
+		if marshalErr != nil {
+			return Settings{}, fmt.Errorf("site.Patch: marshal payload: %w", marshalErr)
+		}
+		savedRecord, err = s.store.Upsert(ctx, payload, actorID)
+		if err != nil {
+			return Settings{}, fmt.Errorf("site.Patch: %w", err)
+		}
+		hasSavedRecord = true
+		occurredAt = savedRecord.UpdatedAt
+	} else {
+		savedRecord, err = s.store.Get(ctx)
+		if err != nil && !errors.Is(err, apperr.ErrNotFound) {
+			return Settings{}, fmt.Errorf("site.Patch: %w", err)
+		}
+		hasSavedRecord = err == nil
 	}
-	settings, err := decodeRecord(saved, supported)
-	if err != nil {
-		return Settings{}, fmt.Errorf("site.Update: %w", err)
+
+	var termRec TermRecord
+	if in.AcademicTerm != nil && s.term != nil {
+		termRec, err = s.term.UpsertAcademicTerm(ctx, normalizedTerm, actorID)
+		if err != nil {
+			return Settings{}, fmt.Errorf("site.Patch: %w", err)
+		}
+		if termRec.UpdatedAt.After(occurredAt) {
+			occurredAt = termRec.UpdatedAt
+		}
+	} else if in.AcademicTerm != nil {
+		termRec = TermRecord{Term: normalizedTerm, UpdatedBy: &actorID, UpdatedAt: occurredAt}
+	} else {
+		termRec, err = s.loadAcademicTerm(ctx)
+		if err != nil {
+			return Settings{}, fmt.Errorf("site.Patch: %w", err)
+		}
+	}
+
+	var settings Settings
+	if hasSavedRecord {
+		settings, err = decodeRecord(savedRecord, supported, termRec)
+		if err != nil {
+			return Settings{}, fmt.Errorf("site.Patch: %w", err)
+		}
+	} else {
+		settings = Settings{
+			DefaultLocale:    LocaleID,
+			SupportedLocales: supported,
+			AcademicTerm:     termRec.Term,
+		}
+		if termRec.UpdatedBy != nil {
+			updatedAt := termRec.UpdatedAt.UTC()
+			settings.UpdatedAt = &updatedAt
+		}
 	}
 
 	// Drop the old entry first, so a failed write cannot leave it in place.
@@ -176,13 +263,24 @@ func (s *Service) Update(ctx context.Context, actorID uuid.UUID, in Input) (Sett
 		event := SettingsUpdated{
 			ActorID:       actorID,
 			DefaultLocale: settings.DefaultLocale,
-			OccurredAt:    saved.UpdatedAt,
+			OccurredAt:    occurredAt,
 		}
 		if publishErr := s.publisher.PublishAsync(ctx, event); publishErr != nil {
 			s.logger.WarnContext(ctx, "publish site.settings_updated failed", slog.Any("error", publishErr))
 		}
 	}
 	return settings, nil
+}
+
+func (s *Service) loadAcademicTerm(ctx context.Context) (TermRecord, error) {
+	if s.term == nil {
+		return TermRecord{Term: DefaultAcademicTerm()}, nil
+	}
+	rec, err := s.term.GetAcademicTerm(ctx)
+	if err != nil {
+		return TermRecord{}, fmt.Errorf("load academic term: %w", err)
+	}
+	return rec, nil
 }
 
 func (s *Service) loadSupportedLocales(ctx context.Context) ([]SupportedLocale, error) {
@@ -234,7 +332,7 @@ func (s *Service) authorizeManage(ctx context.Context, actorID uuid.UUID) error 
 // decodeRecord turns a stored row into Settings. A stored locale that is no
 // longer enabled falls back to the built-in default, so disabling or removing
 // a locale never breaks the public boot endpoint.
-func decodeRecord(record Record, supported []SupportedLocale) (Settings, error) {
+func decodeRecord(record Record, supported []SupportedLocale, termRec TermRecord) (Settings, error) {
 	var payload storedPayload
 	if err := json.Unmarshal(record.Payload, &payload); err != nil {
 		return Settings{}, fmt.Errorf("decode stored site settings: %w", err)
@@ -242,11 +340,15 @@ func decodeRecord(record Record, supported []SupportedLocale) (Settings, error) 
 	settings := Settings{
 		DefaultLocale:    LocaleID,
 		SupportedLocales: supported,
+		AcademicTerm:     termRec.Term,
 	}
 	if hasLocale(supported, payload.DefaultLocale) {
 		settings.DefaultLocale = payload.DefaultLocale
 	}
 	updatedAt := record.UpdatedAt.UTC()
+	if termRec.UpdatedBy != nil && termRec.UpdatedAt.After(updatedAt) {
+		updatedAt = termRec.UpdatedAt.UTC()
+	}
 	settings.UpdatedAt = &updatedAt
 	return settings, nil
 }

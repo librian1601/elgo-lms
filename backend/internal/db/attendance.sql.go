@@ -231,6 +231,58 @@ func (q *Queries) ListAttendanceSessions(ctx context.Context, activityID uuid.UU
 	return items, nil
 }
 
+const listAttendanceSessionsForCalendar = `-- name: ListAttendanceSessionsForCalendar :many
+SELECT id, activity_id, title, description, starts_at, ends_at
+FROM attendance_sessions
+WHERE activity_id = ANY($1::uuid[])
+  AND deleted_at IS NULL
+  AND starts_at <= $2::timestamptz
+  AND ends_at >= $3::timestamptz
+ORDER BY starts_at ASC, id ASC
+`
+
+type ListAttendanceSessionsForCalendarParams struct {
+	ActivityIds []uuid.UUID `json:"activity_ids"`
+	ToAt        time.Time   `json:"to_at"`
+	FromAt      time.Time   `json:"from_at"`
+}
+
+type ListAttendanceSessionsForCalendarRow struct {
+	ID          uuid.UUID `json:"id"`
+	ActivityID  uuid.UUID `json:"activity_id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	StartsAt    time.Time `json:"starts_at"`
+	EndsAt      time.Time `json:"ends_at"`
+}
+
+func (q *Queries) ListAttendanceSessionsForCalendar(ctx context.Context, arg ListAttendanceSessionsForCalendarParams) ([]ListAttendanceSessionsForCalendarRow, error) {
+	rows, err := q.db.Query(ctx, listAttendanceSessionsForCalendar, arg.ActivityIds, arg.ToAt, arg.FromAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAttendanceSessionsForCalendarRow{}
+	for rows.Next() {
+		var i ListAttendanceSessionsForCalendarRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ActivityID,
+			&i.Title,
+			&i.Description,
+			&i.StartsAt,
+			&i.EndsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSessionAttendanceRecords = `-- name: ListSessionAttendanceRecords :many
 SELECT id, session_id, user_id, status, remarks, marked_by, marked_at, self_marked
 FROM attendance_records

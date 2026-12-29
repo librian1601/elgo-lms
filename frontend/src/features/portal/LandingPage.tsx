@@ -19,6 +19,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useHealthQuery } from '../../api/client.ts'
 import { CampusStudyDoodle } from '../../components/illustrations/index.ts'
+import { AcademicTermBadge } from '../../components/layout/AcademicTermBadge.tsx'
 import { SourceAttribution } from '../../components/layout/SourceAttribution.tsx'
 import { LegalLinks } from '../legal/components/LegalLinks.tsx'
 import { useReturnToState } from '../../components/layout/formPageNavigation.ts'
@@ -178,10 +179,7 @@ export function LandingPage() {
       <section className="mx-auto w-full max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1 text-xs font-medium text-text-muted shadow-sm">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-              <span>{t('home.semesterLabel')}</span>
-            </div>
+            <AcademicTermBadge variant="pill" />
 
             <h1 className="max-w-xl font-display text-3xl leading-[1.15] font-medium tracking-tight text-foreground sm:text-5xl">
               {t('home.heroTitle')}

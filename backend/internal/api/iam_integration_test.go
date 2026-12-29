@@ -37,6 +37,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -51,6 +52,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/notification"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -466,6 +468,12 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	if err != nil {
 		t.Fatalf("realtime.NewHandler(proctor): %v", err)
 	}
+	notificationSocket, err := realtime.NewHandler(hub, realtime.HandlerConfig{
+		AllowedOrigin: frontendOrigin, Namespace: "notification", Resolver: notification.NewLive(), Tokens: service, Tickets: tickets,
+	})
+	if err != nil {
+		t.Fatalf("realtime.NewHandler(notification): %v", err)
+	}
 	if err = hub.StartTimerHeartbeat(t.Context(), time.Second, live); err != nil {
 		t.Fatalf("heartbeat: %v", err)
 	}
@@ -531,6 +539,34 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	})
 	workerEngine.Register(worker.JobTypeIAMUserImport, service.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
+	calendarService := calendar.NewService(NewCalendarDeps(CalendarModules{
+		Tokens:         calendar.NewRepository(pool),
+		IAM:            service,
+		Courses:        courseService,
+		Activities:     activityRepo,
+		Assignments:    assignmentRepo,
+		Quizzes:        quizRepo,
+		Attendance:     attendanceRepo,
+		SiteRepo:       siteRepo,
+		Theme:          themeService,
+		FrontendOrigin: frontendOrigin,
+	}))
+	notificationService := notification.NewService(NewNotificationDeps(NotificationModules{
+		Store:        notification.NewRepository(pool),
+		Broadcaster:  hub,
+		Tickets:      tickets,
+		Enqueuer:     workerEngine,
+		IAMService:   service,
+		IAMRepo:      repo,
+		CourseRepo:   courseRepo,
+		ActivityRepo: activityRepo,
+		ForumRepo:    forumRepo,
+		SiteService:  siteService,
+		SiteRepo:     siteRepo,
+		Logger:       logger,
+	}))
+	t.Cleanup(notificationService.Subscribe(bus))
+	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
 	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
@@ -670,6 +706,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		scorm.NewHandler(scormService, logger),
 		h5p.NewHandler(h5pService, logger),
 		completion.NewHandler(completionService),
+		calendar.NewHandler(calendarService),
+		notification.NewHandler(notificationService),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		files,
@@ -677,6 +715,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	MountExamSocket(router, socket)
 	MountProctorSocket(router, proctorSocket)
 	MountForumSocket(router, forumSocket)
+	MountNotificationSocket(router, notificationSocket)
 	MountPackages(router, pkgserve.NewHandler(pkgserve.Options{
 		Signer:         packageSigner,
 		Sources:        map[string]pkgserve.Source{imscp.KindImscp: imscpService, scorm.KindScorm: scormService, h5p.KindH5p: h5pService},

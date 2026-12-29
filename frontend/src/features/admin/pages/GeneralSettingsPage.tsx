@@ -1,11 +1,20 @@
-import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, Check, Globe, Info, Save } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, CalendarDays, Check, Globe, Info, Save } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import type { SiteLocale, SiteSettings, UpdateSiteSettingsRequest } from '../../../api/types.ts'
-import { Button, StatusIndicator, buttonClassName, cn } from '../../../components/ui/index.ts'
-import { updateSiteSettings, useI18n } from '../../../core/i18n/index.ts'
+import type {
+  AcademicTermSettings,
+  PatchAdminSiteSettingsRequest,
+  SiteLocale,
+  SiteSettings,
+} from '../../../api/types.ts'
+import { Button, Input, StatusIndicator, buttonClassName, cn } from '../../../components/ui/index.ts'
+import {
+  patchAdminSiteSettings,
+  siteSettingsQueryKey,
+  useI18n,
+} from '../../../core/i18n/index.ts'
 import { extractProblemError } from '../../iam/utils/formatters.ts'
 import { LANGUAGES_ROUTE } from '../utils/routes.ts'
 
@@ -15,29 +24,107 @@ type NoticeState =
   | { readonly tone: 'success' }
   | { readonly tone: 'danger'; readonly message: string }
 
-/** The Institution Language tab of General & Language. The page title is AdminTabbedPage's. */
+interface TermDraft {
+  readonly name: string
+  readonly startDate: string
+  readonly endDate: string
+  readonly isActive: boolean
+  readonly isVisible: boolean
+}
+
+function termToDraft(term: AcademicTermSettings): TermDraft {
+  return {
+    name: term.name,
+    startDate: term.start_date ?? '',
+    endDate: term.end_date ?? '',
+    isActive: term.is_active,
+    isVisible: term.is_visible,
+  }
+}
+
+function isTermDraftEqual(a: TermDraft, b: TermDraft): boolean {
+  return (
+    a.name.trim() === b.name.trim() &&
+    a.startDate === b.startDate &&
+    a.endDate === b.endDate &&
+    a.isActive === b.isActive &&
+    a.isVisible === b.isVisible
+  )
+}
+
+/** General & Language tab of Site Administration: Institution Language + Academic Term. */
 export function GeneralSettingsPage() {
   const { siteSettings, applySiteSettings, t, formatDate } = useI18n()
+  const queryClient = useQueryClient()
 
   const [editedLocale, setEditedLocale] = useState<SiteLocale | null>(null)
+  const [editedTerm, setEditedTerm] = useState<TermDraft | null>(null)
+  const [fieldError, setFieldError] = useState<{
+    readonly name?: string
+    readonly endDate?: string
+  }>({})
   const [notice, setNotice] = useState<NoticeState | null>(null)
 
-  const saveMutation = useMutation<SiteSettings, Error, UpdateSiteSettingsRequest>({
-    mutationFn: updateSiteSettings,
-    // Returned, so mutateAsync settles only once the new language is on screen.
-    onSuccess: (saved) => applySiteSettings(saved),
+  const saveMutation = useMutation<SiteSettings, Error, PatchAdminSiteSettingsRequest>({
+    mutationFn: patchAdminSiteSettings,
+    onSuccess: async (saved) => {
+      await applySiteSettings(saved)
+      await queryClient.invalidateQueries({ queryKey: siteSettingsQueryKey })
+    },
   })
 
+  const serverTermDraft = termToDraft(siteSettings.academic_term)
+  const currentTerm = editedTerm ?? serverTermDraft
   const selectedLocale = editedLocale ?? siteSettings.default_locale
-  const isDirty = editedLocale !== null && editedLocale !== siteSettings.default_locale
+
+  const isLocaleDirty = editedLocale !== null && editedLocale !== siteSettings.default_locale
+  const isTermDirty = editedTerm !== null && !isTermDraftEqual(editedTerm, serverTermDraft)
+  const isDirty = isLocaleDirty || isTermDirty
+
+  const updateTermField = (patch: Partial<TermDraft>): void => {
+    setEditedTerm((current) => ({ ...(current ?? serverTermDraft), ...patch }))
+    setFieldError({})
+    setNotice(null)
+  }
 
   const handleSave = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     setNotice(null)
+    setFieldError({})
+
+    const trimmedName = currentTerm.name.trim()
+    if (trimmedName.length > 120) {
+      setFieldError({ name: t('admin.term.nameTooLongError') })
+      return
+    }
+    if (
+      currentTerm.startDate !== '' &&
+      currentTerm.endDate !== '' &&
+      currentTerm.endDate < currentTerm.startDate
+    ) {
+      setFieldError({ endDate: t('admin.term.dateOrderError') })
+      return
+    }
+
+    const payload: PatchAdminSiteSettingsRequest = {
+      ...(isLocaleDirty ? { default_locale: selectedLocale } : {}),
+      ...(isTermDirty
+        ? {
+            academic_term: {
+              name: trimmedName,
+              start_date: currentTerm.startDate !== '' ? currentTerm.startDate : null,
+              end_date: currentTerm.endDate !== '' ? currentTerm.endDate : null,
+              is_active: currentTerm.isActive,
+              is_visible: currentTerm.isVisible,
+            },
+          }
+        : {}),
+    }
 
     try {
-      await saveMutation.mutateAsync({ default_locale: selectedLocale })
+      await saveMutation.mutateAsync(payload)
       setEditedLocale(null)
+      setEditedTerm(null)
       setNotice({ tone: 'success' })
     } catch (error: unknown) {
       const parsed = extractProblemError(error, t('admin.general.saveError'))
@@ -47,6 +134,8 @@ export function GeneralSettingsPage() {
 
   const handleCancel = (): void => {
     setEditedLocale(null)
+    setEditedTerm(null)
+    setFieldError({})
     setNotice(null)
   }
 
@@ -132,6 +221,92 @@ export function GeneralSettingsPage() {
                   </button>
                 )
               })}
+            </div>
+          </section>
+
+          {/* Dynamic Academic Term */}
+          <section
+            aria-labelledby="site-term-heading"
+            className="space-y-4 border-t border-border pt-6"
+          >
+            <div className="flex items-start gap-2.5">
+              <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <h2
+                  id="site-term-heading"
+                  className="font-display text-lg font-medium tracking-tight text-foreground"
+                >
+                  {t('admin.term.title')}
+                </h2>
+                <p className="text-xs text-text-muted">{t('admin.term.hint')}</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <Input
+                id="academic-term-name"
+                label={t('admin.term.nameLabel')}
+                placeholder={t('admin.term.namePlaceholder')}
+                hint={t('admin.term.nameHint')}
+                maxLength={120}
+                value={currentTerm.name}
+                error={fieldError.name}
+                onChange={(event) => updateTermField({ name: event.target.value })}
+              />
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  id="academic-term-start"
+                  type="date"
+                  label={t('admin.term.startDateLabel')}
+                  value={currentTerm.startDate}
+                  onChange={(event) => updateTermField({ startDate: event.target.value })}
+                />
+                <Input
+                  id="academic-term-end"
+                  type="date"
+                  label={t('admin.term.endDateLabel')}
+                  value={currentTerm.endDate}
+                  error={fieldError.endDate}
+                  onChange={(event) => updateTermField({ endDate: event.target.value })}
+                />
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={currentTerm.isActive}
+                    onChange={(event) => updateTermField({ isActive: event.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded-xs border-border accent-primary"
+                  />
+                  <span className="min-w-0 space-y-0.5">
+                    <span className="block text-sm font-medium text-foreground">
+                      {t('admin.term.activeLabel')}
+                    </span>
+                    <span className="block text-xs text-text-muted">
+                      {t('admin.term.activeHint')}
+                    </span>
+                  </span>
+                </label>
+
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={currentTerm.isVisible}
+                    onChange={(event) => updateTermField({ isVisible: event.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded-xs border-border accent-primary"
+                  />
+                  <span className="min-w-0 space-y-0.5">
+                    <span className="block text-sm font-medium text-foreground">
+                      {t('admin.term.visibleLabel')}
+                    </span>
+                    <span className="block text-xs text-text-muted">
+                      {t('admin.term.visibleHint')}
+                    </span>
+                  </span>
+                </label>
+              </div>
             </div>
           </section>
 

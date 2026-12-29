@@ -1076,6 +1076,45 @@ func (q *Queries) LinkOAuthIdentity(ctx context.Context, arg LinkOAuthIdentityPa
 	return result.RowsAffected(), nil
 }
 
+const listActiveUserIDsForNotifications = `-- name: ListActiveUserIDsForNotifications :many
+
+SELECT id
+FROM users
+WHERE deleted_at IS NULL
+  AND is_active = TRUE
+  AND suspended = FALSE
+  AND approval_status = 'approved'
+ORDER BY id ASC
+LIMIT $2 OFFSET $1
+`
+
+type ListActiveUserIDsForNotificationsParams struct {
+	PageOffset int32 `json:"page_offset"`
+	PageLimit  int32 `json:"page_limit"`
+}
+
+// Notifications & Calendar ----------------------------------------------------
+// Active, non-suspended, approved users eligible for site-wide announcements.
+func (q *Queries) ListActiveUserIDsForNotifications(ctx context.Context, arg ListActiveUserIDsForNotificationsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveUserIDsForNotifications, arg.PageOffset, arg.PageLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDeletedUsers = `-- name: ListDeletedUsers :many
 
 SELECT u.id, u.email, u.username, u.full_name, u.deleted_at::timestamptz AS deleted_at,

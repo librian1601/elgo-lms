@@ -187,3 +187,52 @@ SET title_id        = $2,
     updated_at      = NOW()
 WHERE slug = $1
 RETURNING slug, title_id, title_en, content_html_id, content_html_en, updated_by, updated_at;
+
+-- Dynamic Academic Term settings (owned by modules/site, migration v43)
+
+-- name: GetSiteAcademicTerm :one
+SELECT academic_term_name, academic_term_start_date, academic_term_end_date,
+       academic_term_active, academic_term_visible, updated_by, updated_at
+FROM site_settings
+WHERE id = TRUE;
+
+-- name: UpsertSiteAcademicTerm :one
+INSERT INTO site_settings (
+    id, academic_term_name, academic_term_start_date, academic_term_end_date,
+    academic_term_active, academic_term_visible, metadata, updated_by, updated_at
+)
+VALUES (
+    TRUE, @academic_term_name, @academic_term_start_date, @academic_term_end_date,
+    @academic_term_active, @academic_term_visible, '{}'::jsonb, @updated_by, NOW()
+)
+ON CONFLICT (id) DO UPDATE
+SET academic_term_name       = EXCLUDED.academic_term_name,
+    academic_term_start_date = EXCLUDED.academic_term_start_date,
+    academic_term_end_date   = EXCLUDED.academic_term_end_date,
+    academic_term_active     = EXCLUDED.academic_term_active,
+    academic_term_visible    = EXCLUDED.academic_term_visible,
+    updated_by               = EXCLUDED.updated_by,
+    updated_at               = NOW()
+RETURNING academic_term_name, academic_term_start_date, academic_term_end_date,
+          academic_term_active, academic_term_visible, updated_by, updated_at;
+
+-- Calendar & Notification helper reads (owned by modules/site)
+
+-- name: ListPortalAgendaItemsInRange :many
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE deleted_at IS NULL
+  AND published = TRUE
+  AND starts_at <= @to_at::timestamptz
+  AND COALESCE(ends_at, starts_at) >= @from_at::timestamptz
+ORDER BY starts_at ASC, id ASC;
+
+-- name: GetPortalAnnouncementByID :one
+SELECT id, title, body_html, published, pinned, published_at, created_by, created_at, updated_at
+FROM portal_announcements
+WHERE id = @id AND deleted_at IS NULL;
+
+-- name: GetPortalAgendaItemByID :one
+SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
+FROM portal_agenda_items
+WHERE id = @id AND deleted_at IS NULL;

@@ -16,7 +16,11 @@ export interface AppShellProps {
 }
 
 function isWideRoute(pathname: string): boolean {
-  return pathname.startsWith('/admin') || pathname.startsWith('/my-courses')
+  return (
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/my-courses') ||
+    pathname.startsWith('/calendar')
+  )
 }
 
 export function AppShell({ contextualSidebar }: AppShellProps) {

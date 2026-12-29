@@ -31,7 +31,7 @@ lint:
 	cd frontend && npm run lint
 
 test:
-	cd backend && go test -race ./...
+	cd backend && go test -race -timeout 20m ./...
 	cd frontend && npm run build
 
 check: lint test

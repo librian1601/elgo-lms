@@ -116,6 +116,7 @@ type Cluster struct {
 	now               func() time.Time
 
 	draining  atomic.Bool
+	writeMu   sync.Mutex
 	startOnce sync.Once
 	closeOnce sync.Once
 	cancel    context.CancelFunc
@@ -270,6 +271,8 @@ func (c *Cluster) writeHeartbeat(ctx context.Context) error {
 	if c.redis == nil {
 		return nil
 	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	raw, err := json.Marshal(c.currentRecord())
 	if err != nil {
 		return fmt.Errorf("encode heartbeat: %w", err)

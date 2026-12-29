@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/cohort"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/completion"
@@ -28,6 +29,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/iam"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/imscp"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/lesson"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/notification"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/quiz"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/scorm"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/site"
@@ -176,6 +178,9 @@ var routeAccess = map[string]iam.Access{
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
 	avatarGetRoute: iam.AccessPublic,
+	// Personal RFC 5545 .ics calendar feed authenticated by SHA-256 token hash
+	// and strictly rate-limited per client IP.
+	calendarFeedICSRoute: iam.AccessPublic,
 	// What a user who must change their password may still do.
 	meRoute:       iam.AccessSession,
 	passwordRoute: iam.AccessSession,
@@ -208,6 +213,8 @@ type (
 	scormHandler          = scorm.Handler
 	h5pHandler            = h5p.Handler
 	completionHandler     = completion.Handler
+	calendarHandler       = calendar.Handler
+	notificationHandler   = notification.Handler
 	workerHandler         = worker.Handler
 	trashHandler          = trash.Handler
 )
@@ -239,6 +246,8 @@ type Server struct {
 	*scormHandler
 	*h5pHandler
 	*completionHandler
+	*calendarHandler
+	*notificationHandler
 	*workerHandler
 	*trashHandler
 	downloadHandler
@@ -256,7 +265,8 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	glossaryModule *glossary.Handler, stickyNotesModule *stickynotes.Handler, wikiModule *wiki.Handler,
 	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
 	imscpModule *imscp.Handler, scormModule *scorm.Handler, h5pModule *h5p.Handler,
-	completionModule *completion.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
+	completionModule *completion.Handler, calendarModule *calendar.Handler, notificationModule *notification.Handler,
+	workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
@@ -267,7 +277,8 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		glossaryHandler: glossaryModule, stickyNotesHandler: stickyNotesModule, wikiHandler: wikiModule,
 		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
 		imscpHandler: imscpModule, scormHandler: scormModule, h5pHandler: h5pModule,
-		completionHandler: completionModule, workerHandler: workerModule, trashHandler: trashModule,
+		completionHandler: completionModule, calendarHandler: calendarModule, notificationHandler: notificationModule,
+		workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
 }
@@ -291,6 +302,14 @@ func MountProctorSocket(router chi.Router, socket http.Handler) {
 // issueForumTicket.
 func MountForumSocket(router chi.Router, socket http.Handler) {
 	router.Method(http.MethodGet, forum.SocketRoute, socket)
+}
+
+// MountNotificationSocket registers the live personal WebSocket of
+// notifications. Like the exam socket it stays outside the Bearer middleware
+// and takes a single-use ticket from issueNotificationRealtimeTicket, binding
+// strictly to the caller's own user:<userID> room.
+func MountNotificationSocket(router chi.Router, socket http.Handler) {
+	router.Method(http.MethodGet, notification.SocketRoute, socket)
 }
 
 // Mount registers all API routes on router.

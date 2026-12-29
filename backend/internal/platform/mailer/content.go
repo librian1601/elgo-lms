@@ -244,3 +244,33 @@ func PasswordResetEmail(site Site, to, name, resetURL string, validFor time.Dura
 		},
 	})
 }
+
+// NotificationEmail formats a clean plain-text and HTML email for an in-app
+// notification when the recipient has email delivery enabled and SMTP is active.
+func NotificationEmail(site Site, to, name, title, body, actionURL string) (Message, error) {
+	subject := cleanHeader(title)
+	if subject == "" {
+		subject = fmt.Sprintf(site.pick("Notifikasi baru di %s", "New notification from %s"), site.name())
+	} else {
+		subject = fmt.Sprintf("[%s] %s", site.name(), subject)
+	}
+	before := []string{}
+	if trimmed := strings.TrimSpace(title); trimmed != "" {
+		before = append(before, trimmed)
+	}
+	if trimmed := strings.TrimSpace(body); trimmed != "" {
+		before = append(before, trimmed)
+	}
+	if len(before) == 0 {
+		before = append(before, fmt.Sprintf(site.pick(
+			"Anda memiliki pembaruan baru di %s.",
+			"You have a new update on %s."), site.name()))
+	}
+	return site.message(to, letter{
+		Subject:  subject,
+		Greeting: site.greeting(name),
+		Before:   before,
+		Action:   site.pick("Buka di portal", "Open in portal"),
+		URL:      strings.TrimSpace(actionURL),
+	})
+}
