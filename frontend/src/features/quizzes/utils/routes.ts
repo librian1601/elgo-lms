@@ -65,9 +65,9 @@ export function proctorQuizRoute(courseId: string, quizId: string): string {
 }
 
 /** The tabs of a quiz's page; `quiz` is the default and has no parameter. */
-export type QuizTab = 'quiz' | 'settings' | 'questions' | 'results'
+export type QuizTab = 'quiz' | 'settings' | 'questions' | 'results' | 'analysis'
 
-export const QUIZ_TABS: readonly QuizTab[] = ['quiz', 'settings', 'questions', 'results']
+export const QUIZ_TABS: readonly QuizTab[] = ['quiz', 'settings', 'questions', 'results', 'analysis']
 
 export function isQuizTab(value: string | null): value is QuizTab {
   return QUIZ_TABS.some((tab) => tab === value)

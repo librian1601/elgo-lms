@@ -167,3 +167,42 @@
     background-color: var(--color-text);
   }
 }
+
+/* Clean exam & report printing via window.print() (hides app chrome/nav). */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+
+  #contextual-sidebar,
+  header[data-app-topbar],
+  body > #root > div > header,
+  body > #root > div > div > aside,
+  body > #root > div > div > div > footer,
+  nav[aria-label] {
+    display: none !important;
+  }
+
+  main#app-main > div {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  table {
+    page-break-inside: auto;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+}

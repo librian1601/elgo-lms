@@ -1499,6 +1499,51 @@ func (e QuizGradingMethod) Valid() bool {
 	}
 }
 
+// Defines values for QuizReportAttemptScope.
+const (
+	ReportScopeAll       QuizReportAttemptScope = "all"
+	ReportScopeEffective QuizReportAttemptScope = "effective"
+	ReportScopeFirst     QuizReportAttemptScope = "first"
+	ReportScopeLast      QuizReportAttemptScope = "last"
+)
+
+// Valid indicates whether the value is a known member of the QuizReportAttemptScope enum.
+func (e QuizReportAttemptScope) Valid() bool {
+	switch e {
+	case ReportScopeAll:
+		return true
+	case ReportScopeEffective:
+		return true
+	case ReportScopeFirst:
+		return true
+	case ReportScopeLast:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuizReportExportFormat.
+const (
+	ReportFormatCSV  QuizReportExportFormat = "csv"
+	ReportFormatPDF  QuizReportExportFormat = "pdf"
+	ReportFormatXLSX QuizReportExportFormat = "xlsx"
+)
+
+// Valid indicates whether the value is a known member of the QuizReportExportFormat enum.
+func (e QuizReportExportFormat) Valid() bool {
+	switch e {
+	case ReportFormatCSV:
+		return true
+	case ReportFormatPDF:
+		return true
+	case ReportFormatXLSX:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuizSlotType.
 const (
 	QuizSlotFixed  QuizSlotType = "fixed"
@@ -5800,6 +5845,49 @@ type Quiz struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+// QuizAnalysisReport defines model for QuizAnalysisReport.
+type QuizAnalysisReport struct {
+	// AttemptScope Which finished non-preview attempts enter the analysis: `effective` (one per participant according to `grading_method`; for `average`, selects each participant's latest graded attempt to avoid duplicating participants in item statistics), `first`, `last`, or `all`.
+	AttemptScope      QuizReportAttemptScope `json:"attempt_scope"`
+	Categories        []QuizCategoryAnalysis `json:"categories"`
+	CourseId          openapi_types.UUID     `json:"course_id"`
+	CourseTitle       string                 `json:"course_title"`
+	EffectiveRuleNote string                 `json:"effective_rule_note"`
+	GeneratedAt       time.Time              `json:"generated_at"`
+
+	// GradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
+	GradingMethod   QuizGradingMethod     `json:"grading_method"`
+	Histogram       []QuizScoreBucket     `json:"histogram"`
+	InstitutionName string                `json:"institution_name"`
+	Items           []QuizItemAnalysis    `json:"items"`
+	QuizId          openapi_types.UUID    `json:"quiz_id"`
+	QuizTitle       string                `json:"quiz_title"`
+	Sections        []QuizSectionAnalysis `json:"sections"`
+	Summary         QuizAnalysisSummary   `json:"summary"`
+}
+
+// QuizAnalysisSummary defines model for QuizAnalysisSummary.
+type QuizAnalysisSummary struct {
+	AllSectionsPassRate    nullable.Nullable[float64] `json:"all_sections_pass_rate"`
+	AllSectionsPassedCount nullable.Nullable[int]     `json:"all_sections_passed_count"`
+	AnalyzedAttempts       int                        `json:"analyzed_attempts"`
+	AvgDurationSeconds     nullable.Nullable[float64] `json:"avg_duration_seconds"`
+	GradedAttempts         int                        `json:"graded_attempts"`
+	MaxAchievedScore       nullable.Nullable[float64] `json:"max_achieved_score"`
+	MaxScore               float64                    `json:"max_score"`
+	Mean                   nullable.Nullable[float64] `json:"mean"`
+	Median                 nullable.Nullable[float64] `json:"median"`
+	MinScore               nullable.Nullable[float64] `json:"min_score"`
+	P25                    nullable.Nullable[float64] `json:"p25"`
+	P75                    nullable.Nullable[float64] `json:"p75"`
+	PassRate               nullable.Nullable[float64] `json:"pass_rate"`
+	PassedCount            nullable.Nullable[int]     `json:"passed_count"`
+	PassingScore           nullable.Nullable[float64] `json:"passing_score"`
+	PendingGradingAttempts int                        `json:"pending_grading_attempts"`
+	StdDev                 nullable.Nullable[float64] `json:"std_dev"`
+	UniqueParticipants     int                        `json:"unique_participants"`
+}
+
 // QuizAttemptStats defines model for QuizAttemptStats.
 type QuizAttemptStats struct {
 	// AverageScore Over the graded attempts; 0 while there is none.
@@ -5818,6 +5906,15 @@ type QuizAttemptStats struct {
 
 	// MaxScore The scale of the scores, the quiz's `max_score`.
 	MaxScore float64 `json:"max_score"`
+}
+
+// QuizCategoryAnalysis defines model for QuizCategoryAnalysis.
+type QuizCategoryAnalysis struct {
+	CategoryId    nullable.Nullable[openapi_types.UUID] `json:"category_id"`
+	MeanPct       nullable.Nullable[float64]            `json:"mean_pct"`
+	Name          string                                `json:"name"`
+	QuestionCount int                                   `json:"question_count"`
+	ResponseCount int                                   `json:"response_count"`
 }
 
 // QuizDetail defines model for QuizDetail.
@@ -5879,8 +5976,55 @@ type QuizDetail struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+// QuizEssayStats defines model for QuizEssayStats.
+type QuizEssayStats struct {
+	GradedCount   int                        `json:"graded_count"`
+	MaxScore      nullable.Nullable[float64] `json:"max_score"`
+	MeanScore     nullable.Nullable[float64] `json:"mean_score"`
+	MinScore      nullable.Nullable[float64] `json:"min_score"`
+	UngradedCount int                        `json:"ungraded_count"`
+}
+
 // QuizGradingMethod How a participant's final grade is aggregated across multiple graded attempts (`highest`, `average`, `first`, or `last`). Preview attempts are always excluded.
 type QuizGradingMethod string
+
+// QuizItemAnalysis defines model for QuizItemAnalysis.
+type QuizItemAnalysis struct {
+	AnsweredCount     int                                     `json:"answered_count"`
+	CategoryId        nullable.Nullable[openapi_types.UUID]   `json:"category_id"`
+	CategoryName      string                                  `json:"category_name"`
+	CorrectCount      int                                     `json:"correct_count"`
+	DiscriminationD27 nullable.Nullable[float64]              `json:"discrimination_d27"`
+	DiscriminationR   nullable.Nullable[float64]              `json:"discrimination_r"`
+	EssayStats        nullable.Nullable[QuizEssayStats]       `json:"essay_stats"`
+	FacilityIndex     nullable.Nullable[float64]              `json:"facility_index"`
+	GradedCount       int                                     `json:"graded_count"`
+	Kind              QuestionKind                            `json:"kind"`
+	MaxPoints         float64                                 `json:"max_points"`
+	Options           []QuizOptionDistribution                `json:"options"`
+	Position          int                                     `json:"position"`
+	PromptPreview     string                                  `json:"prompt_preview"`
+	QuestionId        openapi_types.UUID                      `json:"question_id"`
+	SectionId         nullable.Nullable[openapi_types.UUID]   `json:"section_id"`
+	SectionTitle      nullable.Nullable[string]               `json:"section_title"`
+	ShortAnswerStats  nullable.Nullable[QuizShortAnswerStats] `json:"short_answer_stats"`
+	ShownCount        int                                     `json:"shown_count"`
+	UnansweredCount   int                                     `json:"unanswered_count"`
+}
+
+// QuizOptionDistribution defines model for QuizOptionDistribution.
+type QuizOptionDistribution struct {
+	AvgTotalScore nullable.Nullable[float64] `json:"avg_total_score"`
+	IsCorrect     bool                       `json:"is_correct"`
+	Label         string                     `json:"label"`
+	LowerPct      nullable.Nullable[float64] `json:"lower_pct"`
+	OptionId      string                     `json:"option_id"`
+	SelectedCount int                        `json:"selected_count"`
+	SelectedPct   float64                    `json:"selected_pct"`
+	TextPreview   string                     `json:"text_preview"`
+	UpperPct      nullable.Nullable[float64] `json:"upper_pct"`
+	Weight        nullable.Nullable[float64] `json:"weight"`
+}
 
 // QuizProctorSnapshot defines model for QuizProctorSnapshot.
 type QuizProctorSnapshot struct {
@@ -5925,6 +6069,22 @@ type QuizRandomCategory struct {
 	ParentId *openapi_types.UUID `json:"parent_id,omitempty"`
 }
 
+// QuizReportAttemptScope Which finished non-preview attempts enter the analysis: `effective` (one per participant according to `grading_method`; for `average`, selects each participant's latest graded attempt to avoid duplicating participants in item statistics), `first`, `last`, or `all`.
+type QuizReportAttemptScope string
+
+// QuizReportExportFormat defines model for QuizReportExportFormat.
+type QuizReportExportFormat string
+
+// QuizScoreBucket defines model for QuizScoreBucket.
+type QuizScoreBucket struct {
+	Count    int     `json:"count"`
+	Index    int     `json:"index"`
+	MaxPct   int     `json:"max_pct"`
+	MaxScore float64 `json:"max_score"`
+	MinPct   int     `json:"min_pct"`
+	MinScore float64 `json:"min_score"`
+}
+
 // QuizSection A sub-test, a named group of slots with a score of its own.
 type QuizSection struct {
 	// EffectiveMaxScore `max_score`, or `total_points` without one.
@@ -5948,9 +6108,42 @@ type QuizSection struct {
 	TotalPoints      float64 `json:"total_points"`
 }
 
+// QuizSectionAnalysis defines model for QuizSectionAnalysis.
+type QuizSectionAnalysis struct {
+	MaxPoints        float64                               `json:"max_points"`
+	MaxScore         nullable.Nullable[float64]            `json:"max_score"`
+	MeanPct          nullable.Nullable[float64]            `json:"mean_pct"`
+	MeanScore        nullable.Nullable[float64]            `json:"mean_score"`
+	MedianScore      nullable.Nullable[float64]            `json:"median_score"`
+	MinScore         nullable.Nullable[float64]            `json:"min_score"`
+	ParticipantCount int                                   `json:"participant_count"`
+	PassRate         nullable.Nullable[float64]            `json:"pass_rate"`
+	PassedCount      nullable.Nullable[int]                `json:"passed_count"`
+	PassingScore     nullable.Nullable[float64]            `json:"passing_score"`
+	Position         int                                   `json:"position"`
+	QuestionCount    int                                   `json:"question_count"`
+	SectionId        nullable.Nullable[openapi_types.UUID] `json:"section_id"`
+	Title            string                                `json:"title"`
+}
+
 // QuizSectionList defines model for QuizSectionList.
 type QuizSectionList struct {
 	Items []QuizSection `json:"items"`
+}
+
+// QuizShortAnswerStats defines model for QuizShortAnswerStats.
+type QuizShortAnswerStats struct {
+	CorrectCount    int                       `json:"correct_count"`
+	IncorrectCount  int                       `json:"incorrect_count"`
+	TopAnswers      []QuizShortAnswerTopEntry `json:"top_answers"`
+	UnansweredCount int                       `json:"unanswered_count"`
+}
+
+// QuizShortAnswerTopEntry defines model for QuizShortAnswerTopEntry.
+type QuizShortAnswerTopEntry struct {
+	Count     int    `json:"count"`
+	IsCorrect bool   `json:"is_correct"`
+	Text      string `json:"text"`
 }
 
 // QuizSlotInput A fixed slot gives `question_id`; a random slot gives `slot_type: random` and `random_category_id` instead.
@@ -8503,6 +8696,24 @@ type DeleteQuizAttemptParams struct {
 	ForceActive *bool `form:"force_active,omitempty" json:"force_active,omitempty"`
 }
 
+// GetQuizAnalysisReportParams defines parameters for GetQuizAnalysisReport.
+type GetQuizAnalysisReportParams struct {
+	AttemptScope *QuizReportAttemptScope `form:"attempt_scope,omitempty" json:"attempt_scope,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
+// ExportQuizReportParams defines parameters for ExportQuizReport.
+type ExportQuizReportParams struct {
+	// Format Export format (`csv`, `xlsx`, or `pdf`). Required at runtime.
+	Format       *QuizReportExportFormat `form:"format,omitempty" json:"format,omitempty"`
+	AttemptScope *QuizReportAttemptScope `form:"attempt_scope,omitempty" json:"attempt_scope,omitempty"`
+
+	// GroupId Keeps the members of one group of the course. 400 on `group_id` when it is not a live group of the course.
+	GroupId *GroupFilter `form:"group_id,omitempty" json:"group_id,omitempty"`
+}
+
 // ListScormAttemptsParams defines parameters for ListScormAttempts.
 type ListScormAttemptsParams struct {
 	Limit  *PageLimit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -9966,6 +10177,12 @@ type ServerInterface interface {
 	// RepaginateQuiz Spread the questions of a quiz over pages
 	// (POST /api/v1/quizzes/{id}/repaginate)
 	RepaginateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetQuizAnalysisReport Compute psychometric item analysis and exam report for a quiz
+	// (GET /api/v1/quizzes/{id}/reports/analysis)
+	GetQuizAnalysisReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAnalysisReportParams)
+	// ExportQuizReport Export quiz exam results and item analysis as CSV, XLSX, or PDF
+	// (GET /api/v1/quizzes/{id}/reports/export)
+	ExportQuizReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizReportParams)
 	// CreateQuizSection Add a sub-test to a quiz
 	// (POST /api/v1/quizzes/{id}/sections)
 	CreateQuizSection(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -11897,6 +12114,18 @@ func (_ Unimplemented) SetQuizQuestions(w http.ResponseWriter, r *http.Request, 
 // RepaginateQuiz Spread the questions of a quiz over pages
 // (POST /api/v1/quizzes/{id}/repaginate)
 func (_ Unimplemented) RepaginateQuiz(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetQuizAnalysisReport Compute psychometric item analysis and exam report for a quiz
+// (GET /api/v1/quizzes/{id}/reports/analysis)
+func (_ Unimplemented) GetQuizAnalysisReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAnalysisReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportQuizReport Export quiz exam results and item analysis as CSV, XLSX, or PDF
+// (GET /api/v1/quizzes/{id}/reports/export)
+func (_ Unimplemented) ExportQuizReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21223,6 +21452,129 @@ func (siw *ServerInterfaceWrapper) RepaginateQuiz(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetQuizAnalysisReport operation middleware
+func (siw *ServerInterfaceWrapper) GetQuizAnalysisReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetQuizAnalysisReportParams
+
+	// ------------- Optional query parameter "attempt_scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attempt_scope", r.URL.Query(), &params.AttemptScope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attempt_scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attempt_scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQuizAnalysisReport(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportQuizReport operation middleware
+func (siw *ServerInterfaceWrapper) ExportQuizReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportQuizReportParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "attempt_scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "attempt_scope", r.URL.Query(), &params.AttemptScope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "attempt_scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "attempt_scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group_id", r.URL.Query(), &params.GroupId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportQuizReport(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateQuizSection operation middleware
 func (siw *ServerInterfaceWrapper) CreateQuizSection(w http.ResponseWriter, r *http.Request) {
 
@@ -24190,6 +24542,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/quizzes/{id}/attempts", wrapper.StartQuizAttempt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/quizzes/{id}/reports/analysis", wrapper.GetQuizAnalysisReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/quizzes/{id}/reports/export", wrapper.ExportQuizReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/quizzes/{id}/attempts/export", wrapper.ExportQuizAttempts)
@@ -54380,6 +54738,350 @@ func (response RepaginateQuizdefaultApplicationProblemPlusJSONResponse) VisitRep
 	return err
 }
 
+type GetQuizAnalysisReportRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params GetQuizAnalysisReportParams
+}
+
+type GetQuizAnalysisReportResponseObject interface {
+	VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error
+}
+
+type GetQuizAnalysisReport200JSONResponse QuizAnalysisReport
+
+func (response GetQuizAnalysisReport200JSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAnalysisReport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAnalysisReport400ApplicationProblemPlusJSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAnalysisReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAnalysisReport401ApplicationProblemPlusJSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAnalysisReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAnalysisReport403ApplicationProblemPlusJSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAnalysisReport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetQuizAnalysisReport404ApplicationProblemPlusJSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuizAnalysisReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetQuizAnalysisReportdefaultApplicationProblemPlusJSONResponse) VisitGetQuizAnalysisReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuizReportRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ExportQuizReportParams
+}
+
+type ExportQuizReportResponseObject interface {
+	VisitExportQuizReportResponse(w http.ResponseWriter) error
+}
+
+type ExportQuizReport200ResponseHeaders struct {
+	CacheControl        *string
+	ContentDisposition  *string
+	XContentTypeOptions *string
+}
+
+type ExportQuizReport200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       ExportQuizReport200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuizReport200ApplicationpdfResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuizReport200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	Body          io.Reader
+	Headers       ExportQuizReport200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuizReport200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuizReport200TextcsvCharsetUtf8Response struct {
+	Body          io.Reader
+	Headers       ExportQuizReport200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportQuizReport200TextcsvCharsetUtf8Response) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportQuizReport400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuizReport400ApplicationProblemPlusJSONResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuizReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuizReport401ApplicationProblemPlusJSONResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuizReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuizReport403ApplicationProblemPlusJSONResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuizReport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportQuizReport404ApplicationProblemPlusJSONResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportQuizReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ExportQuizReportdefaultApplicationProblemPlusJSONResponse) VisitExportQuizReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateQuizSectionRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *CreateQuizSectionJSONRequestBody
@@ -64084,6 +64786,12 @@ type StrictServerInterface interface {
 	// RepaginateQuiz Spread the questions of a quiz over pages
 	// (POST /api/v1/quizzes/{id}/repaginate)
 	RepaginateQuiz(ctx context.Context, request RepaginateQuizRequestObject) (RepaginateQuizResponseObject, error)
+	// GetQuizAnalysisReport Compute psychometric item analysis and exam report for a quiz
+	// (GET /api/v1/quizzes/{id}/reports/analysis)
+	GetQuizAnalysisReport(ctx context.Context, request GetQuizAnalysisReportRequestObject) (GetQuizAnalysisReportResponseObject, error)
+	// ExportQuizReport Export quiz exam results and item analysis as CSV, XLSX, or PDF
+	// (GET /api/v1/quizzes/{id}/reports/export)
+	ExportQuizReport(ctx context.Context, request ExportQuizReportRequestObject) (ExportQuizReportResponseObject, error)
 	// CreateQuizSection Add a sub-test to a quiz
 	// (POST /api/v1/quizzes/{id}/sections)
 	CreateQuizSection(ctx context.Context, request CreateQuizSectionRequestObject) (CreateQuizSectionResponseObject, error)
@@ -72598,6 +73306,60 @@ func (sh *strictHandler) RepaginateQuiz(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RepaginateQuizResponseObject); ok {
 		if err := validResponse.VisitRepaginateQuizResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetQuizAnalysisReport operation middleware
+func (sh *strictHandler) GetQuizAnalysisReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params GetQuizAnalysisReportParams) {
+	var request GetQuizAnalysisReportRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetQuizAnalysisReport(ctx, request.(GetQuizAnalysisReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetQuizAnalysisReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetQuizAnalysisReportResponseObject); ok {
+		if err := validResponse.VisitGetQuizAnalysisReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportQuizReport operation middleware
+func (sh *strictHandler) ExportQuizReport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ExportQuizReportParams) {
+	var request ExportQuizReportRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportQuizReport(ctx, request.(ExportQuizReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportQuizReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportQuizReportResponseObject); ok {
+		if err := validResponse.VisitExportQuizReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -28,13 +28,24 @@ import type {
   QuestionKind,
   QuestionList,
   QuestionOption,
+  QuizAnalysisReport,
+  QuizAnalysisSummary,
   QuizAttemptStats,
+  QuizCategoryAnalysis,
   QuizDetail,
+  QuizEssayStats,
   QuizGradingMethod,
+  QuizItemAnalysis,
+  QuizOptionDistribution,
   QuizQuestion,
   QuizRandomCategory,
+  QuizReportAttemptScope,
+  QuizScoreBucket,
   QuizSection,
+  QuizSectionAnalysis,
   QuizSectionList,
+  QuizShortAnswerStats,
+  QuizShortAnswerTopEntry,
   QuizSlotType,
   RealtimeTicket,
   SavedResponse,
@@ -589,5 +600,176 @@ export function isRealtimeTicket(value: unknown): value is RealtimeTicket {
     typeof value['path'] === 'string' &&
     value['path'].startsWith('/') &&
     isStringArray(value['subprotocols'])
+  )
+}
+
+const REPORT_SCOPES: ReadonlySet<string> = new Set(['effective', 'all', 'first', 'last'])
+
+function isReportAttemptScope(value: unknown): value is QuizReportAttemptScope {
+  return typeof value === 'string' && REPORT_SCOPES.has(value)
+}
+
+function isQuizAnalysisSummary(value: unknown): value is QuizAnalysisSummary {
+  return (
+    isRecord(value) &&
+    typeof value['unique_participants'] === 'number' &&
+    typeof value['analyzed_attempts'] === 'number' &&
+    typeof value['graded_attempts'] === 'number' &&
+    typeof value['pending_grading_attempts'] === 'number' &&
+    typeof value['max_score'] === 'number' &&
+    nullable(value['passing_score'], isNumber) &&
+    nullable(value['mean'], isNumber) &&
+    nullable(value['median'], isNumber) &&
+    nullable(value['std_dev'], isNumber) &&
+    nullable(value['min_score'], isNumber) &&
+    nullable(value['max_achieved_score'], isNumber) &&
+    nullable(value['p25'], isNumber) &&
+    nullable(value['p75'], isNumber) &&
+    nullable(value['avg_duration_seconds'], isNumber) &&
+    nullable(value['passed_count'], isNumber) &&
+    nullable(value['pass_rate'], isNumber) &&
+    nullable(value['all_sections_passed_count'], isNumber) &&
+    nullable(value['all_sections_pass_rate'], isNumber)
+  )
+}
+
+function isQuizScoreBucket(value: unknown): value is QuizScoreBucket {
+  return (
+    isRecord(value) &&
+    typeof value['index'] === 'number' &&
+    typeof value['min_pct'] === 'number' &&
+    typeof value['max_pct'] === 'number' &&
+    typeof value['min_score'] === 'number' &&
+    typeof value['max_score'] === 'number' &&
+    typeof value['count'] === 'number'
+  )
+}
+
+function isQuizSectionAnalysis(value: unknown): value is QuizSectionAnalysis {
+  return (
+    isRecord(value) &&
+    nullable(value['section_id'], isString) &&
+    typeof value['title'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    typeof value['question_count'] === 'number' &&
+    typeof value['max_points'] === 'number' &&
+    nullable(value['passing_score'], isNumber) &&
+    typeof value['participant_count'] === 'number' &&
+    nullable(value['mean_score'], isNumber) &&
+    nullable(value['median_score'], isNumber) &&
+    nullable(value['min_score'], isNumber) &&
+    nullable(value['max_score'], isNumber) &&
+    nullable(value['mean_pct'], isNumber) &&
+    nullable(value['passed_count'], isNumber) &&
+    nullable(value['pass_rate'], isNumber)
+  )
+}
+
+function isQuizCategoryAnalysis(value: unknown): value is QuizCategoryAnalysis {
+  return (
+    isRecord(value) &&
+    nullable(value['category_id'], isString) &&
+    typeof value['name'] === 'string' &&
+    typeof value['question_count'] === 'number' &&
+    typeof value['response_count'] === 'number' &&
+    nullable(value['mean_pct'], isNumber)
+  )
+}
+
+function isQuizOptionDistribution(value: unknown): value is QuizOptionDistribution {
+  return (
+    isRecord(value) &&
+    typeof value['option_id'] === 'string' &&
+    typeof value['label'] === 'string' &&
+    typeof value['text_preview'] === 'string' &&
+    typeof value['is_correct'] === 'boolean' &&
+    nullable(value['weight'], isNumber) &&
+    typeof value['selected_count'] === 'number' &&
+    typeof value['selected_pct'] === 'number' &&
+    nullable(value['upper_pct'], isNumber) &&
+    nullable(value['lower_pct'], isNumber) &&
+    nullable(value['avg_total_score'], isNumber)
+  )
+}
+
+function isQuizShortAnswerTopEntry(value: unknown): value is QuizShortAnswerTopEntry {
+  return (
+    isRecord(value) &&
+    typeof value['text'] === 'string' &&
+    typeof value['count'] === 'number' &&
+    typeof value['is_correct'] === 'boolean'
+  )
+}
+
+function isQuizShortAnswerStats(value: unknown): value is QuizShortAnswerStats {
+  return (
+    isRecord(value) &&
+    typeof value['correct_count'] === 'number' &&
+    typeof value['incorrect_count'] === 'number' &&
+    typeof value['unanswered_count'] === 'number' &&
+    Array.isArray(value['top_answers']) &&
+    value['top_answers'].every(isQuizShortAnswerTopEntry)
+  )
+}
+
+function isQuizEssayStats(value: unknown): value is QuizEssayStats {
+  return (
+    isRecord(value) &&
+    typeof value['graded_count'] === 'number' &&
+    typeof value['ungraded_count'] === 'number' &&
+    nullable(value['mean_score'], isNumber) &&
+    nullable(value['min_score'], isNumber) &&
+    nullable(value['max_score'], isNumber)
+  )
+}
+
+function isQuizItemAnalysis(value: unknown): value is QuizItemAnalysis {
+  return (
+    isRecord(value) &&
+    typeof value['question_id'] === 'string' &&
+    typeof value['position'] === 'number' &&
+    nullable(value['section_id'], isString) &&
+    nullable(value['section_title'], isString) &&
+    nullable(value['category_id'], isString) &&
+    typeof value['category_name'] === 'string' &&
+    isQuestionKind(value['kind']) &&
+    typeof value['prompt_preview'] === 'string' &&
+    typeof value['max_points'] === 'number' &&
+    typeof value['shown_count'] === 'number' &&
+    typeof value['answered_count'] === 'number' &&
+    typeof value['unanswered_count'] === 'number' &&
+    typeof value['graded_count'] === 'number' &&
+    typeof value['correct_count'] === 'number' &&
+    nullable(value['facility_index'], isNumber) &&
+    nullable(value['discrimination_r'], isNumber) &&
+    nullable(value['discrimination_d27'], isNumber) &&
+    Array.isArray(value['options']) &&
+    value['options'].every(isQuizOptionDistribution) &&
+    nullable(value['short_answer_stats'], isQuizShortAnswerStats) &&
+    nullable(value['essay_stats'], isQuizEssayStats)
+  )
+}
+
+export function isQuizAnalysisReport(value: unknown): value is QuizAnalysisReport {
+  return (
+    isRecord(value) &&
+    typeof value['quiz_id'] === 'string' &&
+    typeof value['course_id'] === 'string' &&
+    typeof value['quiz_title'] === 'string' &&
+    typeof value['course_title'] === 'string' &&
+    typeof value['institution_name'] === 'string' &&
+    isQuizGradingMethod(value['grading_method']) &&
+    isReportAttemptScope(value['attempt_scope']) &&
+    typeof value['effective_rule_note'] === 'string' &&
+    typeof value['generated_at'] === 'string' &&
+    isQuizAnalysisSummary(value['summary']) &&
+    Array.isArray(value['histogram']) &&
+    value['histogram'].every(isQuizScoreBucket) &&
+    Array.isArray(value['sections']) &&
+    value['sections'].every(isQuizSectionAnalysis) &&
+    Array.isArray(value['categories']) &&
+    value['categories'].every(isQuizCategoryAnalysis) &&
+    Array.isArray(value['items']) &&
+    value['items'].every(isQuizItemAnalysis)
   )
 }
