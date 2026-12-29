@@ -3243,6 +3243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Partially update institution site settings and academic term
+         * @description Requires `system:manage` in the system context. Updates `default_locale` and/or `academic_term`, invalidates the site settings cache, and publishes `site.settings_updated` after commit.
+         */
+        patch: operations["patchAdminSiteSettings"];
+        trace?: never;
+    };
     "/api/v1/site/legal/{slug}": {
         parameters: {
             query?: never;
@@ -6323,6 +6343,190 @@ export interface paths {
         get: operations["getCourseCompletionReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List unified academic calendar events for the signed-in user
+         * @description Aggregates assignment due dates, quiz open/close windows, attendance sessions across the caller's active enrolled and managed courses (never leaking hidden or draft activities to learners), plus published portal agenda items. Defaults to the current UTC month and caps query spans at 180 days.
+         */
+        get: operations["listCalendarEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/feed-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check personal ICS calendar subscription token status
+         * @description Reports whether the caller has an active personal `.ics` token without returning the raw token.
+         */
+        get: operations["getCalendarFeedToken"];
+        put?: never;
+        /**
+         * Create or rotate the personal ICS calendar subscription token
+         * @description Generates a fresh 32-byte random token, stores only its SHA-256 hash (immediately invalidating any previous token), and returns the one-time token and feed URL.
+         */
+        post: operations["rotateCalendarFeedToken"];
+        /**
+         * Revoke the personal ICS calendar subscription token
+         * @description Immediately revokes the caller's `.ics` subscription token.
+         */
+        delete: operations["revokeCalendarFeedToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/calendar/feed/{token}.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscribe to a user's personal RFC 5545 academic calendar feed
+         * @description Public token-authenticated `.ics` feed. Verifies the SHA-256 digest of `token` and ensures the owning account is active, then renders an RFC 5545 iCalendar document covering `-30` to `+180` days. Rate-limited per client IP.
+         */
+        get: operations["getCalendarFeedICS"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List notifications for the signed-in user
+         * @description Returns keyset-paginated notifications newest first, along with the caller's live `unread_count` and optional `next_cursor`.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get unread notification count for the signed-in user */
+        get: operations["getNotificationUnreadCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a single notification as read
+         * @description Marks the caller's notification as read and broadcasts `notification.read` across the user's open sessions. Returns `404` for unknown or other users' notifications.
+         */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all notifications for the signed-in user as read */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get notification delivery preferences for the signed-in user */
+        get: operations["getNotificationPreferences"];
+        /** Update notification delivery preferences for the signed-in user */
+        put: operations["updateNotificationPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/realtime-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a single-use WebSocket ticket for live notifications
+         * @description Issues a single-use ticket for `GET /api/v1/ws/notifications`. The server binds the connection exclusively to the caller's own `user:<userId>` room.
+         */
+        post: operations["issueNotificationRealtimeTicket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10397,10 +10601,23 @@ export interface components {
             is_builtin: boolean;
             version: number;
         };
+        AcademicTermSettings: {
+            /** @description Display label of the academic term. Empty hides the banner. */
+            name: string;
+            /** @description Optional term start date (`YYYY-MM-DD`). */
+            start_date?: string | null;
+            /** @description Optional term end date (`YYYY-MM-DD`, must be >= `start_date`). */
+            end_date?: string | null;
+            /** @description Whether the academic term is currently active. */
+            is_active: boolean;
+            /** @description Whether to display the academic term badge on the home page and dashboard. */
+            is_visible: boolean;
+        };
         SiteSettings: {
             default_locale: components["schemas"]["SiteLocale"];
             /** @description Active locales supported by this server (built-in id/en plus enabled dynamic language packs). */
             readonly supported_locales: components["schemas"]["SupportedLocale"][];
+            academic_term: components["schemas"]["AcademicTermSettings"];
             /**
              * Format: date-time
              * @description When the settings were last saved. Omitted while the built-in defaults are in effect.
@@ -10409,6 +10626,11 @@ export interface components {
         };
         UpdateSiteSettingsRequest: {
             default_locale: components["schemas"]["SiteLocale"];
+            academic_term?: components["schemas"]["AcademicTermSettings"];
+        };
+        PatchAdminSiteSettingsRequest: {
+            default_locale?: components["schemas"]["SiteLocale"];
+            academic_term?: components["schemas"]["AcademicTermSettings"];
         };
         /** @enum {string} */
         LegalPageSlug: "privacy" | "terms";
@@ -12070,6 +12292,110 @@ export interface components {
             limit: number;
             offset: number;
             stats: components["schemas"]["H5pResultStats"];
+        };
+        /** @enum {string} */
+        CalendarEventSourceType: "assignment_due" | "quiz_open" | "quiz_close" | "attendance_session" | "portal_agenda";
+        CalendarEvent: {
+            id: string;
+            source_type: components["schemas"]["CalendarEventSourceType"];
+            title: string;
+            description: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            all_day: boolean;
+            /** Format: uuid */
+            course_id?: string;
+            course_title?: string;
+            /** Format: uuid */
+            activity_id?: string;
+            link_url: string;
+        };
+        CalendarCourseOption: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+        };
+        CalendarEventList: {
+            /** @description Effective inclusive start date (`YYYY-MM-DD`). */
+            from: string;
+            /** @description Effective inclusive end date (`YYYY-MM-DD`). */
+            to: string;
+            items: components["schemas"]["CalendarEvent"][];
+            /** @description Accessible courses that the caller can filter by. */
+            courses: components["schemas"]["CalendarCourseOption"][];
+        };
+        CalendarFeedTokenStatus: {
+            has_token: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        CalendarFeedTokenIssued: {
+            /** @description One-time raw token; stored only as a SHA-256 digest on the server. */
+            token: string;
+            /** @description Relative API path to the personal RFC 5545 `.ics` subscription feed. */
+            feed_url: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @enum {string} */
+        NotificationCategory: "assignment" | "quiz" | "grade" | "announcement" | "enrollment" | "system";
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["NotificationCategory"];
+            event_type: string;
+            title: string;
+            body: string;
+            link_url: string;
+            metadata: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            read_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            /** Format: int64 */
+            unread_count: number;
+            next_cursor?: string;
+        };
+        NotificationUnreadCount: {
+            /** Format: int64 */
+            unread_count: number;
+        };
+        MarkAllNotificationsReadResponse: {
+            /** Format: int64 */
+            updated_count: number;
+            /** Format: int64 */
+            unread_count: number;
+        };
+        NotificationPreference: {
+            category: components["schemas"]["NotificationCategory"];
+            in_app_enabled: boolean;
+            email_enabled: boolean;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        NotificationPreferencesResponse: {
+            items: components["schemas"]["NotificationPreference"][];
+            /** @description Whether the site currently has SMTP enabled for email notification delivery. */
+            smtp_enabled: boolean;
+        };
+        UpdateNotificationPreferencesRequest: {
+            items: {
+                category: components["schemas"]["NotificationCategory"];
+                in_app_enabled: boolean;
+                email_enabled: boolean;
+            }[];
         };
     };
     responses: {
@@ -17707,6 +18033,36 @@ export interface operations {
             default: components["responses"]["UnexpectedError"];
         };
     };
+    patchAdminSiteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchAdminSiteSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The saved site settings */
+            200: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
     getLegalPage: {
         parameters: {
             query?: never;
@@ -23061,6 +23417,298 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listCalendarEvents: {
+        parameters: {
+            query?: {
+                /** @description Inclusive start date in `YYYY-MM-DD` format (UTC). */
+                from?: string;
+                /** @description Inclusive end date in `YYYY-MM-DD` format (UTC). Must be within 180 days of `from`. */
+                to?: string;
+                /** @description Optional course UUID filter. */
+                course_id?: string;
+                /** @description Optional comma-separated list of source types (`assignment_due,quiz_open,quiz_close,attendance_session,portal_agenda`). */
+                types?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chronologically ordered calendar events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEventList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCalendarFeedToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feed token metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarFeedTokenStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    rotateCalendarFeedToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Newly generated personal feed token and URL */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarFeedTokenIssued"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    revokeCalendarFeedToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token revoked */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getCalendarFeedICS: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description RFC 5545 iCalendar feed */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar; charset=utf-8": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                unread_only?: boolean;
+                category?: components["schemas"]["NotificationCategory"];
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getNotificationUnreadCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current unread notification count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationUnreadCount"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notification marked as read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Count of newly marked notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllNotificationsReadResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Per-category in-app and email preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    updateNotificationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationPreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved notification preferences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    issueNotificationRealtimeTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single-use WebSocket ticket */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RealtimeTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             default: components["responses"]["UnexpectedError"];
         };
     };

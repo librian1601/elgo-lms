@@ -898,3 +898,15 @@ ORDER BY attempt_id ASC, question_id ASC;
 SELECT id, name
 FROM question_categories
 WHERE id = ANY(@ids::uuid[]);
+
+-- Calendar --------------------------------------------------------------------
+
+-- name: ListQuizzesForCalendar :many
+SELECT activity_id, instructions, open_at, close_at
+FROM quizzes
+WHERE activity_id = ANY(@activity_ids::uuid[])
+  AND (
+      (open_at IS NOT NULL AND open_at >= @from_at::timestamptz AND open_at <= @to_at::timestamptz)
+      OR (close_at IS NOT NULL AND close_at >= @from_at::timestamptz AND close_at <= @to_at::timestamptz)
+  )
+ORDER BY COALESCE(open_at, close_at) ASC, activity_id ASC;

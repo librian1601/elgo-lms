@@ -1,8 +1,17 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router'
+import { useAuthStore } from '../../../core/auth/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import type { TranslationKey } from '../../../core/i18n/index.ts'
 import type { WidgetComponentProps } from '../../../core/widgets/widgetRegistry.ts'
+import { useCalendarEventsQuery } from '../../../features/calendar/hooks/useCalendarQueries.ts'
+import {
+  groupCalendarEventsByDate,
+  monthGridRange,
+  toDateKeyFromParts,
+} from '../../../features/calendar/utils/calendarUtils.ts'
+import { resolveSafeInternalLink } from '../../../features/notifications/utils/notificationUtils.ts'
 import { usePortalAgendaQuery } from '../../../features/portal/hooks/usePortalQueries.ts'
 import { groupAgendaByLocalDate } from '../../../features/portal/utils/portalDraft.ts'
 import { cn } from '../../ui/cn.ts'
@@ -24,10 +33,11 @@ interface MonthCursor {
   readonly month: number
 }
 
-function toDateKey(year: number, monthIndex: number, day: number): string {
-  const mm = String(monthIndex + 1).padStart(2, '0')
-  const dd = String(day).padStart(2, '0')
-  return `${year}-${mm}-${dd}`
+interface MiniCalendarEntry {
+  readonly id: string
+  readonly title: string
+  readonly subtitle: string
+  readonly linkUrl: string | null
 }
 
 function getTodayParts(): {
@@ -44,7 +54,7 @@ function getTodayParts(): {
     year,
     month,
     day,
-    key: toDateKey(year, month, day),
+    key: toDateKeyFromParts(year, month, day),
   }
 }
 
@@ -64,21 +74,58 @@ function buildMonthGrid(year: number, month: number): readonly (number | null)[]
   return cells
 }
 
-export function MiniAcademicCalendar() {
-  const { t, formatDate } = useI18n()
-  const today = useMemo(() => getTodayParts(), [])
-  const agendaQuery = usePortalAgendaQuery(CALENDAR_AGENDA_PARAMS)
+export interface MiniAcademicCalendarProps {
+  readonly onNavigate?: () => void
+}
 
-  const agendaByDate = useMemo(
-    () => groupAgendaByLocalDate(agendaQuery.data?.items ?? []),
-    [agendaQuery.data?.items],
-  )
+export function MiniAcademicCalendar({ onNavigate }: MiniAcademicCalendarProps = {}) {
+  const { t, formatDate } = useI18n()
+  const status = useAuthStore((state) => state.status)
+  const isAuthenticated = status === 'authenticated'
+  const today = useMemo(() => getTodayParts(), [])
 
   const [cursor, setCursor] = useState<MonthCursor>(() => ({
     year: today.year,
     month: today.month,
   }))
   const [selectedKey, setSelectedKey] = useState<string>(() => today.key)
+
+  const range = useMemo(() => monthGridRange(cursor.year, cursor.month), [cursor.month, cursor.year])
+  const calendarQuery = useCalendarEventsQuery(range, isAuthenticated)
+  const portalAgendaQuery = usePortalAgendaQuery(CALENDAR_AGENDA_PARAMS, !isAuthenticated)
+
+  const entriesByDate = useMemo<ReadonlyMap<string, readonly MiniCalendarEntry[]>>(() => {
+    if (isAuthenticated) {
+      const grouped = groupCalendarEventsByDate(calendarQuery.data?.items ?? [])
+      const out = new Map<string, readonly MiniCalendarEntry[]>()
+      for (const [key, list] of grouped.entries()) {
+        out.set(
+          key,
+          list.map((ev) => ({
+            id: ev.id,
+            title: ev.title,
+            subtitle: ev.course_title ?? '',
+            linkUrl: resolveSafeInternalLink(ev.link_url),
+          })),
+        )
+      }
+      return out
+    }
+    const grouped = groupAgendaByLocalDate(portalAgendaQuery.data?.items ?? [])
+    const out = new Map<string, readonly MiniCalendarEntry[]>()
+    for (const [key, list] of grouped.entries()) {
+      out.set(
+        key,
+        list.map((item) => ({
+          id: item.id,
+          title: item.title,
+          subtitle: item.location,
+          linkUrl: '/#pengumuman',
+        })),
+      )
+    }
+    return out
+  }, [calendarQuery.data?.items, isAuthenticated, portalAgendaQuery.data?.items])
 
   const monthLabel = useMemo(
     () =>
@@ -125,12 +172,22 @@ export function MiniAcademicCalendar() {
     [formatDate, selectedKey],
   )
 
-  const selectedItems = agendaByDate.get(selectedKey) ?? []
+  const selectedItems = entriesByDate.get(selectedKey) ?? []
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-foreground">{monthLabel}</p>
+        {isAuthenticated ? (
+          <Link
+            to="/calendar"
+            onClick={onNavigate}
+            className="text-sm font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {monthLabel}
+          </Link>
+        ) : (
+          <p className="text-sm font-medium text-foreground">{monthLabel}</p>
+        )}
 
         <div className="flex items-center gap-1">
           {!isViewingCurrentMonth && (
@@ -177,10 +234,10 @@ export function MiniAcademicCalendar() {
             return <div key={`empty-${cursor.year}-${cursor.month}-${index}`} aria-hidden="true" />
           }
 
-          const dateKey = toDateKey(cursor.year, cursor.month, day)
+          const dateKey = toDateKeyFromParts(cursor.year, cursor.month, day)
           const isToday = dateKey === today.key
           const isSelected = dateKey === selectedKey
-          const dayItems = agendaByDate.get(dateKey)
+          const dayItems = entriesByDate.get(dateKey)
           const hasEvents = dayItems !== undefined && dayItems.length > 0
 
           return (
@@ -217,25 +274,50 @@ export function MiniAcademicCalendar() {
         })}
       </div>
 
-      <div className="border-t border-border pt-2.5 text-xs">
+      <div className="space-y-2 border-t border-border pt-2.5 text-xs">
         <p className="font-medium text-foreground">{selectedDateLabel}</p>
         {selectedItems.length === 0 ? (
-          <p className="mt-0.5 text-text-muted">{t('calendar.noDeadlines')}</p>
+          <p className="text-text-muted">{t('calendar.noDeadlines')}</p>
         ) : (
-          <ul className="mt-1 space-y-1">
-            {selectedItems.map((item) => (
-              <li key={item.id} className="text-text-muted">
-                <span className="font-medium text-foreground">{item.title}</span>
-                {item.location !== '' && <span> · {item.location}</span>}
+          <ul className="space-y-1">
+            {selectedItems.slice(0, 4).map((item) => (
+              <li key={item.id} className="truncate text-text-muted">
+                {item.linkUrl !== null ? (
+                  <Link
+                    to={item.linkUrl}
+                    onClick={onNavigate}
+                    className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                  >
+                    {item.title}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-foreground">{item.title}</span>
+                )}
+                {item.subtitle !== '' && <span> · {item.subtitle}</span>}
               </li>
             ))}
           </ul>
+        )}
+        {isAuthenticated && (
+          <div className="border-t border-border pt-2.5">
+            <Link
+              to="/calendar"
+              onClick={onNavigate}
+              className="group inline-flex w-full items-center justify-between rounded-sm px-2 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span>{t('calendar.openCalendar')}</span>
+              <ArrowRight
+                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
         )}
       </div>
     </div>
   )
 }
 
-export function MiniAcademicCalendarWidget(_props: WidgetComponentProps) {
-  return <MiniAcademicCalendar />
+export function MiniAcademicCalendarWidget({ onNavigate }: WidgetComponentProps) {
+  return <MiniAcademicCalendar onNavigate={onNavigate} />
 }

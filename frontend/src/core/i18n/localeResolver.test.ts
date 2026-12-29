@@ -7,6 +7,7 @@ import {
   resolveEffectiveLocale,
   resolveSiteLocale,
 } from './localeResolver.ts'
+import { DEFAULT_ACADEMIC_TERM } from './storage.ts'
 
 const BUILTIN_ID: SupportedLocale = {
   code: 'id',
@@ -41,16 +42,19 @@ const PACK_AR: SupportedLocale = {
 const SITE_ID_DEFAULT: SiteSettings = {
   default_locale: 'id',
   supported_locales: [BUILTIN_ID, BUILTIN_EN],
+  academic_term: DEFAULT_ACADEMIC_TERM,
 }
 
 const SITE_EN_DEFAULT: SiteSettings = {
   default_locale: 'en',
   supported_locales: [BUILTIN_ID, BUILTIN_EN],
+  academic_term: DEFAULT_ACADEMIC_TERM,
 }
 
 const SITE_WITH_AR: SiteSettings = {
   default_locale: 'id',
   supported_locales: [BUILTIN_ID, BUILTIN_EN, PACK_AR],
+  academic_term: DEFAULT_ACADEMIC_TERM,
 }
 
 function makeUser(preferredLanguage?: string): MeResponse {
@@ -140,6 +144,7 @@ describe('resolveEffectiveLocale priority order', () => {
     const idOnlySite: SiteSettings = {
       default_locale: 'id',
       supported_locales: [BUILTIN_ID],
+      academic_term: DEFAULT_ACADEMIC_TERM,
     }
     assert.equal(
       resolveEffectiveLocale({
@@ -169,6 +174,7 @@ describe('resolveEffectiveLocale priority order', () => {
       resolveSiteLocale({
         default_locale: 'en',
         supported_locales: [BUILTIN_ID],
+        academic_term: DEFAULT_ACADEMIC_TERM,
       }),
       'id',
     )

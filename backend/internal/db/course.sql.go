@@ -1223,6 +1223,35 @@ func (q *Queries) GetSection(ctx context.Context, arg GetSectionParams) (GetSect
 	return i, err
 }
 
+const listActiveCourseParticipantIDs = `-- name: ListActiveCourseParticipantIDs :many
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = $1 AND e.status = 'active'
+ORDER BY e.created_at ASC, e.user_id ASC
+`
+
+// Active enrolled users (students + teaching staff) of a live course.
+func (q *Queries) ListActiveCourseParticipantIDs(ctx context.Context, courseID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listActiveCourseParticipantIDs, courseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveStudentIDs = `-- name: ListActiveStudentIDs :many
 SELECT e.user_id
 FROM enrollments e
@@ -1278,6 +1307,67 @@ func (q *Queries) ListActivelyEnrolledAmong(ctx context.Context, arg ListActivel
 			return nil, err
 		}
 		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCalendarCoursesForUser = `-- name: ListCalendarCoursesForUser :many
+
+SELECT c.id, c.code, c.title, c.visible, c.created_by
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      c.created_by = $1
+      OR c.id = ANY($2::uuid[])
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = $1 AND e.status = 'active'
+          )
+      )
+  )
+ORDER BY c.title ASC, c.id ASC
+`
+
+type ListCalendarCoursesForUserParams struct {
+	UserID            uuid.UUID   `json:"user_id"`
+	TeachingCourseIds []uuid.UUID `json:"teaching_course_ids"`
+}
+
+type ListCalendarCoursesForUserRow struct {
+	ID        uuid.UUID `json:"id"`
+	Code      string    `json:"code"`
+	Title     string    `json:"title"`
+	Visible   bool      `json:"visible"`
+	CreatedBy uuid.UUID `json:"created_by"`
+}
+
+// Calendar & Notifications ----------------------------------------------------
+// Every live course the user created, holds direct course:edit on, or has an
+// active enrolment in (visible courses only for non-editing learners).
+func (q *Queries) ListCalendarCoursesForUser(ctx context.Context, arg ListCalendarCoursesForUserParams) ([]ListCalendarCoursesForUserRow, error) {
+	rows, err := q.db.Query(ctx, listCalendarCoursesForUser, arg.UserID, arg.TeachingCourseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCalendarCoursesForUserRow{}
+	for rows.Next() {
+		var i ListCalendarCoursesForUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Title,
+			&i.Visible,
+			&i.CreatedBy,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -2716,6 +2806,39 @@ func (q *Queries) ListUserCourseGroupIDs(ctx context.Context, arg ListUserCourse
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleSectionIDsByCourses = `-- name: ListVisibleSectionIDsByCourses :many
+SELECT id, course_id
+FROM course_sections
+WHERE course_id = ANY($1::uuid[])
+  AND deleted_at IS NULL
+  AND is_visible = TRUE
+`
+
+type ListVisibleSectionIDsByCoursesRow struct {
+	ID       uuid.UUID `json:"id"`
+	CourseID uuid.UUID `json:"course_id"`
+}
+
+func (q *Queries) ListVisibleSectionIDsByCourses(ctx context.Context, courseIds []uuid.UUID) ([]ListVisibleSectionIDsByCoursesRow, error) {
+	rows, err := q.db.Query(ctx, listVisibleSectionIDsByCourses, courseIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleSectionIDsByCoursesRow{}
+	for rows.Next() {
+		var i ListVisibleSectionIDsByCoursesRow
+		if err := rows.Scan(&i.ID, &i.CourseID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

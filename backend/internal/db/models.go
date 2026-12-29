@@ -243,6 +243,14 @@ type BackgroundJob struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 }
 
+type CalendarFeedToken struct {
+	UserID    uuid.UUID `json:"user_id"`
+	TokenHash string    `json:"token_hash"`
+	Metadata  []byte    `json:"metadata"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 type Capability struct {
 	ID          uuid.UUID `json:"id"`
 	Key         string    `json:"key"`
@@ -823,6 +831,28 @@ type LessonSetting struct {
 	UpdatedAt     time.Time  `json:"updated_at"`
 }
 
+type Notification struct {
+	ID        uuid.UUID  `json:"id"`
+	UserID    uuid.UUID  `json:"user_id"`
+	Category  string     `json:"category"`
+	EventType string     `json:"event_type"`
+	Title     string     `json:"title"`
+	Body      string     `json:"body"`
+	LinkUrl   string     `json:"link_url"`
+	Metadata  []byte     `json:"metadata"`
+	ReadAt    *time.Time `json:"read_at"`
+	CreatedAt time.Time  `json:"created_at"`
+}
+
+type NotificationPreference struct {
+	UserID       uuid.UUID `json:"user_id"`
+	Category     string    `json:"category"`
+	InAppEnabled bool      `json:"in_app_enabled"`
+	EmailEnabled bool      `json:"email_enabled"`
+	Metadata     []byte    `json:"metadata"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
 type PasswordResetToken struct {
 	ID        uuid.UUID  `json:"id"`
 	UserID    uuid.UUID  `json:"user_id"`
@@ -1094,6 +1124,19 @@ type SiteLegalPage struct {
 	UpdatedBy     *uuid.UUID `json:"updated_by"`
 	UpdatedAt     time.Time  `json:"updated_at"`
 	Metadata      []byte     `json:"metadata"`
+}
+
+type SiteSetting struct {
+	ID                    bool        `json:"id"`
+	AcademicTermName      string      `json:"academic_term_name"`
+	AcademicTermStartDate pgtype.Date `json:"academic_term_start_date"`
+	AcademicTermEndDate   pgtype.Date `json:"academic_term_end_date"`
+	AcademicTermActive    bool        `json:"academic_term_active"`
+	AcademicTermVisible   bool        `json:"academic_term_visible"`
+	Metadata              []byte      `json:"metadata"`
+	UpdatedBy             *uuid.UUID  `json:"updated_by"`
+	CreatedAt             time.Time   `json:"created_at"`
+	UpdatedAt             time.Time   `json:"updated_at"`
 }
 
 type SmtpSetting struct {

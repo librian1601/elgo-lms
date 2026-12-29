@@ -931,3 +931,39 @@ WHERE id = ANY(@ids::uuid[]) AND image_storage_key IS NOT NULL;
 SELECT DISTINCT created_by
 FROM courses
 WHERE created_by = ANY(@user_ids::uuid[]);
+
+-- Calendar & Notifications ----------------------------------------------------
+
+-- name: ListCalendarCoursesForUser :many
+-- Every live course the user created, holds direct course:edit on, or has an
+-- active enrolment in (visible courses only for non-editing learners).
+SELECT c.id, c.code, c.title, c.visible, c.created_by
+FROM courses c
+WHERE c.deleted_at IS NULL
+  AND (
+      c.created_by = @user_id
+      OR c.id = ANY(@teaching_course_ids::uuid[])
+      OR (
+          c.visible = TRUE
+          AND EXISTS (
+              SELECT 1 FROM enrollments e
+              WHERE e.course_id = c.id AND e.user_id = @user_id AND e.status = 'active'
+          )
+      )
+  )
+ORDER BY c.title ASC, c.id ASC;
+
+-- name: ListVisibleSectionIDsByCourses :many
+SELECT id, course_id
+FROM course_sections
+WHERE course_id = ANY(@course_ids::uuid[])
+  AND deleted_at IS NULL
+  AND is_visible = TRUE;
+
+-- name: ListActiveCourseParticipantIDs :many
+-- Active enrolled users (students + teaching staff) of a live course.
+SELECT e.user_id
+FROM enrollments e
+JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
+WHERE e.course_id = @course_id AND e.status = 'active'
+ORDER BY e.created_at ASC, e.user_id ASC;

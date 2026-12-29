@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { KeyRound, ShieldCheck } from 'lucide-react'
+import { Bell, KeyRound, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import type { AuthMethod, UserDetail } from '../../../api/types.ts'
@@ -182,6 +182,20 @@ function AccountForm({ user, initial, serverInitial, breadcrumbs }: AccountFormP
             description={t('account.profile.readOnlyHint')}
           >
             <AccountFacts user={user} />
+          </FormSection>
+
+          <FormSection
+            title={t('notifications.profileSectionTitle')}
+            description={t('notifications.profileSectionDesc')}
+            divided
+          >
+            <Link
+              to="/notifications?tab=preferences"
+              className={buttonClassName('secondary', 'md')}
+            >
+              <Bell className="h-4 w-4" aria-hidden="true" />
+              <span>{t('notifications.manageFromProfile')}</span>
+            </Link>
           </FormSection>
 
           <FormSection title={t('userForm.sectionGeneral')} divided>

@@ -86,3 +86,12 @@ VALUES ($1, $2, $3, $4, '', $5, $6, TRUE)
 ON CONFLICT (session_id, user_id) DO NOTHING
 RETURNING id, session_id, user_id, status, remarks, marked_by, marked_at, self_marked;
 
+-- name: ListAttendanceSessionsForCalendar :many
+SELECT id, activity_id, title, description, starts_at, ends_at
+FROM attendance_sessions
+WHERE activity_id = ANY(@activity_ids::uuid[])
+  AND deleted_at IS NULL
+  AND starts_at <= @to_at::timestamptz
+  AND ends_at >= @from_at::timestamptz
+ORDER BY starts_at ASC, id ASC;
+

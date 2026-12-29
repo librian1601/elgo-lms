@@ -2,6 +2,7 @@ import { ArrowRight, BookOpen, CalendarDays, Compass, Plus, Users } from 'lucide
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { CampusStudyDoodle, WelcomeDeskDoodle } from '../../../components/illustrations/index.ts'
+import { AcademicTermBadge } from '../../../components/layout/AcademicTermBadge.tsx'
 import { useReturnToState } from '../../../components/layout/formPageNavigation.ts'
 import { MiniAcademicCalendar } from '../../../components/layout/widgets/MiniAcademicCalendarWidget.tsx'
 import { StatusIndicator, buttonClassName } from '../../../components/ui/index.ts'
@@ -46,7 +47,9 @@ export function DashboardPage() {
   const canManageCategories = useHasCapability('category:manage')
   const canCreateCourse = useCanCreateCourse()
   const { mode } = useTheme()
-  const { t, locale, formatDate, formatNumber } = useI18n()
+  const { t, locale, formatDate, formatNumber, siteSettings } = useI18n()
+  const hasVisibleTerm =
+    siteSettings.academic_term.is_visible && siteSettings.academic_term.name.trim() !== ''
 
   const returnTo = useReturnToState()
 
@@ -115,10 +118,14 @@ export function DashboardPage() {
                   /
                 </span>
                 <span>{primaryRole}</span>
-                <span aria-hidden="true" className="text-border">
-                  /
-                </span>
-                <span>{t('home.semesterLabel')}</span>
+                {hasVisibleTerm && (
+                  <>
+                    <span aria-hidden="true" className="text-border">
+                      /
+                    </span>
+                    <AcademicTermBadge variant="inline" />
+                  </>
+                )}
               </div>
 
               <div className="space-y-1">
@@ -204,6 +211,11 @@ export function DashboardPage() {
               <span>{t('dashboard.openMyCourses')}</span>
             </Link>
 
+            <Link to="/calendar" className={buttonClassName('ghost', 'md', 'xl:hidden')}>
+              <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
+              <span>{t('dashboard.calendarTitle')}</span>
+            </Link>
+
             {canReadUsers && (
               <Link to="/admin/users" className={buttonClassName('ghost')}>
                 <Users className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -234,9 +246,14 @@ export function DashboardPage() {
           </div>
 
           <div className="space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
-              <span>{t('dashboard.calendarTitle')}</span>
+            <h2 className="text-sm font-semibold text-foreground">
+              <Link
+                to="/calendar"
+                className="inline-flex items-center gap-2 rounded-sm transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <CalendarDays className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>{t('dashboard.calendarTitle')}</span>
+              </Link>
             </h2>
             <MiniAcademicCalendar />
           </div>

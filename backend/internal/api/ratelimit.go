@@ -64,6 +64,7 @@ const (
 	oidcStartRoute               = "GET /api/v1/auth/oidc/start"
 	casStartRoute                = "GET /api/v1/auth/cas/start"
 	ldapLoginRoute               = "POST /api/v1/auth/ldap/login"
+	calendarFeedICSRoute         = "GET /api/v1/calendar/feed/{token}.ics"
 )
 
 // oauthStartsPerLogin is how many attempts to sign in with Google one address
@@ -131,9 +132,11 @@ type RateLimits struct {
 	// OAuthStart counts per client address (Google, OIDC, CAS starts).
 	OAuthStart ratelimit.Rule
 	// LdapLogin counts per client address + username; LdapLoginIP caps spraying per IP.
-	LdapLogin      ratelimit.Rule
-	LdapLoginIP    ratelimit.Rule
-	TrustedProxies []netip.Prefix
+	LdapLogin   ratelimit.Rule
+	LdapLoginIP ratelimit.Rule
+	// CalendarFeedICS caps public personal .ics feed polling/token probing per IP.
+	CalendarFeedICS ratelimit.Rule
+	TrustedProxies  []netip.Prefix
 }
 
 // NewRateLimits limits logins per client address and login name, password
@@ -190,6 +193,7 @@ func NewRateLimits(limiter *ratelimit.Limiter, loginsPerMinute, enrolmentsPerMin
 		OAuthStart:              ratelimit.PerMinute("oauth_start", loginsPerMinute*oauthStartsPerLogin),
 		LdapLogin:               ratelimit.PerMinute("ldap_login", loginsPerMinute),
 		LdapLoginIP:             ratelimit.PerMinute("ldap_login_ip", loginsPerMinute*3),
+		CalendarFeedICS:         ratelimit.PerMinute("calendar_feed_ics", loginsPerMinute*3),
 		TrustedProxies:          trustedProxies,
 	}
 }
@@ -258,6 +262,8 @@ func (l RateLimits) check(r *http.Request) error {
 		return l.Limiter.Allow(r.Context(), l.ForgotPasswordTo, loginKey("", request.Email))
 	case resetPasswordRoute:
 		return l.Limiter.Allow(r.Context(), l.ResetPassword, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
+	case calendarFeedICSRoute:
+		return l.Limiter.Allow(r.Context(), l.CalendarFeedICS, loginKey(httpserver.ClientIP(r, l.TrustedProxies), ""))
 	case passwordRoute:
 		// A stolen session must not try current passwords quickly.
 		userID, signedIn := authctx.UserID(r.Context())

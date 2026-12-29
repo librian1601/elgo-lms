@@ -43,8 +43,25 @@ export type SiteLocale = components['schemas']['SiteLocale']
 export type BuiltinLocale = 'id' | 'en'
 export type TextDirection = components['schemas']['TextDirection']
 export type SupportedLocale = components['schemas']['SupportedLocale']
+export type AcademicTermSettings = components['schemas']['AcademicTermSettings']
 export type SiteSettings = components['schemas']['SiteSettings']
 export type UpdateSiteSettingsRequest = components['schemas']['UpdateSiteSettingsRequest']
+export type PatchAdminSiteSettingsRequest = components['schemas']['PatchAdminSiteSettingsRequest']
+export type CalendarEventSourceType = components['schemas']['CalendarEventSourceType']
+export type CalendarEvent = components['schemas']['CalendarEvent']
+export type CalendarCourseOption = components['schemas']['CalendarCourseOption']
+export type CalendarEventList = components['schemas']['CalendarEventList']
+export type CalendarFeedTokenStatus = components['schemas']['CalendarFeedTokenStatus']
+export type CalendarFeedTokenIssued = components['schemas']['CalendarFeedTokenIssued']
+export type NotificationCategory = components['schemas']['NotificationCategory']
+export type NotificationItem = components['schemas']['Notification']
+export type NotificationList = components['schemas']['NotificationList']
+export type NotificationUnreadCount = components['schemas']['NotificationUnreadCount']
+export type MarkAllNotificationsReadResponse = components['schemas']['MarkAllNotificationsReadResponse']
+export type NotificationPreference = components['schemas']['NotificationPreference']
+export type NotificationPreferencesResponse = components['schemas']['NotificationPreferencesResponse']
+export type UpdateNotificationPreferencesRequest = components['schemas']['UpdateNotificationPreferencesRequest']
+export type RealtimeTicket = components['schemas']['RealtimeTicket']
 export type LanguageBundle = components['schemas']['LanguageBundle']
 export type LanguagePackSummary = components['schemas']['LanguagePackSummary']
 export type LanguagePackList = components['schemas']['LanguagePackList']
@@ -366,6 +383,21 @@ export function isSupportedLocale(value: unknown): value is SupportedLocale {
   )
 }
 
+export function isAcademicTermSettings(value: unknown): value is AcademicTermSettings {
+  if (!isRecord(value)) {
+    return false
+  }
+  const startDate = value['start_date']
+  const endDate = value['end_date']
+  return (
+    typeof value['name'] === 'string' &&
+    (startDate === undefined || startDate === null || typeof startDate === 'string') &&
+    (endDate === undefined || endDate === null || typeof endDate === 'string') &&
+    typeof value['is_active'] === 'boolean' &&
+    typeof value['is_visible'] === 'boolean'
+  )
+}
+
 export function isSiteSettings(value: unknown): value is SiteSettings {
   if (!isRecord(value)) {
     return false
@@ -376,6 +408,7 @@ export function isSiteSettings(value: unknown): value is SiteSettings {
     Array.isArray(value['supported_locales']) &&
     value['supported_locales'].length > 0 &&
     value['supported_locales'].every(isSupportedLocale) &&
+    isAcademicTermSettings(value['academic_term']) &&
     (updatedAt === undefined || typeof updatedAt === 'string')
   )
 }

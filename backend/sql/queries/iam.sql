@@ -728,3 +728,16 @@ WHERE provider = @provider AND provider_subject = @provider_subject AND provider
 SELECT EXISTS (
     SELECT 1 FROM user_oauth_identities WHERE user_id = @user_id AND provider = @provider
 ) AS linked;
+
+-- Notifications & Calendar ----------------------------------------------------
+
+-- name: ListActiveUserIDsForNotifications :many
+-- Active, non-suspended, approved users eligible for site-wide announcements.
+SELECT id
+FROM users
+WHERE deleted_at IS NULL
+  AND is_active = TRUE
+  AND suspended = FALSE
+  AND approval_status = 'approved'
+ORDER BY id ASC
+LIMIT @page_limit OFFSET @page_offset;
