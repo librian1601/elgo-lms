@@ -98,10 +98,11 @@ const (
 	adminLanguageUpsertRoute   = "PUT /api/v1/admin/languages/{code}"
 	meRoute                    = "GET /api/v1/auth/me"
 	// Emptying the recycle bin purges and deletes files one item at a time.
-	emptyTrashRoute    = "POST /api/v1/admin/trash/empty"
-	courseCloneRoute   = "POST /api/v1/courses/{id}/clone"
-	courseBackupRoute  = "POST /api/v1/courses/{id}/backup"
-	courseRestoreRoute = "POST /api/v1/courses/restore"
+	emptyTrashRoute       = "POST /api/v1/admin/trash/empty"
+	courseCloneRoute      = "POST /api/v1/courses/{id}/clone"
+	courseBackupRoute     = "POST /api/v1/courses/{id}/backup"
+	courseRestoreRoute    = "POST /api/v1/courses/restore"
+	quizReportExportRoute = "GET /api/v1/quizzes/{id}/reports/export"
 )
 
 // acceptsFile reports whether the route receives an uploaded file.
@@ -359,7 +360,7 @@ func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute ||
-				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute {
+				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute || route == quizReportExportRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

@@ -14,6 +14,7 @@ import {
   isQuestionImportExecuteResponse,
   isQuestionImportPreviewResponse,
   isQuestionList,
+  isQuizAnalysisReport,
   isQuizAttemptStats,
   isQuizDetail,
   isQuizSection,
@@ -48,8 +49,11 @@ import type {
   QuestionImportPreviewResponse,
   QuestionKind,
   QuestionList,
+  QuizAnalysisReport,
   QuizAttemptStats,
   QuizDetail,
+  QuizReportAttemptScope,
+  QuizReportExportFormat,
   QuizSection,
   QuizSectionList,
   RealtimeTicket,
@@ -517,4 +521,43 @@ export function bulkDeleteQuizAttempts(
 /** A single-use credential for the exam WebSocket; fetch one per connection. */
 export function issueQuizAttemptTicket(attemptId: string): Promise<RealtimeTicket> {
   return send('POST', `${attemptPath(attemptId)}/ws-ticket`, isRealtimeTicket)
+}
+
+// Psychometric item analysis & exam reports (M7-06)
+
+export interface QuizAnalysisReportParams {
+  readonly attempt_scope?: QuizReportAttemptScope
+  readonly group_id?: string
+}
+
+export function getQuizAnalysisReport(
+  quizId: string,
+  params: QuizAnalysisReportParams = {},
+  signal?: AbortSignal,
+): Promise<QuizAnalysisReport> {
+  const qs = pageQuery({ ...params })
+  const suffix = qs === '' ? '' : `?${qs}`
+  return read(`${quizPath(quizId)}/reports/analysis${suffix}`, isQuizAnalysisReport, signal)
+}
+
+const REPORT_EXPORT_ACCEPT: Readonly<Record<QuizReportExportFormat, string>> = {
+  csv: 'text/csv',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pdf: 'application/pdf',
+}
+
+export interface ExportQuizReportParams extends QuizAnalysisReportParams {
+  readonly format: QuizReportExportFormat
+}
+
+export function exportQuizReport(
+  quizId: string,
+  params: ExportQuizReportParams,
+  signal?: AbortSignal,
+): Promise<DownloadedFile> {
+  const qs = pageQuery({ ...params })
+  return apiDownload(`${quizPath(quizId)}/reports/export?${qs}`, {
+    accept: REPORT_EXPORT_ACCEPT[params.format],
+    signal,
+  })
 }

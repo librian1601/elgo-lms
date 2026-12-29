@@ -631,6 +631,11 @@ type Querier interface {
 	// anonymous answers are random, so there the order says nothing.
 	ListFeedbackTextAnswers(ctx context.Context, arg ListFeedbackTextAnswersParams) ([]ListFeedbackTextAnswersRow, error)
 	ListFilteredDatabaseEntries(ctx context.Context, arg ListFilteredDatabaseEntriesParams) ([]ListFilteredDatabaseEntriesRow, error)
+	// Psychometric item analysis & exam reports (M7-06) ---------------------------
+	// Lists every finished real attempt of a quiz (excluding previews and
+	// in_progress attempts) with full question_order and section scores for
+	// psychometric analysis and exam report exports.
+	ListFinishedQuizAttemptsForAnalysis(ctx context.Context, arg ListFinishedQuizAttemptsForAnalysisParams) ([]ListFinishedQuizAttemptsForAnalysisRow, error)
 	ListFolderFiles(ctx context.Context, activityID uuid.UUID) ([]ListFolderFilesRow, error)
 	// Deleted posts that still have live replies stay in the list, so that the
 	// replies keep their place; the service blanks them.
@@ -692,6 +697,9 @@ type Querier interface {
 	// Which of user_ids wrote a bank question, deleted ones included:
 	// questions.created_by keeps them from being purged (ON DELETE RESTRICT).
 	ListQuestionAuthors(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error)
+	// Resolves category names for questions appearing in attempts, including
+	// soft-deleted categories so historical exam reports preserve labels.
+	ListQuestionCategoriesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListQuestionCategoriesByIDsRow, error)
 	ListQuestionCategoriesWithCounts(ctx context.Context, courseID uuid.UUID) ([]ListQuestionCategoriesWithCountsRow, error)
 	// Walks from start up to the root in the same course (including start); depth < 16 bounds cycles.
 	ListQuestionCategoryAncestorIDs(ctx context.Context, arg ListQuestionCategoryAncestorIDsParams) ([]uuid.UUID, error)
@@ -726,6 +734,8 @@ type Querier interface {
 	ListReferencedSubmissionStorageKeys(ctx context.Context) ([]string, error)
 	// Served by uq_quiz_responses_attempt_question.
 	ListResponses(ctx context.Context, attemptID uuid.UUID) ([]ListResponsesRow, error)
+	// Batch-loads all recorded responses across a set of attempt IDs (zero N+1).
+	ListResponsesByAttempts(ctx context.Context, attemptIds []uuid.UUID) ([]ListResponsesByAttemptsRow, error)
 	ListRoles(ctx context.Context) ([]ListRolesRow, error)
 	// Every activity, deleted or not, named or inside the sections or courses.
 	ListScopeActivities(ctx context.Context, arg ListScopeActivitiesParams) ([]ListScopeActivitiesRow, error)

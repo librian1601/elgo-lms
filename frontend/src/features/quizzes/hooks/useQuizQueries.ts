@@ -7,6 +7,7 @@ import type {
   ListAttemptsParams,
   ListQuestionsParams,
   QuestionImportUploadParams,
+  QuizAnalysisReportParams,
 } from '../api.ts'
 import type {
   BulkDeleteQuestionsRequest,
@@ -32,6 +33,7 @@ export const quizKeys = {
   attempts: (quizId: string) => ['quizzes', 'attempts', quizId] as const,
   // Under attempts, so whatever refreshes the attempts refreshes their stats.
   attemptStats: (quizId: string) => ['quizzes', 'attempts', quizId, 'stats'] as const,
+  analysis: (quizId: string) => ['quizzes', 'analysis', quizId] as const,
   attempt: (attemptId: string) => ['quizzes', 'attempt', attemptId] as const,
 }
 
@@ -290,6 +292,21 @@ export function useQuizAttemptStatsQuery(quizId: string, groupId: string | undef
   })
 }
 
+export function useQuizAnalysisReportQuery(
+  quizId: string,
+  params: QuizAnalysisReportParams,
+  enabled = true,
+) {
+  const viewer = useViewerId()
+  return useQuery({
+    queryKey: [...quizKeys.analysis(quizId), viewer, params],
+    queryFn: ({ signal }) => api.getQuizAnalysisReport(quizId, params, signal),
+    enabled: enabled && viewer !== null,
+    placeholderData: keepPreviousData,
+    retry: false,
+  })
+}
+
 export function useAttemptQuery(attemptId: string) {
   const viewer = useViewerId()
   return useQuery({
@@ -308,7 +325,10 @@ export function useGradeResponseMutation(quizId: string, attemptId: string) {
       api.gradeQuizResponse(attemptId, questionId, body),
     onSuccess: (attempt) => {
       client.setQueryData([...quizKeys.attempt(attemptId), viewer], attempt)
-      return client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) })
+      return Promise.all([
+        client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) }),
+        client.invalidateQueries({ queryKey: quizKeys.analysis(quizId) }),
+      ])
     },
   })
 }
@@ -321,6 +341,7 @@ export function useForceSubmitMutation(quizId: string) {
     onSettled: () =>
       Promise.all([
         client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) }),
+        client.invalidateQueries({ queryKey: quizKeys.analysis(quizId) }),
         client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
       ]),
   })
@@ -331,6 +352,7 @@ export function useDeleteQuizAttemptsMutations(quizId: string, courseId: string)
   const invalidate = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: quizKeys.attempts(quizId) }),
+      client.invalidateQueries({ queryKey: quizKeys.analysis(quizId) }),
       client.invalidateQueries({ queryKey: quizKeys.detail(quizId) }),
       client.invalidateQueries({ queryKey: proctorKeys.snapshot(quizId) }),
       client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
