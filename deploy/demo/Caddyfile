@@ -1,0 +1,29 @@
+# Reverse proxy of the public demo. Caddy gets the certificate by itself.
+{$DEMO_DOMAIN} {
+	encode zstd gzip
+
+	# Fits one upload of the largest size that the server accepts (25 MiB).
+	request_body {
+		max_size 30MB
+	}
+
+	# Keep the demo out of search engines.
+	header X-Robots-Tag "noindex, nofollow"
+
+	handle /metrics {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy app:8080 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# While the data is reset, the server is stopped for some seconds.
+	handle_errors 502 503 504 {
+		header Retry-After 15
+		header Content-Type "text/html; charset=utf-8"
+		respond `<!doctype html><meta http-equiv="refresh" content="10"><title>elgo-lms demo</title><p>The demo is being reset. This page tries again in a few seconds.</p>` 503
+	}
+}

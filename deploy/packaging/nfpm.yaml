@@ -1,0 +1,84 @@
+# Definition of the .deb and .rpm packages, built with nfpm
+# (https://nfpm.goreleaser.com). Use build-packages.sh, which prepares STAGE and
+# sets the variables:
+#
+#   VERSION  release tag, such as v2.0.0
+#   ARCH     amd64 or arm64
+#   STAGE    directory with the program and the systemd unit
+#
+# Paths are relative to the root of the repository.
+name: elgo-lms
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: "1"
+section: education
+priority: optional
+maintainer: librian1601 <librian1601@users.noreply.github.com>
+vendor: elgo-lms
+homepage: https://github.com/librian1601/elgo-lms
+license: AGPL-3.0-only
+description: |
+  Realtime-first learning management system in a single binary
+  Courses, activities, realtime exams with live proctoring, gradebook and
+  certificates, with the web interface embedded in the program.
+  .
+  Needs PostgreSQL 16+ and Redis 7+, on this server or on another one. Set it up
+  in the browser at port 8080, path /install, after starting the service.
+
+contents:
+  - src: ${STAGE}/elgo-lms
+    dst: /usr/bin/elgo-lms
+    expand: true
+    file_info:
+      mode: 0755
+
+  # Made from deploy/systemd/elgo-lms.service.
+  - src: ${STAGE}/elgo-lms.service
+    dst: /lib/systemd/system/elgo-lms.service
+    expand: true
+    file_info:
+      mode: 0644
+
+  - src: deploy/packaging/elgo.yaml.example
+    dst: /etc/elgo-lms/elgo.yaml.example
+    type: config|noreplace
+    file_info:
+      mode: 0644
+
+  - src: LICENSE
+    dst: /usr/share/doc/elgo-lms/LICENSE
+    file_info:
+      mode: 0644
+  - src: THIRD_PARTY_NOTICES.md
+    dst: /usr/share/doc/elgo-lms/THIRD_PARTY_NOTICES.md
+    file_info:
+      mode: 0644
+
+scripts:
+  preinstall: deploy/packaging/scripts/preinstall.sh
+  postinstall: deploy/packaging/scripts/postinstall.sh
+  preremove: deploy/packaging/scripts/preremove.sh
+  postremove: deploy/packaging/scripts/postremove.sh
+
+# PostgreSQL and Redis may run elsewhere, so they are recommended, not required.
+# With a version, because a distribution that only has older ones, such as
+# Debian 12 with PostgreSQL 15, would otherwise install a server that elgo-lms
+# refuses.
+overrides:
+  deb:
+    depends:
+      - passwd
+    recommends:
+      - postgresql (>= 16)
+      - redis-server (>= 5:7)
+      - ca-certificates
+  rpm:
+    depends:
+      - shadow-utils
+      - util-linux
+    recommends:
+      - postgresql-server >= 16
+      - redis >= 7
+      - ca-certificates

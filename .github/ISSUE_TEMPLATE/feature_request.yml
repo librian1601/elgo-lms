@@ -38,12 +38,14 @@ body:
         - Courses, enrolment and groups
         - Activities and resources
         - Quiz, question bank and exams
-        - Gradebook and completion
+        - Gradebook, completion and certificates
+        - Calendar and notifications
+        - Home page and Homepage Builder
         - Accounts, roles and permissions
         - Languages and translations
         - Theme and appearance
         - Administration and operations
-        - Deployment and scaling
+        - Installers, deployment and scaling
         - API and integrations
         - Other
     validations:
