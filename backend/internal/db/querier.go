@@ -85,8 +85,13 @@ type Querier interface {
 	// Students who hold a seat against max_students. Call it under LockCourse.
 	CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (int64, error)
 	CountPendingApprovals(ctx context.Context) (int64, error)
+	// For the public home page. Whoever teaches one course and learns in another
+	// counts as both. Accounts that cannot sign in do not count.
+	CountPeopleByRole(ctx context.Context) (CountPeopleByRoleRow, error)
 	CountPortalAgendaItems(ctx context.Context, arg CountPortalAgendaItemsParams) (int64, error)
 	CountPortalAnnouncements(ctx context.Context, includeUnpublished bool) (int64, error)
+	// What a visitor finds in the catalog: public courses and visible categories.
+	CountPublicCatalog(ctx context.Context) (CountPublicCatalogRow, error)
 	CountQuestionCategoryQuestions(ctx context.Context, arg CountQuestionCategoryQuestionsParams) (int64, error)
 	CountQuestionCategorySubcategories(ctx context.Context, arg CountQuestionCategorySubcategoriesParams) (int64, error)
 	CountQuestions(ctx context.Context, arg CountQuestionsParams) (int64, error)
@@ -409,6 +414,8 @@ type Querier interface {
 	GetH5pResult(ctx context.Context, arg GetH5pResultParams) (H5pResult, error)
 	// 0 when nothing has been graded.
 	GetHighestScore(ctx context.Context, assignmentID uuid.UUID) (float64, error)
+	// Homepage layout (M7-11). Every write names the version it was made from.
+	GetHomepageLayout(ctx context.Context) (GetHomepageLayoutRow, error)
 	GetImscpPackage(ctx context.Context, activityID uuid.UUID) (GetImscpPackageRow, error)
 	// One file of a revision, only while that revision is the current one.
 	GetImscpPackageFile(ctx context.Context, arg GetImscpPackageFileParams) ([]byte, error)
@@ -432,6 +439,7 @@ type Querier interface {
 	GetOpenAttempt(ctx context.Context, arg GetOpenAttemptParams) (GetOpenAttemptRow, error)
 	GetPortalAgendaItemByID(ctx context.Context, id uuid.UUID) (GetPortalAgendaItemByIDRow, error)
 	GetPortalAnnouncementByID(ctx context.Context, id uuid.UUID) (GetPortalAnnouncementByIDRow, error)
+	GetPublishedHomepageLayout(ctx context.Context) (GetPublishedHomepageLayoutRow, error)
 	GetQuestion(ctx context.Context, id uuid.UUID) (GetQuestionRow, error)
 	GetQuestionCategory(ctx context.Context, arg GetQuestionCategoryParams) (GetQuestionCategoryRow, error)
 	GetQuestionCategorySubtreeHeight(ctx context.Context, arg GetQuestionCategorySubtreeHeightParams) (int32, error)
@@ -1037,6 +1045,8 @@ type Querier interface {
 	// After a replacement: forgets what attempts under way hold for SCOs that the
 	// new package does not have.
 	PruneScormEntries(ctx context.Context, arg PruneScormEntriesParams) error
+	// The draft became the published layout, so there is no draft any more.
+	PublishHomepageLayout(ctx context.Context, arg PublishHomepageLayoutParams) (PublishHomepageLayoutRow, error)
 	// Its details, submissions, attempts, threads, responses and records go with it,
 	// by ON DELETE CASCADE.
 	PurgeActivity(ctx context.Context, id uuid.UUID) (int64, error)
@@ -1119,6 +1129,7 @@ type Querier interface {
 	// Puts the scores on a new max_score.
 	// CAST(...) rather than ::numeric: sqlc mangles `a / @b::numeric`.
 	RescaleScormAttempts(ctx context.Context, arg RescaleScormAttemptsParams) error
+	ResetHomepageLayout(ctx context.Context, version int32) (ResetHomepageLayoutRow, error)
 	// Appends the activity after the live ones of its section. The caller holds
 	// LockSectionActivities, so positions cannot collide.
 	RestoreActivity(ctx context.Context, arg RestoreActivityParams) (RestoreActivityRow, error)
@@ -1134,6 +1145,7 @@ type Querier interface {
 	RevokeScopedRole(ctx context.Context, arg RevokeScopedRoleParams) (int64, error)
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
 	SaveH5pResult(ctx context.Context, arg SaveH5pResultParams) error
+	SaveHomepageDraft(ctx context.Context, arg SaveHomepageDraftParams) (SaveHomepageDraftRow, error)
 	// Writes where an attempt stands after a step.
 	SaveLessonAttempt(ctx context.Context, arg SaveLessonAttemptParams) (LessonAttempt, error)
 	// Responses -------------------------------------------------------------------

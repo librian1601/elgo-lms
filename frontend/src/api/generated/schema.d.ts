@@ -6107,6 +6107,149 @@ export interface paths {
         patch: operations["updatePortalAgendaItem"];
         trace?: never;
     };
+    "/api/v1/portal/homepage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the published home page layout
+         * @description Public. `is_custom` is false and `layout` null while no layout is published: the web interface then shows its built-in home page. Hidden sections and widgets are left out, and `stats` only holds the counts a visible `institution_stats` widget shows.
+         */
+        get: operations["getPortalHomepage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/homepage/media/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description File name from the `media_url` of an uploaded image. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fetch an image of the home page
+         * @description Public. Serves images stored with `POST /api/v1/admin/portal/homepage/media` only.
+         */
+        get: operations["getPortalHomepageMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/portal/homepage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the draft and published home page layouts
+         * @description Requires `system:manage`. `default_layout` mirrors the built-in home page in the default language of the portal, as a start for a layout of one's own.
+         */
+        get: operations["getAdminHomepage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/portal/homepage/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save the home page draft
+         * @description Requires `system:manage`. Checks and cleans the layout, and stores it without showing it to visitors. Unknown fields and widget types, unsafe links and videos from other hosts are refused; `rich_text_media` HTML is sanitized. Required texts may still be missing until the layout is published.
+         */
+        put: operations["saveHomepageDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/portal/homepage/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish the home page layout
+         * @description Requires `system:manage`. Publishes the layout sent, or the saved draft when there is none. The layout must be complete and show at least one widget. Without a layout and a draft the answer is 409 `homepage_no_draft`.
+         */
+        post: operations["publishHomepage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/portal/homepage/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return to the built-in home page
+         * @description Requires `system:manage`. Discards the draft and the published layout.
+         */
+        post: operations["resetHomepage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/portal/homepage/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload an image for the home page
+         * @description Requires `system:manage`. Stores a PNG, JPEG, or WebP image of up to 5 MiB and 4096 pixels a side, without its metadata, and returns the `media_url` to put into a widget. SVG and other files are refused. Images no layout uses are removed later.
+         */
+        post: operations["uploadHomepageMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -9296,6 +9439,266 @@ export interface components {
             total: number;
             limit: number;
             offset: number;
+        };
+        /** @description Unique in the layout. */
+        HomepageElementId: string;
+        /** @enum {string} */
+        HomepageFeatureIcon: "award" | "book-open" | "calendar" | "chart" | "clipboard-list" | "globe" | "graduation-cap" | "library" | "message" | "monitor" | "shield" | "timer" | "users";
+        /** @description The opening of the page. `split` puts the image, or a drawing of the portal, beside the text. */
+        HomepageHeroBannerProps: {
+            eyebrow: string;
+            title: string;
+            subtitle: string;
+            primary_cta_label: string;
+            /** @description A path of the portal, `#anchor`, or an http(s) address. */
+            primary_cta_href: string;
+            secondary_cta_label: string;
+            /** @description A path of the portal, `#anchor`, or an http(s) address. */
+            secondary_cta_href: string;
+            /** @enum {string} */
+            alignment: "left" | "center" | "split";
+            show_search: boolean;
+            /** @description The `media_url` of an uploaded image, an https address, or empty. */
+            media_url: string;
+        };
+        HomepageHeroBannerWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "hero_banner";
+            hidden: boolean;
+            props: components["schemas"]["HomepageHeroBannerProps"];
+        };
+        /** @description The newest public courses. */
+        HomepageFeaturedCoursesProps: {
+            title: string;
+            subtitle: string;
+            limit: number;
+            show_category_filter: boolean;
+            empty_text: string;
+        };
+        HomepageFeaturedCoursesWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "featured_courses";
+            hidden: boolean;
+            props: components["schemas"]["HomepageFeaturedCoursesProps"];
+        };
+        /** @description Published portal announcements. */
+        HomepageAnnouncementsProps: {
+            title: string;
+            limit: number;
+            show_excerpt: boolean;
+        };
+        HomepageAnnouncementsWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "portal_announcements";
+            hidden: boolean;
+            props: components["schemas"]["HomepageAnnouncementsProps"];
+        };
+        /** @description The academic term and the upcoming portal agenda. */
+        HomepageAgendaProps: {
+            title: string;
+            show_term_banner: boolean;
+            show_upcoming_agenda: boolean;
+            agenda_limit: number;
+        };
+        HomepageAgendaWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "academic_agenda_term";
+            hidden: boolean;
+            props: components["schemas"]["HomepageAgendaProps"];
+        };
+        /** @description Counts of the portal. */
+        HomepageStatsProps: {
+            title: string;
+            show_courses: boolean;
+            show_students: boolean;
+            show_instructors: boolean;
+            show_categories: boolean;
+        };
+        HomepageStatsWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "institution_stats";
+            hidden: boolean;
+            props: components["schemas"]["HomepageStatsProps"];
+        };
+        /** @description Formatted text with an optional image. The server sanitizes `body_html`. */
+        HomepageRichTextProps: {
+            title: string;
+            body_html: string;
+            /** @description The `media_url` of an uploaded image, an https address, or empty. */
+            media_url: string;
+            media_alt: string;
+            /** @enum {string} */
+            media_position: "left" | "right" | "top" | "none";
+        };
+        HomepageRichTextWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "rich_text_media";
+            hidden: boolean;
+            props: components["schemas"]["HomepageRichTextProps"];
+        };
+        HomepageFeatureItem: {
+            icon: components["schemas"]["HomepageFeatureIcon"];
+            title: string;
+            description: string;
+            /** @description A path of the portal, `#anchor`, or an http(s) address. */
+            href: string;
+        };
+        /** @description Cards with an icon, a text and an optional link. */
+        HomepageFeatureCardsProps: {
+            title: string;
+            subtitle: string;
+            columns: number;
+            items: components["schemas"]["HomepageFeatureItem"][];
+        };
+        HomepageFeatureCardsWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "feature_cards";
+            hidden: boolean;
+            props: components["schemas"]["HomepageFeatureCardsProps"];
+        };
+        /** @description An invitation with one button. */
+        HomepageCtaBannerProps: {
+            title: string;
+            description: string;
+            button_label: string;
+            /** @description A path of the portal, `#anchor`, or an http(s) address. */
+            button_href: string;
+            /** @enum {string} */
+            variant: "primary" | "subtle";
+        };
+        HomepageCtaBannerWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "cta_banner";
+            hidden: boolean;
+            props: components["schemas"]["HomepageCtaBannerProps"];
+        };
+        HomepageFaqItem: {
+            question: string;
+            answer: string;
+        };
+        /** @description Questions whose answers unfold. */
+        HomepageFaqProps: {
+            title: string;
+            items: components["schemas"]["HomepageFaqItem"][];
+        };
+        HomepageFaqWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "faq_accordion";
+            hidden: boolean;
+            props: components["schemas"]["HomepageFaqProps"];
+        };
+        /** @description A video from YouTube or Vimeo; no other host is accepted. */
+        HomepageVideoProps: {
+            title: string;
+            caption: string;
+            /** @description A YouTube or Vimeo address. The server stores the address of the privacy-friendly player. */
+            embed_url: string;
+        };
+        HomepageVideoWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "safe_video_embed";
+            hidden: boolean;
+            props: components["schemas"]["HomepageVideoProps"];
+        };
+        /** @description Space between widgets, with an optional line. */
+        HomepageSpacerProps: {
+            /** @enum {string} */
+            height: "sm" | "md" | "lg";
+            show_divider: boolean;
+        };
+        HomepageSpacerWidget: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            type: "spacer_divider";
+            hidden: boolean;
+            props: components["schemas"]["HomepageSpacerProps"];
+        };
+        HomepageWidget: components["schemas"]["HomepageHeroBannerWidget"] | components["schemas"]["HomepageFeaturedCoursesWidget"] | components["schemas"]["HomepageAnnouncementsWidget"] | components["schemas"]["HomepageAgendaWidget"] | components["schemas"]["HomepageStatsWidget"] | components["schemas"]["HomepageRichTextWidget"] | components["schemas"]["HomepageFeatureCardsWidget"] | components["schemas"]["HomepageCtaBannerWidget"] | components["schemas"]["HomepageFaqWidget"] | components["schemas"]["HomepageVideoWidget"] | components["schemas"]["HomepageSpacerWidget"];
+        HomepageColumn: {
+            widgets: components["schemas"]["HomepageWidget"][];
+        };
+        /** @description `columns` has as many entries as `layout` names. */
+        HomepageSection: {
+            id: components["schemas"]["HomepageElementId"];
+            /** @enum {string} */
+            layout: "1-col" | "2-col-50-50" | "2-col-66-33" | "3-col";
+            hidden: boolean;
+            /**
+             * @description Names semantic colors of the theme.
+             * @enum {string}
+             */
+            surface: "default" | "subtle" | "accent";
+            columns: components["schemas"]["HomepageColumn"][];
+        };
+        /** @description At most 20 sections with 30 widgets together. The site module checks it field by field, so the server reads it as raw JSON. */
+        HomepageLayout: {
+            /** @enum {integer} */
+            schema_version: 1;
+            sections: components["schemas"]["HomepageSection"][];
+        };
+        /** @description Counts of the portal; those that are not asked for are left out. */
+        HomepageStats: {
+            /** Format: int64 */
+            courses?: number;
+            /** Format: int64 */
+            students?: number;
+            /** Format: int64 */
+            instructors?: number;
+            /** Format: int64 */
+            categories?: number;
+        };
+        PortalHomepage: {
+            is_custom: boolean;
+            /** Format: date-time */
+            published_at: string | null;
+            layout: components["schemas"]["HomepageLayout"] | null;
+            stats?: components["schemas"]["HomepageStats"];
+        };
+        AdminHomepage: {
+            draft_layout: components["schemas"]["HomepageLayout"] | null;
+            published_layout: components["schemas"]["HomepageLayout"] | null;
+            default_layout: components["schemas"]["HomepageLayout"];
+            /** @description The draft differs from what is published. */
+            has_unpublished_changes: boolean;
+            /** Format: date-time */
+            draft_updated_at: string | null;
+            /** Format: date-time */
+            published_at: string | null;
+            /** @description Grows with every change of the draft or the published layout. */
+            version: number;
+            stats: components["schemas"]["HomepageStats"];
+        };
+        SaveHomepageDraftRequest: {
+            layout: components["schemas"]["HomepageLayout"];
+            /** @description The version the changes were made from. If somebody else changed the home page since, the answer is 409 `homepage_changed`. */
+            version?: number;
+        };
+        PublishHomepageRequest: {
+            layout?: components["schemas"]["HomepageLayout"];
+            /** @description As in `SaveHomepageDraftRequest`. */
+            version?: number;
+        };
+        UploadHomepageMediaRequest: {
+            /** Format: binary */
+            file: string;
+        };
+        HomepageMedia: {
+            media_url: string;
+            content_type: string;
+            /** Format: int64 */
+            file_size: number;
+            width: number;
+            height: number;
         };
         /** @description `published` defaults to true. `ends_at` must not be before `starts_at`. */
         CreatePortalAgendaItemRequest: {
@@ -12968,6 +13371,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description The home page layouts as the administrator sees them */
+        AdminHomepageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["AdminHomepage"];
+            };
+        };
         /** @description The request is invalid */
         BadRequest: {
             headers: {
@@ -23695,6 +24107,156 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPortalHomepage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The home page visitors see */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalHomepage"];
+                };
+            };
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getPortalHomepageMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description File name from the `media_url` of an uploaded image. */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image bytes */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Security-Policy"?: string;
+                    "X-Content-Type-Options"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    getAdminHomepage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AdminHomepageResult"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    saveHomepageDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHomepageDraftRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AdminHomepageResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    publishHomepage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PublishHomepageRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["AdminHomepageResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    resetHomepage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AdminHomepageResult"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    uploadHomepageMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadHomepageMediaRequest"];
+            };
+        };
+        responses: {
+            /** @description Image uploaded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomepageMedia"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["UnexpectedError"];
         };
     };

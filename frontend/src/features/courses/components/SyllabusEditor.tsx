@@ -1,15 +1,8 @@
-import {
-  DndContext,
-  DragOverlay,
-  MeasuringStrategy,
-  defaultDropAnimationSideEffects,
-  useDroppable,
-} from '@dnd-kit/core'
+import { DndContext, DragOverlay, useDroppable } from '@dnd-kit/core'
 import type {
   DragEndEvent,
   DragOverEvent,
   DragStartEvent,
-  DropAnimation,
   UniqueIdentifier,
 } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -19,7 +12,6 @@ import {
   ArrowUp,
   CornerDownRight,
   EllipsisVertical,
-  GripVertical,
   Pencil,
   Trash2,
 } from 'lucide-react'
@@ -33,7 +25,10 @@ import type { DropdownMenuItem } from '../../../components/ui/index.ts'
 import { useI18n } from '../../../core/i18n/index.ts'
 import { useMediaQuery } from '../../../core/ui/useMediaQuery.ts'
 import {
+  DND_MEASURING,
+  DROP_ANIMATION,
   DragHandle,
+  DragPreview,
   DropIndicator,
   DropZone,
   describeDrop,
@@ -78,14 +73,6 @@ type Syllabus = readonly SyllabusSection[]
 
 /** What is being dragged. Sections move among sections, activities anywhere. */
 type Dragged = { readonly kind: 'section' | 'activity'; readonly id: string }
-
-// Measured all the time: activities change sections, and so both change height.
-const MEASURING = { droppable: { strategy: MeasuringStrategy.Always } }
-
-const DROP_ANIMATION: DropAnimation = {
-  duration: 180,
-  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0' } } }),
-}
 
 // ---- moving without dragging
 
@@ -312,17 +299,6 @@ function SortableSection({
           </DropZone>,
         )}
     </SectionCard>
-  )
-}
-
-/** What follows the pointer: the title only, however tall the item is. */
-function DragPreview({ icon, title }: { readonly icon?: ReactNode; readonly title: string }) {
-  return (
-    <div className="flex w-fit max-w-full cursor-grabbing items-center gap-3 rounded-md border border-border bg-surface px-3 py-2.5 shadow-popover">
-      <GripVertical className="h-4 w-4 shrink-0 text-text-muted" aria-hidden="true" />
-      {icon}
-      <span className="min-w-0 truncate text-sm font-medium text-foreground">{title}</span>
-    </div>
   )
 }
 
@@ -652,7 +628,7 @@ export function SyllabusEditor({
       <DndContext
         sensors={sensors}
         collisionDetection={pointerOrNearestEdge}
-        measuring={MEASURING}
+        measuring={DND_MEASURING}
         accessibility={accessibility}
         onDragStart={onDragStart}
         onDragOver={onDragOver}

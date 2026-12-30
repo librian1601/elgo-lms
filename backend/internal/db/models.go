@@ -951,6 +951,20 @@ type PortalAnnouncement struct {
 	DeletedAt   *time.Time `json:"deleted_at"`
 }
 
+type PortalHomepageLayout struct {
+	Slug            string     `json:"slug"`
+	DraftLayout     []byte     `json:"draft_layout"`
+	PublishedLayout []byte     `json:"published_layout"`
+	DraftUpdatedAt  *time.Time `json:"draft_updated_at"`
+	DraftUpdatedBy  *uuid.UUID `json:"draft_updated_by"`
+	PublishedAt     *time.Time `json:"published_at"`
+	PublishedBy     *uuid.UUID `json:"published_by"`
+	Version         int32      `json:"version"`
+	Metadata        []byte     `json:"metadata"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
 type Question struct {
 	ID            uuid.UUID  `json:"id"`
 	CourseID      uuid.UUID  `json:"course_id"`

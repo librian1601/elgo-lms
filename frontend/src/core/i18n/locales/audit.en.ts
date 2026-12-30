@@ -61,6 +61,8 @@ export const auditEnMessages: AuditTranslationDictionary = {
   'admin.audit.action.registrationUpdated': 'Account registration changed',
   'admin.audit.action.settingsUpdated': 'Site settings changed',
   'admin.audit.action.legalPageUpdated': 'Legal page changed',
+  'admin.audit.action.homepagePublished': 'Home page published',
+  'admin.audit.action.homepageReset': 'Home page restored to default',
   'admin.audit.action.certificateIssued': 'Certificate issued',
   'admin.audit.action.certificateRevoked': 'Certificate revoked',
   'admin.audit.action.certificateReinstated': 'Certificate reinstated',
@@ -73,6 +75,7 @@ export const auditEnMessages: AuditTranslationDictionary = {
   'admin.audit.resource.siteSettings': 'Site settings',
   'admin.audit.resource.authProvider': 'Authentication provider',
   'admin.audit.resource.legalPage': 'Legal page',
+  'admin.audit.resource.homepage': 'Home page',
   'admin.audit.resource.certificate': 'Certificate',
 
   'admin.audit.context.system': 'Entire system',

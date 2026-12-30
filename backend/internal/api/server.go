@@ -54,6 +54,8 @@ const (
 	maxPackageUploadBytes = max(imscp.MaxPackageBytes, scorm.MaxPackageBytes, h5p.MaxPackageBytes) + maxBodyBytes
 	// maxLogoUploadBytes caps theme logo multipart bodies tightly around 2 MiB.
 	maxLogoUploadBytes = theme.MaxLogoSize + maxBodyBytes
+	// maxHomepageMediaUploadBytes does the same for images of the home page.
+	maxHomepageMediaUploadBytes = site.MaxHomepageMediaSize + maxBodyBytes
 	// maxAvatarUploadBytes does the same for user pictures.
 	maxAvatarUploadBytes = iam.MaxAvatarSize + maxBodyBytes
 	// maxCourseImageUploadBytes caps course cover image uploads tightly around 2 MiB.
@@ -111,6 +113,7 @@ const (
 	quizReportExportRoute = "GET /api/v1/quizzes/{id}/reports/export"
 	auditExportRoute      = "GET /api/v1/admin/audit-logs/export"
 
+	homepageMediaUploadRoute         = "POST /api/v1/admin/portal/homepage/media"
 	certificateBackgroundUploadRoute = "POST /api/v1/courses/{courseId}/certificate/template/background"
 	certificatePreviewRoute          = "POST /api/v1/courses/{courseId}/certificate/template/preview-pdf"
 	certificateDownloadRoute         = "GET /api/v1/certificates/{id}/download"
@@ -121,7 +124,8 @@ func acceptsFile(route string) bool {
 	return route == uploadRoute || route == folderUploadRoute || route == submissionRoute ||
 		route == workshopSubmissionRoute || isDatabaseEntryUpload(route) || isPackageUpload(route) ||
 		route == logoUploadRoute || route == courseImageUploadRoute || route == courseMediaUploadRoute ||
-		route == courseRestoreRoute || route == certificateBackgroundUploadRoute || isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
+		route == courseRestoreRoute || route == certificateBackgroundUploadRoute || route == homepageMediaUploadRoute ||
+		isAvatarUpload(route) || isCSVImportUpload(route) || isQuestionImportUpload(route)
 }
 
 func isDatabaseEntryUpload(route string) bool {
@@ -179,10 +183,13 @@ var routeAccess = map[string]iam.Access{
 	// The public home page; drafts are added for system:manage only.
 	"GET /api/v1/portal/announcements": iam.AccessOptional,
 	"GET /api/v1/portal/agenda":        iam.AccessOptional,
-	"GET /api/v1/courses":              iam.AccessOptional,
-	"GET /api/v1/courses/{id}":         iam.AccessOptional,
-	courseImageGetRoute:                iam.AccessOptional,
-	courseMediaGetRoute:                iam.AccessOptional,
+	// The home page layout is the same for everybody.
+	"GET /api/v1/portal/homepage":             iam.AccessPublic,
+	"GET /api/v1/portal/homepage/media/{key}": iam.AccessPublic,
+	"GET /api/v1/courses":                     iam.AccessOptional,
+	"GET /api/v1/courses/{id}":                iam.AccessOptional,
+	courseImageGetRoute:                       iam.AccessOptional,
+	courseMediaGetRoute:                       iam.AccessOptional,
 	// Authorized by the signature in the URL instead of a token.
 	downloadRoute: iam.AccessPublic,
 	// Pictures are shown by <img>, which sends no token; their names are random.
@@ -382,6 +389,8 @@ func limitBody(next http.Handler) http.Handler {
 			limit = maxCourseBackupUploadBytes
 		case route == certificateBackgroundUploadRoute:
 			limit = maxCertificateBackgroundUploadBytes
+		case route == homepageMediaUploadRoute:
+			limit = maxHomepageMediaUploadBytes
 		case acceptsFile(route):
 			limit = maxUploadBytes
 		}
