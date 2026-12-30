@@ -46,7 +46,7 @@ spec:
         - name: elgo-lms
           # No prebuilt image is published: build one from the repository
           # Dockerfile (docs/DEPLOYMENT.md, section 10) and push it to your registry.
-          image: registry.example.edu/elgo-lms:v1.8.1
+          image: registry.example.edu/elgo-lms:v2.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

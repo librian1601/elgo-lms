@@ -66,15 +66,17 @@ make dev-frontend   # SPA on http://localhost:5173
 | Path | Contents |
 | :--- | :--- |
 | `api/openapi.yaml` | The REST API contract: the single source of truth for endpoints and payloads |
-| `backend/cmd/` | `server` (the application), `seed-admin`, `loadtest-exam` |
-| `backend/internal/modules/<domain>/` | The 15 domain modules: handlers, services, repositories, events |
+| `backend/cmd/` | `server` (the application) and tools for development and tests, such as `seed-admin` and `loadtest-exam` |
+| `backend/internal/modules/<domain>/` | The 31 domain modules: handlers, services, repositories, events |
 | `backend/internal/platform/` | Shared infrastructure: config, db, redis, rbac, realtime, storage, worker, sanitize |
 | `backend/sql/migrations/` | `goose` migrations, embedded in the binary |
 | `backend/sql/queries/<module>.sql` | `sqlc` queries, one file per module |
 | `frontend/src/features/<domain>/` | Frontend feature slices |
 | `frontend/src/components/ui/` | Shared UI primitives |
 | `frontend/src/styles/tokens.css` | Semantic design tokens for light and dark themes |
-| `deploy/`, `docs/` | Deployment templates and documentation |
+| `frontend/e2e/` | Browser tests with Playwright |
+| `deploy/` | Installers, packages (`packaging/`, `windows/`), Compose files, the public demo and templates for proxies and Kubernetes |
+| `docs/`, `scripts/` | Documentation, and the script that takes its screenshots |
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing module boundaries.
 
@@ -128,11 +130,23 @@ make check                    # golangci-lint + oxlint + go test -race ./... + t
 cd frontend && npm test       # frontend unit tests
 make build-release            # single binary with the embedded SPA
 cd backend && go test -tags embed_ui -race -count=1 ./internal/webui/...
+make test-e2e                 # Playwright against that binary, on a database of its own
 ```
+
+The browser tests need Chromium once: `cd frontend && npx playwright install chromium`. When you change them, also run `npm run typecheck:e2e` there.
 
 A few backend tests use Redis timing and can fail on a busy machine; rerun once before investigating.
 
-## 6. Commits and pull requests
+## 6. Translations
+
+There are two ways to help with languages:
+
+- **Indonesian and English** are part of the program. Change the files in `frontend/src/core/i18n/locales/` (`*.id.ts` and `*.en.ts`). TypeScript reports keys that are missing in one of them. Keep placeholders such as `{count}` as they are.
+- **Other languages** are language packs that need no change to the code. In a running portal, open *Site administration → General → General & Language → Languages*, export the template, translate it, and import it again. The import checks the placeholders. To share a finished pack, open a feature request and attach the file.
+
+Write short, plain sentences, and use the same word for the same thing everywhere. For a right-to-left language, look at a few pages with the pack enabled and report layout problems as bugs.
+
+## 7. Commits and pull requests
 
 1. Fork the repository and branch from `main` (`feat/quiz-overrides`, `fix/forum-ws-reconnect`).
 2. Keep each pull request to **one topic**. Do not mix refactoring with features.
@@ -141,6 +155,6 @@ A few backend tests use Redis timing and can fail on a busy machine; rerun once 
 5. Open the pull request against `main` and fill in the template.
 6. A maintainer reviews it once CI is green. Maintainers squash or merge; please do not force-push after review has started unless asked.
 
-## 7. License of contributions
+## 8. License of contributions
 
-`elgo-lms` is licensed under the [GNU AGPL-3.0](LICENSE). By submitting a contribution, you agree that it is licensed under the same terms.
+`elgo-lms` is licensed under the [GNU AGPL-3.0](LICENSE). By submitting a contribution, you agree that it is licensed under the same terms. If you add a dependency, a font or other work of somebody else, check that its license allows this, and add it to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

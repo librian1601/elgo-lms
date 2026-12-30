@@ -3,6 +3,9 @@ contact_links:
   - name: Report a security vulnerability
     url: https://github.com/librian1601/elgo-lms/security/advisories/new
     about: Report vulnerabilities privately. Never open a public issue for a security problem.
+  - name: Quickstart
+    url: https://github.com/librian1601/elgo-lms/blob/main/docs/QUICKSTART.md
+    about: The first steps as administrator and as teacher.
   - name: Deployment guide
     url: https://github.com/librian1601/elgo-lms/blob/main/docs/DEPLOYMENT.md
     about: Installation, reverse proxies, S3 storage, upgrades, load balancing and Kubernetes.
