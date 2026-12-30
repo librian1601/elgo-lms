@@ -1,12 +1,14 @@
 import { PanelLeftOpen, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useHasCapability } from '../../core/auth/index.ts'
 import { useI18n } from '../../core/i18n/index.ts'
 import { useMediaQuery, useUiStore } from '../../core/ui/index.ts'
 import { Button, cn } from '../ui/index.ts'
 import { ContextualSidebarContext } from './contextualSidebarContext.ts'
 import type { ContextualSidebarConfig } from './contextualSidebarContext.ts'
 import { LegalLinks } from '../../features/legal/components/LegalLinks.tsx'
+import { HOMEPAGE_BUILDER_ROUTE } from '../../features/portal/utils/routes.ts'
 import { SourceAttribution } from './SourceAttribution.tsx'
 import { TopNavBar } from './TopNavBar.tsx'
 
@@ -43,6 +45,9 @@ export function AppShell({ contextualSidebar }: AppShellProps) {
   const activeSidebar = contextualSidebar ?? registeredSidebar
   const hasContextualSidebar = activeSidebar !== null
   const isHomeFullBleed = location.pathname === '/'
+  const canUseBuilder = useHasCapability('system:manage')
+  const isFullBleed =
+    isHomeFullBleed || (canUseBuilder && location.pathname === HOMEPAGE_BUILDER_ROUTE)
   const wideLayout = isWideRoute(location.pathname)
 
   const isDesktopSidebarOpen = hasContextualSidebar && isDesktop && !sidebarCollapsed
@@ -202,9 +207,9 @@ export function AppShell({ contextualSidebar }: AppShellProps) {
           <div className="flex min-w-0 flex-1 flex-col">
             <main
               id="app-main"
-              className={cn('min-w-0 flex-1', isHomeFullBleed && 'flex flex-col')}
+              className={cn('min-w-0 flex-1', isFullBleed && 'flex flex-col')}
             >
-              {isHomeFullBleed ? (
+              {isFullBleed ? (
                 <Outlet />
               ) : (
                 <div

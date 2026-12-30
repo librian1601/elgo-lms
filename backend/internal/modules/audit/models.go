@@ -41,6 +41,8 @@ const (
 	ActionRegistrationUpdated  = "site.registration.updated"
 	ActionSettingsUpdated      = "site.settings.updated"
 	ActionLegalPageUpdated     = "site.legal_page.updated"
+	ActionHomepagePublished    = "site.homepage.published"
+	ActionHomepageReset        = "site.homepage.reset"
 	ActionCertificateIssued    = "certificate.issued"
 	ActionCertificateRevoked   = "certificate.revoked"
 	ActionCertificateRestored  = "certificate.reinstated"
@@ -56,6 +58,7 @@ const (
 	ResourceSiteSettings   = "site_settings"
 	ResourceAuthProvider   = "auth_provider"
 	ResourceLegalPage      = "legal_page"
+	ResourceHomepage       = "homepage"
 	ResourceCertificate    = "certificate"
 )
 
@@ -67,6 +70,7 @@ func Actions() []string {
 		ActionGradeOverridden, ActionGradeOverrideRemoved,
 		ActionAttemptsDeleted, ActionAttemptForceSubmit, ActionAttemptTimeExtended,
 		ActionSMTPUpdated, ActionAuthProviderUpdated, ActionRegistrationUpdated, ActionSettingsUpdated, ActionLegalPageUpdated,
+		ActionHomepagePublished, ActionHomepageReset,
 		ActionCertificateIssued, ActionCertificateRevoked, ActionCertificateRestored,
 	}
 }
@@ -75,7 +79,7 @@ func Actions() []string {
 func ResourceTypes() []string {
 	return []string{
 		ResourceUser, ResourceRoleAssignment, ResourceGrade, ResourceQuiz, ResourceQuizAttempt,
-		ResourceSiteSettings, ResourceAuthProvider, ResourceLegalPage, ResourceCertificate,
+		ResourceSiteSettings, ResourceAuthProvider, ResourceLegalPage, ResourceHomepage, ResourceCertificate,
 	}
 }
 

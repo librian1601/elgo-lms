@@ -509,6 +509,8 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Store:      siteRepository,
 		Portal:     siteRepository,
 		Languages:  siteRepository,
+		Files:      files,
+		Counter:    api.NewInstitutionCounter(courseRepository, iamRepository),
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -622,6 +624,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 			h5pRepository,
 			certificateRepository,
 			themeService,
+			siteService,
 		}
 		cleaner := worker.NewOrphanCleaner(lister, files, reporters, cfg.OrphanCleanupGrace, logger)
 		// The job is what an administrator starts by hand: it never takes

@@ -236,3 +236,56 @@ WHERE id = @id AND deleted_at IS NULL;
 SELECT id, title, description, starts_at, ends_at, location, published, created_by, created_at, updated_at
 FROM portal_agenda_items
 WHERE id = @id AND deleted_at IS NULL;
+
+-- Homepage layout (M7-11). Every write names the version it was made from.
+
+-- name: GetHomepageLayout :one
+SELECT draft_layout, published_layout, draft_updated_at, published_at, version,
+       (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes
+FROM portal_homepage_layouts
+WHERE slug = 'home';
+
+-- name: GetPublishedHomepageLayout :one
+SELECT published_layout, published_at
+FROM portal_homepage_layouts
+WHERE slug = 'home';
+
+-- name: SaveHomepageDraft :one
+UPDATE portal_homepage_layouts
+SET draft_layout     = @layout,
+    draft_updated_at = NOW(),
+    draft_updated_by = @actor_id,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = @version
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes;
+
+-- name: PublishHomepageLayout :one
+-- The draft became the published layout, so there is no draft any more.
+UPDATE portal_homepage_layouts
+SET published_layout = @layout,
+    published_at     = NOW(),
+    published_by     = @actor_id,
+    draft_layout     = NULL,
+    draft_updated_at = NULL,
+    draft_updated_by = NULL,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = @version
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes;
+
+-- name: ResetHomepageLayout :one
+UPDATE portal_homepage_layouts
+SET draft_layout     = NULL,
+    draft_updated_at = NULL,
+    draft_updated_by = NULL,
+    published_layout = NULL,
+    published_at     = NULL,
+    published_by     = NULL,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = @version
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes;

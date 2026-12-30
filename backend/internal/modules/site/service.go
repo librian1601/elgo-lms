@@ -34,8 +34,9 @@ type Publisher interface {
 }
 
 // Dependencies wires a site Service. Cache, Publisher, Portal, Languages,
-// Legal, and Term may be nil (when nil and Store implements the corresponding
-// interface, Store is used automatically).
+// Legal, Homepage, and Term may be nil (when nil and Store implements the
+// corresponding interface, Store is used automatically). Files holds the images
+// of the home page; Counter makes its counts, which are left out without it.
 type Dependencies struct {
 	Store      Store
 	Term       TermStore
@@ -45,12 +46,15 @@ type Dependencies struct {
 	Portal     PortalStore
 	Languages  LanguageStore
 	Legal      LegalStore
+	Homepage   HomepageStore
+	Files      Files
+	Counter    InstitutionCounter
 	Logger     *slog.Logger
 }
 
 // Service reads, validates, caches and saves the site settings, dynamic
-// academic term, public portal content, legal pages, and dynamic UI language
-// packs.
+// academic term, public portal content, legal pages, the home page layout, and
+// dynamic UI language packs.
 type Service struct {
 	store      Store
 	term       TermStore
@@ -60,6 +64,10 @@ type Service struct {
 	portal     PortalStore
 	languages  LanguageStore
 	legal      LegalStore
+	homepage   HomepageStore
+	files      Files
+	counter    InstitutionCounter
+	counts     countsCache
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -88,6 +96,12 @@ func NewService(deps Dependencies) *Service {
 			legal = lg
 		}
 	}
+	homepage := deps.Homepage
+	if homepage == nil {
+		if hs, ok := deps.Store.(HomepageStore); ok {
+			homepage = hs
+		}
+	}
 	return &Service{
 		store:      deps.Store,
 		term:       term,
@@ -97,6 +111,9 @@ func NewService(deps Dependencies) *Service {
 		portal:     deps.Portal,
 		languages:  languages,
 		legal:      legal,
+		homepage:   homepage,
+		files:      deps.Files,
+		counter:    deps.Counter,
 		logger:     logger,
 		now:        time.Now,
 	}

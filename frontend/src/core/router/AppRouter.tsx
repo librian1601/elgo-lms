@@ -28,6 +28,7 @@ import {
   VERIFY_CERTIFICATE_ROUTE,
 } from '../../features/certificates/routes.ts'
 import { PRIVACY_ROUTE, TERMS_ROUTE } from '../../features/legal/routes.ts'
+import { HOMEPAGE_BUILDER_ROUTE } from '../../features/portal/utils/routes.ts'
 import { CourseLocaleSync } from './CourseLocaleSync.tsx'
 import { PasswordChangeGuard } from './PasswordChangeGuard.tsx'
 import { ProtectedRoute } from './ProtectedRoute.tsx'
@@ -378,6 +379,12 @@ const TrashStoragePage = lazy(async () => {
 const AuditLogsPage = lazy(async () => {
   const module = await import('../../features/admin/audit/AuditLogsPage.tsx')
   return { default: module.AuditLogsPage }
+})
+
+// The homepage builder brings @dnd-kit along; the home page itself never loads it.
+const HomepageBuilderPage = lazy(async () => {
+  const module = await import('../../features/homepage/builder/HomepageBuilderPage.tsx')
+  return { default: module.HomepageBuilderPage }
 })
 
 const ThemeCustomizerPage = lazy(async () => {
@@ -1084,6 +1091,24 @@ const router = createBrowserRouter(
               <Suspense fallback={<FormFallback />}>
                 <GradebookEntryPage />
               </Suspense>
+            }
+          />
+
+          {/* Part of Site Administration, but without its sidebar: it needs the width */}
+          <Route
+            path={HOMEPAGE_BUILDER_ROUTE}
+            element={
+              <RequireCapability capability="system:manage">
+                <Suspense
+                  fallback={
+                    <div className="px-5 py-4 sm:px-8">
+                      <WorkspaceFallback labelKey="homepage.builder.loading" />
+                    </div>
+                  }
+                >
+                  <HomepageBuilderPage />
+                </Suspense>
+              </RequireCapability>
             }
           />
 

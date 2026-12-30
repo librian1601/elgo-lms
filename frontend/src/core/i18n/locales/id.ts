@@ -10,6 +10,7 @@ import { coursesIdMessages } from './courses.id.ts'
 import { dndIdMessages } from './dnd.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { groupsIdMessages } from './groups.id.ts'
+import { homepageIdMessages } from './homepage.id.ts'
 import { installerIdMessages } from './installer.id.ts'
 import { languagesIdMessages } from './languages.id.ts'
 import { legalIdMessages } from './legal.id.ts'
@@ -38,6 +39,7 @@ export const idMessages = {
   ...calendarNotificationsIdMessages,
   ...certificatesIdMessages,
   ...dndIdMessages,
+  ...homepageIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

@@ -102,6 +102,11 @@ export function dropZoneId(containerId: string): string {
   return `${DROP_ZONE_PREFIX}${containerId}`
 }
 
+/** The container a drop zone belongs to, or null for the id of an item. */
+export function dropZoneContainer(id: string): string | null {
+  return id.startsWith(DROP_ZONE_PREFIX) ? id.slice(DROP_ZONE_PREFIX.length) : null
+}
+
 /**
  * What an item dropped on `overId` does: on another item it takes that item's
  * place, on the drop zone of a container it goes last. `after` puts it behind
@@ -113,9 +118,9 @@ export function dropItemOver<T extends Identified>(
   overId: string,
   after = false,
 ): readonly ItemContainer<T>[] {
-  if (overId.startsWith(DROP_ZONE_PREFIX)) {
-    const containerId = overId.slice(DROP_ZONE_PREFIX.length)
-    return moveItemBetweenContainers(containers, itemId, { containerId, index: Infinity })
+  const zone = dropZoneContainer(overId)
+  if (zone !== null) {
+    return moveItemBetweenContainers(containers, itemId, { containerId: zone, index: Infinity })
   }
   const target = findPlacement(containers, overId)
   if (target === null) {

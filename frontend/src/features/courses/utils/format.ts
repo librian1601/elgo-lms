@@ -309,6 +309,15 @@ const FIELD_MESSAGES_ID: Readonly<Record<string, string>> = {
   'must be a valid YYYY-MM-DD date': 'Gunakan tanggal yang valid (YYYY-MM-DD).',
   'contains an unknown option': 'Opsi yang dipilih sudah berubah. Pilih ulang.',
   'exceeds the course upload limit': 'Ukuran berkas melebihi batas unggahan kelas.',
+  'is not one of the allowed values': 'Pilih salah satu nilai yang tersedia.',
+  'must be a path of the portal, an #anchor or an http(s) address':
+    'Isi dengan halaman portal, #anchor, atau alamat http(s).',
+  'must be an uploaded image or an https address':
+    'Isi dengan alamat gambar yang diawali https://.',
+  'must be the address of a YouTube or Vimeo video': 'Isi dengan alamat video YouTube atau Vimeo.',
+  'must show at least one part': 'Tampilkan sedikitnya satu bagian.',
+  'must show at least one widget': 'Tampilkan sedikitnya satu widget.',
+  'must not be larger than 5 MiB': 'Ukuran file maksimal 5 MB.',
 }
 
 const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
@@ -479,6 +488,16 @@ const FIELD_MESSAGES_EN: Readonly<Record<string, string>> = {
   'must be a valid YYYY-MM-DD date': 'Enter a valid date (YYYY-MM-DD).',
   'contains an unknown option': 'The selected option is no longer available. Choose again.',
   'exceeds the course upload limit': 'File exceeds the course upload limit.',
+  'is not one of the allowed values': 'Choose one of the available values.',
+  'must be a path of the portal, an #anchor or an http(s) address':
+    'Enter a portal page, an #anchor, or an http(s) address.',
+  'must be an uploaded image or an https address':
+    'Enter an image address that starts with https://.',
+  'must be the address of a YouTube or Vimeo video':
+    'Enter the address of a YouTube or Vimeo video.',
+  'must show at least one part': 'Show at least one part.',
+  'must show at least one widget': 'Show at least one widget.',
+  'must not be larger than 5 MiB': 'The file can be at most 5 MB.',
 }
 
 function activeDocumentLocale(): SiteLocale {

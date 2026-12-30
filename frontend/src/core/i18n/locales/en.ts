@@ -10,6 +10,7 @@ import { coursesEnMessages } from './courses.en.ts'
 import { dndEnMessages } from './dnd.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { groupsEnMessages } from './groups.en.ts'
+import { homepageEnMessages } from './homepage.en.ts'
 import { installerEnMessages } from './installer.en.ts'
 import { languagesEnMessages } from './languages.en.ts'
 import { legalEnMessages } from './legal.en.ts'
@@ -39,6 +40,7 @@ export const enMessages: TranslationDictionary = {
   ...calendarNotificationsEnMessages,
   ...certificatesEnMessages,
   ...dndEnMessages,
+  ...homepageEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',
