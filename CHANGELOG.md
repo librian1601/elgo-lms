@@ -5,6 +5,12 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- **Drag-and-Drop Syllabus (`M7-10`):**
+  - **Arrange the syllabus by dragging** in Edit Mode: sections among each other, activities within a section and straight into another one, also an empty or collapsed one. It works with mouse, pen, touch (press the handle briefly, swipes still scroll) and keyboard (`Space` or `Enter`, arrow keys, `Escape`), with announcements for screen readers in Indonesian and English.
+  - **The new order shows at once** and is taken back with a message if the server refuses it. Changes made in quick succession are saved one after another.
+  - **`⋮` menu on every section and activity** with *Move up*, *Move down* and, for activities, *Move to section…* with a choice of start or end. It replaces the arrow buttons.
+  - **`POST /api/v1/activities/{id}/move`** moves an activity of any kind to a position in its own or another section of the course, in one transaction that keeps positions contiguous under concurrent moves.
+  - The drag and drop code loads only in Edit Mode. Participants never download it.
 - **Operations & Governance (`M7-09`):**
   - **Install scripts:** `install.sh` for Linux (`systemd`) and macOS and `install.ps1` for Windows download a release, verify its SHA-256 checksum and set it up. They install PostgreSQL and Redis with a random database password, or use yours (`--skip-db`, `--skip-redis`). On Linux, `--domain` and `--caddy` add automatic HTTPS. Run again, they upgrade an installation and apply its migrations first. `--dry-run` shows the steps without doing them.
   - **Windows:** releases include `elgo-lms-windows-amd64.exe`, which runs as a native Windows service with a log file in its data directory. Releases now also include macOS on Intel and both install scripts.

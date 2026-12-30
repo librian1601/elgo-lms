@@ -1821,6 +1821,28 @@ export interface paths {
         patch: operations["updateActivity"];
         trace?: never;
     };
+    "/api/v1/activities/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move an activity within its section or to another one
+         * @description Requires `activity:manage` on the activity or `course:edit` on its course. The target must be a section of the same course, otherwise it is reported as missing. In one transaction the activity takes the target position and both sections are renumbered from 0 without gaps. A target position past the end puts the activity last.
+         */
+        post: operations["moveActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/media": {
         parameters: {
             query?: never;
@@ -9454,6 +9476,15 @@ export interface components {
         ReorderActivitiesRequest: {
             activity_ids: string[];
         };
+        MoveActivityRequest: {
+            /**
+             * Format: uuid
+             * @description A section of the same course, which may be the current one.
+             */
+            target_section_id: string;
+            /** @description Zero-based position the activity has after the move. Values past the end put it last. */
+            target_position: number;
+        };
         /**
          * @description What a submission may contain.
          * @enum {string}
@@ -16123,6 +16154,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    moveActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description The activity in its new place */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
                 };
             };
             400: components["responses"]["BadRequest"];

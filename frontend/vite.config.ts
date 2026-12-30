@@ -37,6 +37,12 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules\/@tanstack\//,
                 priority: 20,
               },
+              {
+                // Loaded with the editors that need it, never up front.
+                name: 'vendor-dnd',
+                test: /node_modules\/@dnd-kit\//,
+                priority: 15,
+              },
             ],
           },
         },

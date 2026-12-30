@@ -24,7 +24,7 @@ export type ContentFormat = Schemas['ContentFormat']
 export type CreateActivityRequest = Schemas['CreateActivityRequest']
 export type CreateFileActivityRequest = Schemas['CreateFileActivityRequest']
 export type UpdateActivityRequest = Schemas['UpdateActivityRequest']
-export type ReorderActivitiesRequest = Schemas['ReorderActivitiesRequest']
+export type MoveActivityRequest = Schemas['MoveActivityRequest']
 
 export type Assignment = Schemas['Assignment']
 export type AssignmentDetail = Schemas['AssignmentDetail']
