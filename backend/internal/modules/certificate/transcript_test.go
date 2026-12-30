@@ -10,6 +10,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
@@ -268,13 +269,14 @@ func TestRenderDecidesOnTheSecondPage(t *testing.T) {
 	t.Parallel()
 	service := &Service{origin: "https://lms.example.ac.id"}
 	grades := newGradeSnapshot(sampleGrades(LocaleID), defaultGradeScale(LocaleID))
+	issuedAt := time.Date(2026, time.December, 29, 12, 0, 0, 0, time.UTC)
 	render := func(t *testing.T, enabled bool, snapshot GradeSnapshot) Document {
 		t.Helper()
 		template := defaultTemplate(Course{Title: "Kelas"}, LocaleID)
 		template.Transcript.Enabled = enabled
 		document, err := service.render(t.Context(), template, Certificate{
 			Code: "ELGO-2026-7KQ2MX9D", RecipientName: "Siti", CourseTitle: "Kelas", FinalGrade: grades.finalGrade(),
-			Grades: snapshot, Print: PrintSettings{Locale: LocaleID},
+			IssuedAt: issuedAt, Grades: snapshot, Print: PrintSettings{Locale: LocaleID},
 		})
 		if err != nil {
 			t.Fatalf("render: %v", err)

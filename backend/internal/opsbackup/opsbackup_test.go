@@ -792,3 +792,118 @@ func TestIntegrationBackupAndRestoreDatabase(t *testing.T) {
 		t.Errorf("Restore without a database: %v", err)
 	}
 }
+
+func TestFilterDumpForServer(t *testing.T) {
+	t.Parallel()
+	const sampleDump = "--\n" +
+		"-- PostgreSQL database dump\n" +
+		"--\n" +
+		"\\restrict deadbeef\n" +
+		"\n" +
+		"-- Dumped from database version 16.4\n" +
+		"-- Dumped by pg_dump version 17.2\n" +
+		"\n" +
+		"SET statement_timeout = 0;\n" +
+		"SET lock_timeout = 0;\n" +
+		"SET idle_in_transaction_session_timeout = 0;\n" +
+		"SET transaction_timeout = 0;\n" +
+		"SET client_encoding = 'UTF8';\n" +
+		"SELECT pg_catalog.set_config('search_path', '', false);\n" +
+		"\n" +
+		"CREATE TABLE public.notes (id integer NOT NULL, body text NOT NULL);\n" +
+		"COPY public.notes (id, body) FROM stdin;\n" +
+		"1\tSET statement_timeout = 0;\n" +
+		"2\tSET transaction_timeout = 0;\n" +
+		"SET transaction_timeout = 0;\n" +
+		"\\.\n" +
+		"INSERT INTO public.notes VALUES (3, 'keep me');\n"
+
+	const wantFiltered = "--\n" +
+		"-- PostgreSQL database dump\n" +
+		"--\n" +
+		"\\restrict deadbeef\n" +
+		"\n" +
+		"-- Dumped from database version 16.4\n" +
+		"-- Dumped by pg_dump version 17.2\n" +
+		"\n" +
+		"SET statement_timeout = 0;\n" +
+		"SET lock_timeout = 0;\n" +
+		"SET idle_in_transaction_session_timeout = 0;\n" +
+		"SET client_encoding = 'UTF8';\n" +
+		"SELECT pg_catalog.set_config('search_path', '', false);\n" +
+		"\n" +
+		"CREATE TABLE public.notes (id integer NOT NULL, body text NOT NULL);\n" +
+		"COPY public.notes (id, body) FROM stdin;\n" +
+		"1\tSET statement_timeout = 0;\n" +
+		"2\tSET transaction_timeout = 0;\n" +
+		"SET transaction_timeout = 0;\n" +
+		"\\.\n" +
+		"INSERT INTO public.notes VALUES (3, 'keep me');\n"
+
+	t.Run("filters header transaction_timeout on PostgreSQL < 17", func(t *testing.T) {
+		t.Parallel()
+		for _, version := range []int{150008, 160000, 160004, 169999} {
+			got, err := io.ReadAll(filterDumpForServer(strings.NewReader(sampleDump), version))
+			if err != nil {
+				t.Fatalf("version %d: %v", version, err)
+			}
+			if string(got) != wantFiltered {
+				t.Errorf("version %d:\ngot:\n%s\nwant:\n%s", version, got, wantFiltered)
+			}
+		}
+	})
+
+	t.Run("leaves dump untouched on PostgreSQL >= 17", func(t *testing.T) {
+		t.Parallel()
+		for _, version := range []int{170000, 170002, 180000} {
+			src := strings.NewReader(sampleDump)
+			filtered := filterDumpForServer(src, version)
+			if filtered != src {
+				t.Errorf("version %d: expected original reader to be returned without wrapping", version)
+			}
+			got, err := io.ReadAll(filtered)
+			if err != nil {
+				t.Fatalf("version %d: %v", version, err)
+			}
+			if string(got) != sampleDump {
+				t.Errorf("version %d modified dump", version)
+			}
+		}
+	})
+
+	t.Run("handles CRLF, small read chunks, and no trailing newline", func(t *testing.T) {
+		t.Parallel()
+		input := "SET statement_timeout = 0;\r\nSET transaction_timeout = 0;\r\nCREATE TABLE t (id int);"
+		want := "SET statement_timeout = 0;\r\nCREATE TABLE t (id int);"
+		reader := filterDumpForServer(strings.NewReader(input), 160004)
+		var out bytes.Buffer
+		chunk := make([]byte, 5)
+		for {
+			n, err := reader.Read(chunk)
+			if n > 0 {
+				out.Write(chunk[:n])
+			}
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				t.Fatalf("Read: %v", err)
+			}
+		}
+		if out.String() != want {
+			t.Errorf("got %q, want %q", out.String(), want)
+		}
+	})
+
+	t.Run("does not alter ordinary SQL without header", func(t *testing.T) {
+		t.Parallel()
+		plain := "CREATE TABLE t (id int);\nINSERT INTO t VALUES (1);\n"
+		got, err := io.ReadAll(filterDumpForServer(strings.NewReader(plain), 160004))
+		if err != nil {
+			t.Fatalf("ReadAll: %v", err)
+		}
+		if string(got) != plain {
+			t.Errorf("got %q, want %q", got, plain)
+		}
+	})
+}
