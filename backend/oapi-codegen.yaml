@@ -11,3 +11,36 @@ output-options:
   # in Setup Mode, so the routes of Live Mode never include /api/v1/install/*.
   exclude-tags:
     - Installer
+  # HomepageLayout is raw JSON in Go: internal/modules/site owns its typed form
+  # and checks it strictly. The parts below only document it and type the
+  # frontend; generated, their enums would clash with those of other schemas.
+  exclude-schemas:
+    - HomepageElementId
+    - HomepageFeatureIcon
+    - HomepageHeroBannerProps
+    - HomepageHeroBannerWidget
+    - HomepageFeaturedCoursesProps
+    - HomepageFeaturedCoursesWidget
+    - HomepageAnnouncementsProps
+    - HomepageAnnouncementsWidget
+    - HomepageAgendaProps
+    - HomepageAgendaWidget
+    - HomepageStatsProps
+    - HomepageStatsWidget
+    - HomepageRichTextProps
+    - HomepageRichTextWidget
+    - HomepageFeatureItem
+    - HomepageFeatureCardsProps
+    - HomepageFeatureCardsWidget
+    - HomepageCtaBannerProps
+    - HomepageCtaBannerWidget
+    - HomepageFaqItem
+    - HomepageFaqProps
+    - HomepageFaqWidget
+    - HomepageVideoProps
+    - HomepageVideoWidget
+    - HomepageSpacerProps
+    - HomepageSpacerWidget
+    - HomepageWidget
+    - HomepageColumn
+    - HomepageSection

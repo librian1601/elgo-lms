@@ -314,6 +314,26 @@ func (q *Queries) CountOccupiedSeats(ctx context.Context, courseID uuid.UUID) (i
 	return count, err
 }
 
+const countPublicCatalog = `-- name: CountPublicCatalog :one
+SELECT (SELECT COUNT(*) FROM courses c
+        WHERE c.deleted_at IS NULL AND c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)::bigint AS courses,
+       (SELECT COUNT(*) FROM categories g
+        WHERE g.deleted_at IS NULL AND g.is_visible = TRUE)::bigint AS categories
+`
+
+type CountPublicCatalogRow struct {
+	Courses    int64 `json:"courses"`
+	Categories int64 `json:"categories"`
+}
+
+// What a visitor finds in the catalog: public courses and visible categories.
+func (q *Queries) CountPublicCatalog(ctx context.Context) (CountPublicCatalogRow, error) {
+	row := q.db.QueryRow(ctx, countPublicCatalog)
+	var i CountPublicCatalogRow
+	err := row.Scan(&i.Courses, &i.Categories)
+	return i, err
+}
+
 const courseCodeExists = `-- name: CourseCodeExists :one
 SELECT EXISTS (
     SELECT 1

@@ -171,6 +171,38 @@ func (q *Queries) DeleteLanguagePack(ctx context.Context, code string) (int64, e
 	return result.RowsAffected(), nil
 }
 
+const getHomepageLayout = `-- name: GetHomepageLayout :one
+
+SELECT draft_layout, published_layout, draft_updated_at, published_at, version,
+       (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes
+FROM portal_homepage_layouts
+WHERE slug = 'home'
+`
+
+type GetHomepageLayoutRow struct {
+	DraftLayout           []byte     `json:"draft_layout"`
+	PublishedLayout       []byte     `json:"published_layout"`
+	DraftUpdatedAt        *time.Time `json:"draft_updated_at"`
+	PublishedAt           *time.Time `json:"published_at"`
+	Version               int32      `json:"version"`
+	HasUnpublishedChanges bool       `json:"has_unpublished_changes"`
+}
+
+// Homepage layout (M7-11). Every write names the version it was made from.
+func (q *Queries) GetHomepageLayout(ctx context.Context) (GetHomepageLayoutRow, error) {
+	row := q.db.QueryRow(ctx, getHomepageLayout)
+	var i GetHomepageLayoutRow
+	err := row.Scan(
+		&i.DraftLayout,
+		&i.PublishedLayout,
+		&i.DraftUpdatedAt,
+		&i.PublishedAt,
+		&i.Version,
+		&i.HasUnpublishedChanges,
+	)
+	return i, err
+}
+
 const getLanguagePack = `-- name: GetLanguagePack :one
 SELECT code, name, native_name, bcp47, dir, is_enabled, messages, key_count, version, updated_by, created_at, updated_at
 FROM language_packs
@@ -314,6 +346,24 @@ func (q *Queries) GetPortalAnnouncementByID(ctx context.Context, id uuid.UUID) (
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
+	return i, err
+}
+
+const getPublishedHomepageLayout = `-- name: GetPublishedHomepageLayout :one
+SELECT published_layout, published_at
+FROM portal_homepage_layouts
+WHERE slug = 'home'
+`
+
+type GetPublishedHomepageLayoutRow struct {
+	PublishedLayout []byte     `json:"published_layout"`
+	PublishedAt     *time.Time `json:"published_at"`
+}
+
+func (q *Queries) GetPublishedHomepageLayout(ctx context.Context) (GetPublishedHomepageLayoutRow, error) {
+	row := q.db.QueryRow(ctx, getPublishedHomepageLayout)
+	var i GetPublishedHomepageLayoutRow
+	err := row.Scan(&i.PublishedLayout, &i.PublishedAt)
 	return i, err
 }
 
@@ -827,6 +877,130 @@ func (q *Queries) LockPortalAnnouncement(ctx context.Context, id uuid.UUID) (Loc
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const publishHomepageLayout = `-- name: PublishHomepageLayout :one
+UPDATE portal_homepage_layouts
+SET published_layout = $1,
+    published_at     = NOW(),
+    published_by     = $2,
+    draft_layout     = NULL,
+    draft_updated_at = NULL,
+    draft_updated_by = NULL,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = $3
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes
+`
+
+type PublishHomepageLayoutParams struct {
+	Layout  []byte     `json:"layout"`
+	ActorID *uuid.UUID `json:"actor_id"`
+	Version int32      `json:"version"`
+}
+
+type PublishHomepageLayoutRow struct {
+	DraftLayout           []byte     `json:"draft_layout"`
+	PublishedLayout       []byte     `json:"published_layout"`
+	DraftUpdatedAt        *time.Time `json:"draft_updated_at"`
+	PublishedAt           *time.Time `json:"published_at"`
+	Version               int32      `json:"version"`
+	HasUnpublishedChanges bool       `json:"has_unpublished_changes"`
+}
+
+// The draft became the published layout, so there is no draft any more.
+func (q *Queries) PublishHomepageLayout(ctx context.Context, arg PublishHomepageLayoutParams) (PublishHomepageLayoutRow, error) {
+	row := q.db.QueryRow(ctx, publishHomepageLayout, arg.Layout, arg.ActorID, arg.Version)
+	var i PublishHomepageLayoutRow
+	err := row.Scan(
+		&i.DraftLayout,
+		&i.PublishedLayout,
+		&i.DraftUpdatedAt,
+		&i.PublishedAt,
+		&i.Version,
+		&i.HasUnpublishedChanges,
+	)
+	return i, err
+}
+
+const resetHomepageLayout = `-- name: ResetHomepageLayout :one
+UPDATE portal_homepage_layouts
+SET draft_layout     = NULL,
+    draft_updated_at = NULL,
+    draft_updated_by = NULL,
+    published_layout = NULL,
+    published_at     = NULL,
+    published_by     = NULL,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = $1
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes
+`
+
+type ResetHomepageLayoutRow struct {
+	DraftLayout           []byte     `json:"draft_layout"`
+	PublishedLayout       []byte     `json:"published_layout"`
+	DraftUpdatedAt        *time.Time `json:"draft_updated_at"`
+	PublishedAt           *time.Time `json:"published_at"`
+	Version               int32      `json:"version"`
+	HasUnpublishedChanges bool       `json:"has_unpublished_changes"`
+}
+
+func (q *Queries) ResetHomepageLayout(ctx context.Context, version int32) (ResetHomepageLayoutRow, error) {
+	row := q.db.QueryRow(ctx, resetHomepageLayout, version)
+	var i ResetHomepageLayoutRow
+	err := row.Scan(
+		&i.DraftLayout,
+		&i.PublishedLayout,
+		&i.DraftUpdatedAt,
+		&i.PublishedAt,
+		&i.Version,
+		&i.HasUnpublishedChanges,
+	)
+	return i, err
+}
+
+const saveHomepageDraft = `-- name: SaveHomepageDraft :one
+UPDATE portal_homepage_layouts
+SET draft_layout     = $1,
+    draft_updated_at = NOW(),
+    draft_updated_by = $2,
+    version          = version + 1,
+    updated_at       = NOW()
+WHERE slug = 'home' AND version = $3
+RETURNING draft_layout, published_layout, draft_updated_at, published_at, version,
+          (draft_layout IS NOT NULL AND draft_layout IS DISTINCT FROM published_layout)::boolean AS has_unpublished_changes
+`
+
+type SaveHomepageDraftParams struct {
+	Layout  []byte     `json:"layout"`
+	ActorID *uuid.UUID `json:"actor_id"`
+	Version int32      `json:"version"`
+}
+
+type SaveHomepageDraftRow struct {
+	DraftLayout           []byte     `json:"draft_layout"`
+	PublishedLayout       []byte     `json:"published_layout"`
+	DraftUpdatedAt        *time.Time `json:"draft_updated_at"`
+	PublishedAt           *time.Time `json:"published_at"`
+	Version               int32      `json:"version"`
+	HasUnpublishedChanges bool       `json:"has_unpublished_changes"`
+}
+
+func (q *Queries) SaveHomepageDraft(ctx context.Context, arg SaveHomepageDraftParams) (SaveHomepageDraftRow, error) {
+	row := q.db.QueryRow(ctx, saveHomepageDraft, arg.Layout, arg.ActorID, arg.Version)
+	var i SaveHomepageDraftRow
+	err := row.Scan(
+		&i.DraftLayout,
+		&i.PublishedLayout,
+		&i.DraftUpdatedAt,
+		&i.PublishedAt,
+		&i.Version,
+		&i.HasUnpublishedChanges,
 	)
 	return i, err
 }

@@ -498,6 +498,8 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Store:      siteRepo,
 		Portal:     siteRepo,
 		Languages:  siteRepo,
+		Files:      files,
+		Counter:    NewInstitutionCounter(courseRepo, repo),
 		Cache:      site.NewRedisCache(redisClient),
 		Authorizer: checker,
 		Publisher:  bus,
@@ -600,7 +602,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 	}))
 	t.Cleanup(auditService.Subscribe(bus))
 	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
-	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, certificateRepo, themeService}
+	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, certificateRepo, themeService, siteService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
 		worker.NewOrphanCleaner(files, files, reporters, worker.MinManualCleanupGrace, logger).Handler())
 	t.Cleanup(assignmentService.Subscribe(bus))

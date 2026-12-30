@@ -151,10 +151,11 @@ func TestSPARevalidatesIndex(t *testing.T) {
 }
 
 // TestIndexKeepsFramesOnThisOrigin: without the header, a script in an
-// uploaded package could send its frame to another site.
+// uploaded package could send its frame to another site. Only the two video
+// players of the home page are let through.
 func TestIndexKeepsFramesOnThisOrigin(t *testing.T) {
 	t.Parallel()
-	const want = "frame-src 'self'"
+	const want = "frame-src 'self' https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/"
 	api := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Security-Policy", "default-src 'none'")
 	})

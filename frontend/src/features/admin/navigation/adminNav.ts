@@ -3,6 +3,7 @@ import {
   FolderKanban,
   FolderTree,
   Globe,
+  LayoutTemplate,
   Mail,
   Megaphone,
   Palette,
@@ -23,7 +24,7 @@ import type { TranslationKey } from '../../../core/i18n/locales/id.ts'
 import { COHORTS_ROUTE } from '../../cohorts/utils/routes.ts'
 import { CATEGORIES_ROUTE } from '../../courses/utils/routes.ts'
 import { USERS_ROUTE } from '../../iam/utils/routes.ts'
-import { ADMIN_PORTAL_ROUTE } from '../../portal/utils/routes.ts'
+import { ADMIN_PORTAL_ROUTE, HOMEPAGE_BUILDER_ROUTE } from '../../portal/utils/routes.ts'
 import {
   AUDIT_LOGS_ROUTE,
   AUTH_SETTINGS_ROUTE,
@@ -136,6 +137,14 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         labelKey: 'admin.navTheme',
         descriptionKey: 'admin.page.theme.description',
         icon: SwatchBook,
+        anyOf: ['system:manage'],
+      },
+      {
+        id: 'homepage-builder',
+        path: HOMEPAGE_BUILDER_ROUTE,
+        labelKey: 'admin.navHomepageBuilder',
+        descriptionKey: 'admin.page.homepageBuilder.description',
+        icon: LayoutTemplate,
         anyOf: ['system:manage'],
       },
     ],

@@ -741,3 +741,15 @@ WHERE deleted_at IS NULL
   AND approval_status = 'approved'
 ORDER BY id ASC
 LIMIT @page_limit OFFSET @page_offset;
+
+-- name: CountPeopleByRole :one
+-- For the public home page. Whoever teaches one course and learns in another
+-- counts as both. Accounts that cannot sign in do not count.
+SELECT COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'student') AS students,
+       COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'teacher') AS instructors
+FROM role_assignments ra
+JOIN roles r ON r.id = ra.role_id AND r.slug IN ('student', 'teacher')
+JOIN users u ON u.id = ra.user_id
+WHERE u.deleted_at IS NULL
+  AND NOT u.suspended
+  AND u.approval_status = 'approved';

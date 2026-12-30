@@ -5,8 +5,10 @@
  */
 export { describeDrop, useDndAccessibility } from './accessibility.ts'
 export type { SpokenItem } from './accessibility.ts'
-export { pointerOrNearestEdge } from './collision.ts'
+export { pointerOrNearestEdge, pointerOrNearestInColumn } from './collision.ts'
 export { DragHandle } from './DragHandle.tsx'
+export { DragPreview } from './DragPreview.tsx'
 export { DropIndicator } from './DropIndicator.tsx'
 export { DropZone } from './DropZone.tsx'
 export { useDndSensors } from './sensors.ts'
+export { DND_MEASURING, DROP_ANIMATION } from './settings.ts'

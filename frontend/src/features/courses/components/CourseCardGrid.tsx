@@ -11,7 +11,8 @@ export interface CourseCardGridProps {
   readonly categoryNames: ReadonlyMap<string, string>
   readonly showStatus?: boolean
   readonly headingLevel?: 'h2' | 'h3'
-  readonly columns?: 2 | 3
+  /** `container` follows the width of the surrounding `@container`, not of the window. */
+  readonly columns?: 2 | 3 | 'container'
 }
 
 const STATUS_TONES: Readonly<Record<CourseStatus, StatusTone>> = {
@@ -43,7 +44,8 @@ export function CourseCardGrid({
   return (
     <ul
       className={cn(
-        'grid grid-cols-1 gap-5 sm:grid-cols-2',
+        'grid grid-cols-1 gap-5',
+        columns === 'container' ? '@lg:grid-cols-2 @3xl:grid-cols-3' : 'sm:grid-cols-2',
         columns === 3 && 'lg:grid-cols-3',
       )}
     >

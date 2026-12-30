@@ -59,6 +59,8 @@ export const auditIdMessages = {
   'admin.audit.action.registrationUpdated': 'Pendaftaran akun diubah',
   'admin.audit.action.settingsUpdated': 'Pengaturan situs diubah',
   'admin.audit.action.legalPageUpdated': 'Halaman legal diubah',
+  'admin.audit.action.homepagePublished': 'Beranda dipublikasikan',
+  'admin.audit.action.homepageReset': 'Beranda dikembalikan ke default',
   'admin.audit.action.certificateIssued': 'Sertifikat diterbitkan',
   'admin.audit.action.certificateRevoked': 'Sertifikat dicabut',
   'admin.audit.action.certificateReinstated': 'Sertifikat dipulihkan',
@@ -71,6 +73,7 @@ export const auditIdMessages = {
   'admin.audit.resource.siteSettings': 'Pengaturan situs',
   'admin.audit.resource.authProvider': 'Penyedia autentikasi',
   'admin.audit.resource.legalPage': 'Halaman legal',
+  'admin.audit.resource.homepage': 'Beranda',
   'admin.audit.resource.certificate': 'Sertifikat',
 
   'admin.audit.context.system': 'Seluruh sistem',

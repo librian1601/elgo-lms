@@ -124,6 +124,11 @@ const ACTIONS: Readonly<Record<string, ActionMeta>> = {
   },
   'site.settings.updated': { labelKey: 'admin.audit.action.settingsUpdated', tone: 'neutral' },
   'site.legal_page.updated': { labelKey: 'admin.audit.action.legalPageUpdated', tone: 'neutral' },
+  'site.homepage.published': {
+    labelKey: 'admin.audit.action.homepagePublished',
+    tone: 'success',
+  },
+  'site.homepage.reset': { labelKey: 'admin.audit.action.homepageReset', tone: 'warning' },
   'certificate.issued': { labelKey: 'admin.audit.action.certificateIssued', tone: 'success' },
   'certificate.revoked': { labelKey: 'admin.audit.action.certificateRevoked', tone: 'danger' },
   'certificate.reinstated': {
@@ -141,6 +146,7 @@ const RESOURCE_LABEL_KEYS: Readonly<Record<string, AuditTranslationKey>> = {
   site_settings: 'admin.audit.resource.siteSettings',
   auth_provider: 'admin.audit.resource.authProvider',
   legal_page: 'admin.audit.resource.legalPage',
+  homepage: 'admin.audit.resource.homepage',
   certificate: 'admin.audit.resource.certificate',
 }
 

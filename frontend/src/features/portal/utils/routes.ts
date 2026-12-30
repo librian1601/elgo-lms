@@ -1,4 +1,6 @@
 export const ADMIN_PORTAL_ROUTE = '/admin/portal'
+/** The visual homepage builder (features/homepage/builder). */
+export const HOMEPAGE_BUILDER_ROUTE = `${ADMIN_PORTAL_ROUTE}/builder`
 export const ADMIN_PORTAL_ANNOUNCEMENTS_ROUTE = '/admin/portal?tab=announcements'
 export const ADMIN_PORTAL_AGENDA_ROUTE = '/admin/portal?tab=agenda'
 

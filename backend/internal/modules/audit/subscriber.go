@@ -48,6 +48,8 @@ func (s *Service) Subscribe(bus *eventbus.Bus) (unsubscribe func()) {
 		on(s, bus, quiz.EventProctorAction, s.proctorAction),
 		on(s, bus, site.EventSettingsUpdated, s.siteUpdated),
 		on(s, bus, site.EventLegalPageUpdated, s.legalPageUpdated),
+		on(s, bus, site.EventHomepagePublished, s.homepagePublished),
+		on(s, bus, site.EventHomepageReset, s.homepageReset),
 		on(s, bus, certificate.EventCertificateIssued, s.certificateIssued),
 		on(s, bus, certificate.EventCertificateRevoked, s.certificateRevoked),
 		on(s, bus, certificate.EventCertificateReinstated, s.certificateReinstated),
@@ -303,6 +305,27 @@ func (s *Service) legalPageUpdated(ctx context.Context, e site.LegalPageUpdated)
 		ActorID: e.ActorID, Action: ActionLegalPageUpdated, ResourceType: ResourceLegalPage, ResourceID: e.Slug,
 		Summary:    fmt.Sprintf(s.pick(ctx, "Mengubah halaman legal %s", "Changed the legal page %s"), e.Slug),
 		Details:    map[string]any{"slug": e.Slug},
+		OccurredAt: e.OccurredAt,
+	}}
+}
+
+// homepageID is the only home page there is.
+const homepageID = "home"
+
+func (s *Service) homepagePublished(ctx context.Context, e site.HomepagePublished) []Record {
+	return []Record{{
+		ActorID: e.ActorID, Action: ActionHomepagePublished, ResourceType: ResourceHomepage, ResourceID: homepageID,
+		Summary:    s.pick(ctx, "Menerbitkan tata letak beranda", "Published the home page layout"),
+		Details:    map[string]any{"version": e.Version, "section_count": e.Sections, "widget_count": e.Widgets},
+		OccurredAt: e.OccurredAt,
+	}}
+}
+
+func (s *Service) homepageReset(ctx context.Context, e site.HomepageReset) []Record {
+	return []Record{{
+		ActorID: e.ActorID, Action: ActionHomepageReset, ResourceType: ResourceHomepage, ResourceID: homepageID,
+		Summary:    s.pick(ctx, "Mengembalikan beranda ke tampilan bawaan", "Returned to the built-in home page"),
+		Details:    map[string]any{"version": e.Version, "was_published": e.WasPublished},
 		OccurredAt: e.OccurredAt,
 	}}
 }

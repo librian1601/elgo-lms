@@ -82,3 +82,34 @@ type LegalPageUpdated struct {
 
 // EventName implements eventbus.Event.
 func (LegalPageUpdated) EventName() string { return EventLegalPageUpdated }
+
+// Names of the home page events, published after each committed change of what
+// visitors see. Saving a draft publishes nothing.
+const (
+	EventHomepagePublished = "site.homepage_published"
+	EventHomepageReset     = "site.homepage_reset"
+)
+
+// HomepagePublished says that visitors see a new home page layout.
+type HomepagePublished struct {
+	ActorID    uuid.UUID
+	Version    int
+	Sections   int
+	Widgets    int
+	OccurredAt time.Time
+}
+
+// EventName implements eventbus.Event.
+func (HomepagePublished) EventName() string { return EventHomepagePublished }
+
+// HomepageReset says that the built-in home page is back.
+type HomepageReset struct {
+	ActorID uuid.UUID
+	Version int
+	// WasPublished is false when only a draft was discarded.
+	WasPublished bool
+	OccurredAt   time.Time
+}
+
+// EventName implements eventbus.Event.
+func (HomepageReset) EventName() string { return EventHomepageReset }
