@@ -48,6 +48,7 @@ describe('the registry', () => {
       '/admin/general/smtp': ['system:manage'],
       '/admin/general/legal': ['system:manage'],
       '/admin/theme': ['system:manage'],
+      '/admin/portal/builder': ['system:manage'],
       '/admin/users': ['user:read'],
       '/admin/cohorts': ['cohort:view', 'cohort:manage'],
       '/admin/people/auth': ['system:manage'],
@@ -79,7 +80,7 @@ describe('filterAdminNav', () => {
   it('shows a system administrator everything', () => {
     assert.deepEqual(treeOf(SYSTEM_ADMIN), [
       'general: language, portal, smtp, legal',
-      'appearance: theme',
+      'appearance: theme, homepage-builder',
       'users: users, cohorts, auth',
       'courses: categories',
       'system: status, trash, audit',

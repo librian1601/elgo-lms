@@ -181,8 +181,11 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// 358 before the 2 protected operations of M7-09: list the audit log and
 	// export it as CSV.
 	// 360 before the 1 protected operation of M7-10: move an activity.
-	if protected != 361 {
-		t.Errorf("protected routes = %d, want 361", protected)
+	// 361 before the 5 protected operations of M7-11: read the home page as an
+	// administrator, save its draft, publish and reset it, and upload an image
+	// (the home page visitors see and its images are public).
+	if protected != 366 {
+		t.Errorf("protected routes = %d, want 366", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

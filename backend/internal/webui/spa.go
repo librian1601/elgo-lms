@@ -33,7 +33,12 @@ const (
 	// policy of a package page can stop it from leaving for another site
 	// (pkgserve); only the page around the frame can. The one directive leaves
 	// API calls, WebSockets, fonts and assets as they are.
-	framePolicy = "frame-src 'self'"
+	//
+	// The two exceptions are the video players the home page may embed, by the
+	// path of the player: the site module builds no other address
+	// (modules/site/homepage_urls.go). A package that sends its frame there
+	// reaches a video player, never a site of its author.
+	framePolicy = "frame-src 'self' https://www.youtube-nocookie.com/embed/ https://player.vimeo.com/video/"
 )
 
 // SPA serves the files of a built single-page application and answers every

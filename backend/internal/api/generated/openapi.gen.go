@@ -2513,6 +2513,25 @@ type AddCourseGroupMembersRequest struct {
 	UserIds []openapi_types.UUID `json:"user_ids"`
 }
 
+// AdminHomepage defines model for AdminHomepage.
+type AdminHomepage struct {
+	// DefaultLayout At most 20 sections with 30 widgets together. The site module checks it field by field, so the server reads it as raw JSON.
+	DefaultLayout  HomepageLayout                    `json:"default_layout"`
+	DraftLayout    nullable.Nullable[HomepageLayout] `json:"draft_layout"`
+	DraftUpdatedAt nullable.Nullable[time.Time]      `json:"draft_updated_at"`
+
+	// HasUnpublishedChanges The draft differs from what is published.
+	HasUnpublishedChanges bool                              `json:"has_unpublished_changes"`
+	PublishedAt           nullable.Nullable[time.Time]      `json:"published_at"`
+	PublishedLayout       nullable.Nullable[HomepageLayout] `json:"published_layout"`
+
+	// Stats Counts of the portal; those that are not asked for are left out.
+	Stats HomepageStats `json:"stats"`
+
+	// Version Grows with every change of the draft or the published layout.
+	Version int `json:"version"`
+}
+
 // AnswerInput defines model for AnswerInput.
 type AnswerInput struct {
 	// AnswerPayload By kind: `mcq` and `weighted_mcq` `option_id`; `multi_select` `option_ids`; `true_false` `value`; `short_answer` (at most 500 characters) and `essay` (at most 50000) `text`. An empty object clears the answer.
@@ -5399,6 +5418,26 @@ type HealthResponse struct {
 // HealthStatus Overall status of the API server. `setup_required` means it runs in Setup Mode and waits for the web installer.
 type HealthStatus string
 
+// HomepageLayout At most 20 sections with 30 widgets together. The site module checks it field by field, so the server reads it as raw JSON.
+type HomepageLayout = json.RawMessage
+
+// HomepageMedia defines model for HomepageMedia.
+type HomepageMedia struct {
+	ContentType string `json:"content_type"`
+	FileSize    int64  `json:"file_size"`
+	Height      int    `json:"height"`
+	MediaUrl    string `json:"media_url"`
+	Width       int    `json:"width"`
+}
+
+// HomepageStats Counts of the portal; those that are not asked for are left out.
+type HomepageStats struct {
+	Categories  *int64 `json:"categories,omitempty"`
+	Courses     *int64 `json:"courses,omitempty"`
+	Instructors *int64 `json:"instructors,omitempty"`
+	Students    *int64 `json:"students,omitempty"`
+}
+
 // ImscpDetail defines model for ImscpDetail.
 type ImscpDetail struct {
 	Activity  Activity `json:"activity"`
@@ -6064,6 +6103,16 @@ type PortalAnnouncementList struct {
 	Total  int64                `json:"total"`
 }
 
+// PortalHomepage defines model for PortalHomepage.
+type PortalHomepage struct {
+	IsCustom    bool                              `json:"is_custom"`
+	Layout      nullable.Nullable[HomepageLayout] `json:"layout"`
+	PublishedAt nullable.Nullable[time.Time]      `json:"published_at"`
+
+	// Stats Counts of the portal; those that are not asked for are left out.
+	Stats *HomepageStats `json:"stats,omitempty"`
+}
+
 // PrerequisiteSummary defines model for PrerequisiteSummary.
 type PrerequisiteSummary struct {
 	Id    openapi_types.UUID `json:"id"`
@@ -6177,6 +6226,15 @@ type ProfileFields struct {
 	// PreferredLanguage Validated lowercase BCP-47 UI locale code (built-in `id`/`en` or any active dynamic language pack such as `ja`, `ar`, `zh-cn`).
 	PreferredLanguage *SiteLocale `json:"preferred_language,omitempty"`
 	Timezone          *string     `json:"timezone,omitempty"`
+}
+
+// PublishHomepageRequest defines model for PublishHomepageRequest.
+type PublishHomepageRequest struct {
+	// Layout At most 20 sections with 30 widgets together. The site module checks it field by field, so the server reads it as raw JSON.
+	Layout *HomepageLayout `json:"layout,omitempty"`
+
+	// Version As in `SaveHomepageDraftRequest`.
+	Version *int `json:"version,omitempty"`
 }
 
 // PutAttendanceRecordItem defines model for PutAttendanceRecordItem.
@@ -6953,6 +7011,15 @@ type RoleAssignment struct {
 // RoleList defines model for RoleList.
 type RoleList struct {
 	Items []Role `json:"items"`
+}
+
+// SaveHomepageDraftRequest defines model for SaveHomepageDraftRequest.
+type SaveHomepageDraftRequest struct {
+	// Layout At most 20 sections with 30 widgets together. The site module checks it field by field, so the server reads it as raw JSON.
+	Layout HomepageLayout `json:"layout"`
+
+	// Version The version the changes were made from. If somebody else changed the home page since, the answer is 409 `homepage_changed`.
+	Version *int `json:"version,omitempty"`
 }
 
 // SaveResponsesRequest defines model for SaveResponsesRequest.
@@ -8332,6 +8399,11 @@ type UploadCourseImageRequest struct {
 	File openapi_types.File `json:"file"`
 }
 
+// UploadHomepageMediaRequest defines model for UploadHomepageMediaRequest.
+type UploadHomepageMediaRequest struct {
+	File openapi_types.File `json:"file"`
+}
+
 // UploadThemeLogoRequest defines model for UploadThemeLogoRequest.
 type UploadThemeLogoRequest struct {
 	File openapi_types.File `json:"file"`
@@ -8979,6 +9051,9 @@ type RefreshTokenCookie = string
 // UserId defines model for UserId.
 type UserId = openapi_types.UUID
 
+// AdminHomepageResult defines model for AdminHomepageResult.
+type AdminHomepageResult = AdminHomepage
+
 // BadRequest defines model for BadRequest.
 type BadRequest = ProblemDetail
 
@@ -9519,6 +9594,15 @@ type UpdateLanguagePackJSONRequestBody = PatchLanguagePackRequest
 
 // UpsertLanguagePackJSONRequestBody defines body for UpsertLanguagePack for application/json ContentType.
 type UpsertLanguagePackJSONRequestBody = UpsertLanguagePackRequest
+
+// SaveHomepageDraftJSONRequestBody defines body for SaveHomepageDraft for application/json ContentType.
+type SaveHomepageDraftJSONRequestBody = SaveHomepageDraftRequest
+
+// UploadHomepageMediaMultipartRequestBody defines body for UploadHomepageMedia for multipart/form-data ContentType.
+type UploadHomepageMediaMultipartRequestBody = UploadHomepageMediaRequest
+
+// PublishHomepageJSONRequestBody defines body for PublishHomepage for application/json ContentType.
+type PublishHomepageJSONRequestBody = PublishHomepageRequest
 
 // PatchAdminSiteSettingsJSONRequestBody defines body for PatchAdminSiteSettings for application/json ContentType.
 type PatchAdminSiteSettingsJSONRequestBody = PatchAdminSiteSettingsRequest
@@ -10194,6 +10278,21 @@ type ServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale)
+	// GetAdminHomepage Get the draft and published home page layouts
+	// (GET /api/v1/admin/portal/homepage)
+	GetAdminHomepage(w http.ResponseWriter, r *http.Request)
+	// SaveHomepageDraft Save the home page draft
+	// (PUT /api/v1/admin/portal/homepage/draft)
+	SaveHomepageDraft(w http.ResponseWriter, r *http.Request)
+	// UploadHomepageMedia Upload an image for the home page
+	// (POST /api/v1/admin/portal/homepage/media)
+	UploadHomepageMedia(w http.ResponseWriter, r *http.Request)
+	// PublishHomepage Publish the home page layout
+	// (POST /api/v1/admin/portal/homepage/publish)
+	PublishHomepage(w http.ResponseWriter, r *http.Request)
+	// ResetHomepage Return to the built-in home page
+	// (POST /api/v1/admin/portal/homepage/reset)
+	ResetHomepage(w http.ResponseWriter, r *http.Request)
 	// PatchAdminSiteSettings Partially update institution site settings and academic term
 	// (PATCH /api/v1/admin/site)
 	PatchAdminSiteSettings(w http.ResponseWriter, r *http.Request)
@@ -10950,6 +11049,12 @@ type ServerInterface interface {
 	// UpdatePortalAnnouncement Update a portal announcement
 	// (PATCH /api/v1/portal/announcements/{id})
 	UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetPortalHomepage Get the published home page layout
+	// (GET /api/v1/portal/homepage)
+	GetPortalHomepage(w http.ResponseWriter, r *http.Request)
+	// GetPortalHomepageMedia Fetch an image of the home page
+	// (GET /api/v1/portal/homepage/media/{key})
+	GetPortalHomepageMedia(w http.ResponseWriter, r *http.Request, key string)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -11492,6 +11597,36 @@ func (_ Unimplemented) UpdateLanguagePack(w http.ResponseWriter, r *http.Request
 // UpsertLanguagePack Create, replace, or merge a custom language pack
 // (PUT /api/v1/admin/languages/{code})
 func (_ Unimplemented) UpsertLanguagePack(w http.ResponseWriter, r *http.Request, code SiteLocale) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAdminHomepage Get the draft and published home page layouts
+// (GET /api/v1/admin/portal/homepage)
+func (_ Unimplemented) GetAdminHomepage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveHomepageDraft Save the home page draft
+// (PUT /api/v1/admin/portal/homepage/draft)
+func (_ Unimplemented) SaveHomepageDraft(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadHomepageMedia Upload an image for the home page
+// (POST /api/v1/admin/portal/homepage/media)
+func (_ Unimplemented) UploadHomepageMedia(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PublishHomepage Publish the home page layout
+// (POST /api/v1/admin/portal/homepage/publish)
+func (_ Unimplemented) PublishHomepage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetHomepage Return to the built-in home page
+// (POST /api/v1/admin/portal/homepage/reset)
+func (_ Unimplemented) ResetHomepage(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13004,6 +13139,18 @@ func (_ Unimplemented) DeletePortalAnnouncement(w http.ResponseWriter, r *http.R
 // UpdatePortalAnnouncement Update a portal announcement
 // (PATCH /api/v1/portal/announcements/{id})
 func (_ Unimplemented) UpdatePortalAnnouncement(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPortalHomepage Get the published home page layout
+// (GET /api/v1/portal/homepage)
+func (_ Unimplemented) GetPortalHomepage(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPortalHomepageMedia Fetch an image of the home page
+// (GET /api/v1/portal/homepage/media/{key})
+func (_ Unimplemented) GetPortalHomepageMedia(w http.ResponseWriter, r *http.Request, key string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14718,6 +14865,76 @@ func (siw *ServerInterfaceWrapper) UpsertLanguagePack(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpsertLanguagePack(w, r, code)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminHomepage operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminHomepage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminHomepage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveHomepageDraft operation middleware
+func (siw *ServerInterfaceWrapper) SaveHomepageDraft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveHomepageDraft(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadHomepageMedia operation middleware
+func (siw *ServerInterfaceWrapper) UploadHomepageMedia(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadHomepageMedia(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishHomepage operation middleware
+func (siw *ServerInterfaceWrapper) PublishHomepage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishHomepage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetHomepage operation middleware
+func (siw *ServerInterfaceWrapper) ResetHomepage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetHomepage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22726,6 +22943,46 @@ func (siw *ServerInterfaceWrapper) UpdatePortalAnnouncement(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetPortalHomepage operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalHomepage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalHomepage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPortalHomepageMedia operation middleware
+func (siw *ServerInterfaceWrapper) GetPortalHomepageMedia(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "key" -------------
+	var key string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "key", chi.URLParam(r, "key"), &key, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPortalHomepageMedia(w, r, key)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteQuestion operation middleware
 func (siw *ServerInterfaceWrapper) DeleteQuestion(w http.ResponseWriter, r *http.Request) {
 
@@ -27101,6 +27358,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/portal/agenda/{id}", wrapper.UpdatePortalAgendaItem)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/portal/homepage", wrapper.GetPortalHomepage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/portal/homepage/media/{key}", wrapper.GetPortalHomepageMedia)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/admin/portal/homepage", wrapper.GetAdminHomepage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/admin/portal/homepage/draft", wrapper.SaveHomepageDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/portal/homepage/publish", wrapper.PublishHomepage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/portal/homepage/reset", wrapper.ResetHomepage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/admin/portal/homepage/media", wrapper.UploadHomepageMedia)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/jobs/{jobId}", wrapper.GetBackgroundJob)
 	})
 	r.Group(func(r chi.Router) {
@@ -27226,6 +27504,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 
 	return r
 }
+
+type AdminHomepageResultJSONResponse AdminHomepage
 
 type BadRequestApplicationProblemPlusJSONResponse ProblemDetail
 
@@ -30897,6 +31177,463 @@ type UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpsertLanguagePackdefaultApplicationProblemPlusJSONResponse) VisitUpsertLanguagePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminHomepageRequestObject struct {
+}
+
+type GetAdminHomepageResponseObject interface {
+	VisitGetAdminHomepageResponse(w http.ResponseWriter) error
+}
+
+type GetAdminHomepage200JSONResponse struct {
+	AdminHomepageResultJSONResponse
+}
+
+func (response GetAdminHomepage200JSONResponse) VisitGetAdminHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AdminHomepageResultJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminHomepage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdminHomepage401ApplicationProblemPlusJSONResponse) VisitGetAdminHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminHomepage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAdminHomepage403ApplicationProblemPlusJSONResponse) VisitGetAdminHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminHomepagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetAdminHomepagedefaultApplicationProblemPlusJSONResponse) VisitGetAdminHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraftRequestObject struct {
+	Body *SaveHomepageDraftJSONRequestBody
+}
+
+type SaveHomepageDraftResponseObject interface {
+	VisitSaveHomepageDraftResponse(w http.ResponseWriter) error
+}
+
+type SaveHomepageDraft200JSONResponse struct {
+	AdminHomepageResultJSONResponse
+}
+
+func (response SaveHomepageDraft200JSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AdminHomepageResultJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraft400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHomepageDraft400ApplicationProblemPlusJSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHomepageDraft401ApplicationProblemPlusJSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraft403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHomepageDraft403ApplicationProblemPlusJSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraft409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHomepageDraft409ApplicationProblemPlusJSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHomepageDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response SaveHomepageDraftdefaultApplicationProblemPlusJSONResponse) VisitSaveHomepageDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHomepageMediaRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadHomepageMediaResponseObject interface {
+	VisitUploadHomepageMediaResponse(w http.ResponseWriter) error
+}
+
+type UploadHomepageMedia201JSONResponse HomepageMedia
+
+func (response UploadHomepageMedia201JSONResponse) VisitUploadHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHomepageMedia400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UploadHomepageMedia400ApplicationProblemPlusJSONResponse) VisitUploadHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHomepageMedia401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadHomepageMedia401ApplicationProblemPlusJSONResponse) VisitUploadHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHomepageMedia403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadHomepageMedia403ApplicationProblemPlusJSONResponse) VisitUploadHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHomepageMediadefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response UploadHomepageMediadefaultApplicationProblemPlusJSONResponse) VisitUploadHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepageRequestObject struct {
+	Body *PublishHomepageJSONRequestBody
+}
+
+type PublishHomepageResponseObject interface {
+	VisitPublishHomepageResponse(w http.ResponseWriter) error
+}
+
+type PublishHomepage200JSONResponse struct {
+	AdminHomepageResultJSONResponse
+}
+
+func (response PublishHomepage200JSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AdminHomepageResultJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepage400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PublishHomepage400ApplicationProblemPlusJSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PublishHomepage401ApplicationProblemPlusJSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PublishHomepage403ApplicationProblemPlusJSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PublishHomepage409ApplicationProblemPlusJSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PublishHomepagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response PublishHomepagedefaultApplicationProblemPlusJSONResponse) VisitPublishHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetHomepageRequestObject struct {
+}
+
+type ResetHomepageResponseObject interface {
+	VisitResetHomepageResponse(w http.ResponseWriter) error
+}
+
+type ResetHomepage200JSONResponse struct {
+	AdminHomepageResultJSONResponse
+}
+
+func (response ResetHomepage200JSONResponse) VisitResetHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AdminHomepageResultJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetHomepage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ResetHomepage401ApplicationProblemPlusJSONResponse) VisitResetHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetHomepage403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ResetHomepage403ApplicationProblemPlusJSONResponse) VisitResetHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetHomepage409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ResetHomepage409ApplicationProblemPlusJSONResponse) VisitResetHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetHomepagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response ResetHomepagedefaultApplicationProblemPlusJSONResponse) VisitResetHomepageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -57135,6 +57872,140 @@ func (response UpdatePortalAnnouncementdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type GetPortalHomepageRequestObject struct {
+}
+
+type GetPortalHomepageResponseObject interface {
+	VisitGetPortalHomepageResponse(w http.ResponseWriter) error
+}
+
+type GetPortalHomepage200JSONResponse PortalHomepage
+
+func (response GetPortalHomepage200JSONResponse) VisitGetPortalHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalHomepagedefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetPortalHomepagedefaultApplicationProblemPlusJSONResponse) VisitGetPortalHomepageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalHomepageMediaRequestObject struct {
+	Key string `json:"key"`
+}
+
+type GetPortalHomepageMediaResponseObject interface {
+	VisitGetPortalHomepageMediaResponse(w http.ResponseWriter) error
+}
+
+type GetPortalHomepageMedia200ResponseHeaders struct {
+	CacheControl          *string
+	ContentSecurityPolicy *string
+	XContentTypeOptions   *string
+}
+
+type GetPortalHomepageMedia200AsteriskResponse struct {
+	Body          io.Reader
+	Headers       GetPortalHomepageMedia200ResponseHeaders
+	ContentType   string
+	ContentLength int64
+}
+
+func (response GetPortalHomepageMedia200AsteriskResponse) VisitGetPortalHomepageMediaResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", response.ContentType)
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentSecurityPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Security-Policy", *response.Headers.ContentSecurityPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Security-Policy: %w", err)
+			}
+			w.Header().Set("Content-Security-Policy", v)
+		}
+	}
+	if response.Headers.XContentTypeOptions != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", *response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+			}
+			w.Header().Set("X-Content-Type-Options", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetPortalHomepageMedia404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPortalHomepageMedia404ApplicationProblemPlusJSONResponse) VisitGetPortalHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPortalHomepageMediadefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response GetPortalHomepageMediadefaultApplicationProblemPlusJSONResponse) VisitGetPortalHomepageMediaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteQuestionRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -68863,6 +69734,21 @@ type StrictServerInterface interface {
 	// UpsertLanguagePack Create, replace, or merge a custom language pack
 	// (PUT /api/v1/admin/languages/{code})
 	UpsertLanguagePack(ctx context.Context, request UpsertLanguagePackRequestObject) (UpsertLanguagePackResponseObject, error)
+	// GetAdminHomepage Get the draft and published home page layouts
+	// (GET /api/v1/admin/portal/homepage)
+	GetAdminHomepage(ctx context.Context, request GetAdminHomepageRequestObject) (GetAdminHomepageResponseObject, error)
+	// SaveHomepageDraft Save the home page draft
+	// (PUT /api/v1/admin/portal/homepage/draft)
+	SaveHomepageDraft(ctx context.Context, request SaveHomepageDraftRequestObject) (SaveHomepageDraftResponseObject, error)
+	// UploadHomepageMedia Upload an image for the home page
+	// (POST /api/v1/admin/portal/homepage/media)
+	UploadHomepageMedia(ctx context.Context, request UploadHomepageMediaRequestObject) (UploadHomepageMediaResponseObject, error)
+	// PublishHomepage Publish the home page layout
+	// (POST /api/v1/admin/portal/homepage/publish)
+	PublishHomepage(ctx context.Context, request PublishHomepageRequestObject) (PublishHomepageResponseObject, error)
+	// ResetHomepage Return to the built-in home page
+	// (POST /api/v1/admin/portal/homepage/reset)
+	ResetHomepage(ctx context.Context, request ResetHomepageRequestObject) (ResetHomepageResponseObject, error)
 	// PatchAdminSiteSettings Partially update institution site settings and academic term
 	// (PATCH /api/v1/admin/site)
 	PatchAdminSiteSettings(ctx context.Context, request PatchAdminSiteSettingsRequestObject) (PatchAdminSiteSettingsResponseObject, error)
@@ -69619,6 +70505,12 @@ type StrictServerInterface interface {
 	// UpdatePortalAnnouncement Update a portal announcement
 	// (PATCH /api/v1/portal/announcements/{id})
 	UpdatePortalAnnouncement(ctx context.Context, request UpdatePortalAnnouncementRequestObject) (UpdatePortalAnnouncementResponseObject, error)
+	// GetPortalHomepage Get the published home page layout
+	// (GET /api/v1/portal/homepage)
+	GetPortalHomepage(ctx context.Context, request GetPortalHomepageRequestObject) (GetPortalHomepageResponseObject, error)
+	// GetPortalHomepageMedia Fetch an image of the home page
+	// (GET /api/v1/portal/homepage/media/{key})
+	GetPortalHomepageMedia(ctx context.Context, request GetPortalHomepageMediaRequestObject) (GetPortalHomepageMediaResponseObject, error)
 	// DeleteQuestion Delete a question
 	// (DELETE /api/v1/questions/{id})
 	DeleteQuestion(ctx context.Context, request DeleteQuestionRequestObject) (DeleteQuestionResponseObject, error)
@@ -71047,6 +71939,150 @@ func (sh *strictHandler) UpsertLanguagePack(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpsertLanguagePackResponseObject); ok {
 		if err := validResponse.VisitUpsertLanguagePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminHomepage operation middleware
+func (sh *strictHandler) GetAdminHomepage(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminHomepageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAdminHomepage(ctx, request.(GetAdminHomepageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminHomepage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminHomepageResponseObject); ok {
+		if err := validResponse.VisitGetAdminHomepageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveHomepageDraft operation middleware
+func (sh *strictHandler) SaveHomepageDraft(w http.ResponseWriter, r *http.Request) {
+	var request SaveHomepageDraftRequestObject
+
+	var body SaveHomepageDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveHomepageDraft(ctx, request.(SaveHomepageDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveHomepageDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveHomepageDraftResponseObject); ok {
+		if err := validResponse.VisitSaveHomepageDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadHomepageMedia operation middleware
+func (sh *strictHandler) UploadHomepageMedia(w http.ResponseWriter, r *http.Request) {
+	var request UploadHomepageMediaRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadHomepageMedia(ctx, request.(UploadHomepageMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadHomepageMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadHomepageMediaResponseObject); ok {
+		if err := validResponse.VisitUploadHomepageMediaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PublishHomepage operation middleware
+func (sh *strictHandler) PublishHomepage(w http.ResponseWriter, r *http.Request) {
+	var request PublishHomepageRequestObject
+
+	var body PublishHomepageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PublishHomepage(ctx, request.(PublishHomepageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PublishHomepage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PublishHomepageResponseObject); ok {
+		if err := validResponse.VisitPublishHomepageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetHomepage operation middleware
+func (sh *strictHandler) ResetHomepage(w http.ResponseWriter, r *http.Request) {
+	var request ResetHomepageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetHomepage(ctx, request.(ResetHomepageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetHomepage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetHomepageResponseObject); ok {
+		if err := validResponse.VisitResetHomepageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -78408,6 +79444,56 @@ func (sh *strictHandler) UpdatePortalAnnouncement(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdatePortalAnnouncementResponseObject); ok {
 		if err := validResponse.VisitUpdatePortalAnnouncementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortalHomepage operation middleware
+func (sh *strictHandler) GetPortalHomepage(w http.ResponseWriter, r *http.Request) {
+	var request GetPortalHomepageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalHomepage(ctx, request.(GetPortalHomepageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalHomepage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalHomepageResponseObject); ok {
+		if err := validResponse.VisitGetPortalHomepageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPortalHomepageMedia operation middleware
+func (sh *strictHandler) GetPortalHomepageMedia(w http.ResponseWriter, r *http.Request, key string) {
+	var request GetPortalHomepageMediaRequestObject
+
+	request.Key = key
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPortalHomepageMedia(ctx, request.(GetPortalHomepageMediaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPortalHomepageMedia")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPortalHomepageMediaResponseObject); ok {
+		if err := validResponse.VisitGetPortalHomepageMediaResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

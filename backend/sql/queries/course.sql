@@ -967,3 +967,10 @@ FROM enrollments e
 JOIN courses c ON c.id = e.course_id AND c.deleted_at IS NULL
 WHERE e.course_id = @course_id AND e.status = 'active'
 ORDER BY e.created_at ASC, e.user_id ASC;
+
+-- name: CountPublicCatalog :one
+-- What a visitor finds in the catalog: public courses and visible categories.
+SELECT (SELECT COUNT(*) FROM courses c
+        WHERE c.deleted_at IS NULL AND c.status = 'published' AND c.visibility = 'public' AND c.visible = TRUE)::bigint AS courses,
+       (SELECT COUNT(*) FROM categories g
+        WHERE g.deleted_at IS NULL AND g.is_visible = TRUE)::bigint AS categories;

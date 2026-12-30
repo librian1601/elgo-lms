@@ -5,6 +5,12 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- **Visual Homepage Builder (`M7-11`):**
+  - **Arrange the home page of the portal** under *Site Administration → Appearance → Homepage Builder*, or from Edit Mode on the home page. Sections have one to three columns and one of three surface colors. Sections and widgets move by dragging, with the keyboard or from their menus, also between columns and sections, and can be duplicated, hidden and deleted.
+  - **11 widgets:** hero banner, featured courses, portal announcements, academic agenda and term, and institution statistics with live data; rich text with an image, feature cards, CTA banner, FAQ accordion, YouTube or Vimeo video, and spacer with content of your own.
+  - **Draft and published version:** visitors see changes only after *Publish*. *Restore Default* brings the built-in home page back, which is also what portals without a layout of their own keep showing. If two people edit at the same time, the second one is told instead of overwriting the first.
+  - **Safe by design:** no HTML, CSS or script can be entered. The server checks every field, sanitizes texts, strips uploaded images and accepts videos from YouTube and Vimeo only.
+  - Published home pages follow the theme in light and dark mode. Visitors never download the builder.
 - **Drag-and-Drop Syllabus (`M7-10`):**
   - **Arrange the syllabus by dragging** in Edit Mode: sections among each other, activities within a section and straight into another one, also an empty or collapsed one. It works with mouse, pen, touch (press the handle briefly, swipes still scroll) and keyboard (`Space` or `Enter`, arrow keys, `Escape`), with announcements for screen readers in Indonesian and English.
   - **The new order shows at once** and is taken back with a message if the server refuses it. Changes made in quick succession are saved one after another.

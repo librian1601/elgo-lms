@@ -219,6 +219,31 @@ func (q *Queries) CountPendingApprovals(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countPeopleByRole = `-- name: CountPeopleByRole :one
+SELECT COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'student') AS students,
+       COUNT(DISTINCT u.id) FILTER (WHERE r.slug = 'teacher') AS instructors
+FROM role_assignments ra
+JOIN roles r ON r.id = ra.role_id AND r.slug IN ('student', 'teacher')
+JOIN users u ON u.id = ra.user_id
+WHERE u.deleted_at IS NULL
+  AND NOT u.suspended
+  AND u.approval_status = 'approved'
+`
+
+type CountPeopleByRoleRow struct {
+	Students    int64 `json:"students"`
+	Instructors int64 `json:"instructors"`
+}
+
+// For the public home page. Whoever teaches one course and learns in another
+// counts as both. Accounts that cannot sign in do not count.
+func (q *Queries) CountPeopleByRole(ctx context.Context) (CountPeopleByRoleRow, error) {
+	row := q.db.QueryRow(ctx, countPeopleByRole)
+	var i CountPeopleByRoleRow
+	err := row.Scan(&i.Students, &i.Instructors)
+	return i, err
+}
+
 const countUserSummariesInSet = `-- name: CountUserSummariesInSet :one
 SELECT COUNT(*)
 FROM users
