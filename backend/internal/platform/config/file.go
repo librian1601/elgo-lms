@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 
@@ -108,6 +109,15 @@ type S3File struct {
 	ForcePathStyle  *bool  `yaml:"force_path_style,omitempty"`  // S3_FORCE_PATH_STYLE
 }
 
+// fileKeys are the environment variables that values can stand in for, and
+// REDIS_URL, which replaces the three of Redis.
+var fileKeys = []string{
+	"APP_ENV", "APP_PORT", "APP_URL", "FRONTEND_ORIGIN", "API_ORIGIN", "DEPLOYMENT_PROFILE", "TRUSTED_PROXIES",
+	"DRAIN_DELAY", "AUTO_MIGRATE", "DATABASE_URL", "REDIS_URL", "REDIS_ADDR", "REDIS_PASSWORD", "REDIS_DB",
+	"JWT_SECRET", "JWT_ACCESS_TTL", "JWT_REFRESH_TTL", "STORAGE_DRIVER", "STORAGE_LOCAL_DIR", "STORAGE_SIGNING_SECRET",
+	"S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "S3_PREFIX", "S3_FORCE_PATH_STYLE",
+}
+
 // values maps the file onto the environment variables it stands in for.
 func (f File) values() map[string]string {
 	values := map[string]string{}
@@ -163,12 +173,20 @@ func ReadFile(path string) (file File, found bool, err error) {
 	if err != nil {
 		return File{}, false, fmt.Errorf("config: read %s: %w", path, err)
 	}
-	decoder := yaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
-	if err = decoder.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
+	if file, err = ParseFile(raw); err != nil {
 		return File{}, false, fmt.Errorf("config: parse %s: %w", path, err)
 	}
 	return file, true, nil
+}
+
+// ParseFile reads the content of an elgo.yaml as strictly as ReadFile.
+func ParseFile(raw []byte) (file File, err error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(raw))
+	decoder.KnownFields(true)
+	if err = decoder.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
+		return File{}, err
+	}
+	return file, nil
 }
 
 const fileHeader = "# elgo-lms configuration, written by the web installer.\n" +
@@ -265,8 +283,12 @@ func WriteFileAtomic(path string, f File) error {
 	return nil
 }
 
-// syncDir makes a rename in dir durable.
+// syncDir makes a rename in dir durable. Windows cannot sync a directory and
+// does not need to: NTFS journals the rename.
 func syncDir(dir string) error {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
 	d, err := os.Open(dir) // #nosec G304 -- the directory of the config file
 	if err != nil {
 		return fmt.Errorf("config: open %s: %w", dir, err)

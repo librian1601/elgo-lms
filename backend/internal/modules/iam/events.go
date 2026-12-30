@@ -20,6 +20,14 @@ const (
 	EventVerificationRequested  = "iam.verification_requested"
 	EventPasswordResetRequested = "iam.password_reset_requested"
 	EventPasswordResetCompleted = "iam.password_reset_completed"
+
+	EventUserSuspended       = "iam.user_suspended"
+	EventUserActivated       = "iam.user_activated"
+	EventUserDeleted         = "iam.user_deleted"
+	EventUserPasswordChanged = "iam.user_password_changed" // #nosec G101 -- an event name, not a password
+	EventUserSignInChanged   = "iam.user_sign_in_changed"
+	EventSMTPSettingsUpdated = "iam.smtp_settings_updated"
+	EventAuthSettingsUpdated = "iam.auth_settings_updated"
 )
 
 // UserCreated is published after an account was created. ActorID is nil for
@@ -116,3 +124,94 @@ type PasswordResetCompleted struct {
 
 // EventName implements eventbus.Event.
 func (PasswordResetCompleted) EventName() string { return EventPasswordResetCompleted }
+
+// AccountChange describes what an administrator did to an account. Name and
+// Email are those of the account, which may be deleted by now.
+type AccountChange struct {
+	UserID     uuid.UUID
+	Name       string
+	Email      string
+	ActorID    uuid.UUID
+	OccurredAt time.Time
+}
+
+// UserSuspended is published after an administrator suspended an account.
+type UserSuspended struct{ AccountChange }
+
+// EventName implements eventbus.Event.
+func (UserSuspended) EventName() string { return EventUserSuspended }
+
+// UserActivated is published after an administrator lifted a suspension.
+type UserActivated struct{ AccountChange }
+
+// EventName implements eventbus.Event.
+func (UserActivated) EventName() string { return EventUserActivated }
+
+// UserDeleted is published after an administrator deleted an account.
+type UserDeleted struct{ AccountChange }
+
+// EventName implements eventbus.Event.
+func (UserDeleted) EventName() string { return EventUserDeleted }
+
+// UserPasswordChanged is published after an administrator set the password of
+// an account.
+type UserPasswordChanged struct{ AccountChange }
+
+// EventName implements eventbus.Event.
+func (UserPasswordChanged) EventName() string { return EventUserPasswordChanged }
+
+// UserSignInChanged is published after an administrator changed how an account
+// signs in: its email, its method, or whether it must choose a new password.
+type UserSignInChanged struct {
+	AccountChange
+	ChangedFields []string
+}
+
+// EventName implements eventbus.Event.
+func (UserSignInChanged) EventName() string { return EventUserSignInChanged }
+
+// SMTPSettingsUpdated is published after the mail server settings were saved.
+// ChangedFields names the fields, a new password among them, never their values.
+type SMTPSettingsUpdated struct {
+	Enabled       bool
+	Host          string
+	Port          int
+	Encryption    string
+	ChangedFields []string
+	ActorID       uuid.UUID
+	OccurredAt    time.Time
+}
+
+// EventName implements eventbus.Event.
+func (SMTPSettingsUpdated) EventName() string { return EventSMTPSettingsUpdated }
+
+// Areas of the settings of registration and sign-in.
+const (
+	AreaRegistration = "registration"
+	AreaGoogle       = "google"
+	AreaOIDC         = "oidc"
+	AreaLDAP         = "ldap"
+	AreaCAS          = "cas"
+)
+
+// AuthAreaChange says which fields of one area changed, never their values.
+type AuthAreaChange struct {
+	Area          string
+	ChangedFields []string
+	// Enabled reports whether the provider, or open registration, is on now.
+	Enabled bool
+	// Host is where the provider runs, without credentials, if it has its own.
+	Host string
+}
+
+// AuthSettingsUpdated is published after the settings of registration and
+// sign-in were saved, with the areas in which something changed.
+type AuthSettingsUpdated struct {
+	RegistrationMode string
+	Changes          []AuthAreaChange
+	ActorID          uuid.UUID
+	OccurredAt       time.Time
+}
+
+// EventName implements eventbus.Event.
+func (AuthSettingsUpdated) EventName() string { return EventAuthSettingsUpdated }

@@ -14,6 +14,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/audit"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
@@ -108,6 +109,7 @@ const (
 	courseBackupRoute     = "POST /api/v1/courses/{id}/backup"
 	courseRestoreRoute    = "POST /api/v1/courses/restore"
 	quizReportExportRoute = "GET /api/v1/quizzes/{id}/reports/export"
+	auditExportRoute      = "GET /api/v1/admin/audit-logs/export"
 
 	certificateBackgroundUploadRoute = "POST /api/v1/courses/{courseId}/certificate/template/background"
 	certificatePreviewRoute          = "POST /api/v1/courses/{courseId}/certificate/template/preview-pdf"
@@ -225,6 +227,7 @@ type (
 	calendarHandler       = calendar.Handler
 	notificationHandler   = notification.Handler
 	certificateHandler    = certificate.Handler
+	auditHandler          = audit.Handler
 	workerHandler         = worker.Handler
 	trashHandler          = trash.Handler
 )
@@ -259,6 +262,7 @@ type Server struct {
 	*calendarHandler
 	*notificationHandler
 	*certificateHandler
+	*auditHandler
 	*workerHandler
 	*trashHandler
 	downloadHandler
@@ -277,7 +281,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 	lessonModule *lesson.Handler, workshopModule *workshop.Handler, databaseModule *database.Handler,
 	imscpModule *imscp.Handler, scormModule *scorm.Handler, h5pModule *h5p.Handler,
 	completionModule *completion.Handler, calendarModule *calendar.Handler, notificationModule *notification.Handler,
-	certificateModule *certificate.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
+	certificateModule *certificate.Handler, auditModule *audit.Handler, workerModule *worker.Handler, trashModule *trash.Handler,
 	downloads storage.SelfServed) *Server {
 	return &Server{
 		systemHandler: systemModule, iamHandler: iamModule, cohortHandler: cohortModule,
@@ -289,7 +293,7 @@ func NewServer(systemModule *system.Handler, iamModule *iam.Handler, cohortModul
 		lessonHandler: lessonModule, workshopHandler: workshopModule, databaseHandler: databaseModule,
 		imscpHandler: imscpModule, scormHandler: scormModule, h5pHandler: h5pModule,
 		completionHandler: completionModule, calendarHandler: calendarModule, notificationHandler: notificationModule,
-		certificateHandler: certificateModule, workerHandler: workerModule, trashHandler: trashModule,
+		certificateHandler: certificateModule, auditHandler: auditModule, workerHandler: workerModule, trashHandler: trashModule,
 		downloadHandler: downloadHandler{files: downloads},
 	}
 }
@@ -393,7 +397,7 @@ func extendDeadlines(logger *slog.Logger) generated.MiddlewareFunc {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if route := routeOf(r); acceptsFile(route) || route == downloadRoute || route == folderZipRoute || route == questionExportRoute ||
 				route == emptyTrashRoute || route == courseCloneRoute || route == courseBackupRoute || route == quizReportExportRoute ||
-				route == certificatePreviewRoute || route == certificateDownloadRoute {
+				route == certificatePreviewRoute || route == certificateDownloadRoute || route == auditExportRoute {
 				controller := http.NewResponseController(w)
 				deadline := time.Now().Add(transferTimeout)
 				err := errors.Join(controller.SetReadDeadline(deadline), controller.SetWriteDeadline(deadline))

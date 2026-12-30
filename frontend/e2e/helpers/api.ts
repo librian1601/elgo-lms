@@ -20,6 +20,7 @@ type QuizDetail = components['schemas']['QuizDetail']
 type Section = components['schemas']['Section']
 type SetActivityCompletionRuleRequest = components['schemas']['SetActivityCompletionRuleRequest']
 type SetQuizQuestionsRequest = components['schemas']['SetQuizQuestionsRequest']
+type UpdateUserRequest = components['schemas']['UpdateUserRequest']
 type UserDetail = components['schemas']['UserDetail']
 
 /**
@@ -67,6 +68,10 @@ export class E2eApiClient {
 
   createUser(body: CreateUserRequest): Promise<UserDetail> {
     return this.send<UserDetail>('POST', '/api/v1/users', body)
+  }
+
+  updateUser(userId: string, body: UpdateUserRequest): Promise<UserDetail> {
+    return this.send<UserDetail>('PATCH', `/api/v1/users/${encodeURIComponent(userId)}`, body)
   }
 
   createCategory(body: CreateCategoryRequest): Promise<Category> {

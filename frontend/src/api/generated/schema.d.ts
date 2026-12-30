@@ -3263,6 +3263,46 @@ export interface paths {
         patch: operations["patchAdminSiteSettings"];
         trace?: never;
     };
+    "/api/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recorded administrative actions
+         * @description Requires `system:manage` in the system context. Returns the entries that match every given filter, newest first, one page at a time. Entries can be neither changed nor deleted. They never contain a password, a client secret or a token: a changed secret only shows up as the name of its field.
+         */
+        get: operations["listAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export recorded administrative actions as CSV
+         * @description Requires `system:manage` in the system context. Exports every entry that matches the filters, newest first, as a formula-safe CSV.
+         */
+        get: operations["exportAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/site/legal/{slug}": {
         parameters: {
             query?: never;
@@ -12853,6 +12893,48 @@ export interface components {
             revoked_at?: string;
             revoke_reason?: string;
         };
+        AuditLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Who acted. The account may have been deleted since.
+             */
+            actor_id?: string;
+            /** @description The email of the actor at the time. */
+            actor_email: string;
+            /** @description The name of the actor at the time. */
+            actor_name: string;
+            /** @description What was done, such as `iam.role.assigned`. */
+            action: string;
+            /** @description What it was done to, such as `role_assignment`. */
+            resource_type: string;
+            resource_id: string;
+            /** @description Where it applies, `system`, `category`, `course` or `activity`. */
+            context_type: string;
+            /** Format: uuid */
+            context_id?: string;
+            ip_address: string;
+            user_agent: string;
+            request_id: string;
+            /** @description One sentence, in the default language of the portal at the time. */
+            summary: string;
+            /** @description Structured facts of the action, without any secret. */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+        };
+        AuditLogList: {
+            items: components["schemas"]["AuditLogEntry"][];
+            /** @description Absent on the last page. */
+            next_cursor?: string;
+            /** @description Every action that the server records. */
+            available_actions: string[];
+            /** @description Every type of resource that the server records actions on. */
+            available_resource_types: string[];
+        };
     };
     responses: {
         /** @description The request is invalid */
@@ -12940,6 +13022,18 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Only entries of this action, such as `iam.role.assigned`. */
+        AuditAction: string;
+        /** @description Only entries about this type of resource, such as `user`. */
+        AuditResourceType: string;
+        /** @description Only actions of this account. */
+        AuditActorId: string;
+        /** @description Text to find in the summary, the name or email of the actor, the resource ID, the IP address or the request ID. */
+        AuditSearch: string;
+        /** @description Start of the period: a time (RFC 3339), or a date (`YYYY-MM-DD`) from its start in UTC. */
+        AuditFrom: string;
+        /** @description End of the period: a time (RFC 3339), exclusive, or a date (`YYYY-MM-DD`) up to its end in UTC. */
+        AuditTo: string;
         CertificateCourseId: string;
         CertificateId: string;
         CategoryId: string;
@@ -18513,6 +18607,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    listAuditLogs: {
+        parameters: {
+            query?: {
+                /** @description Only entries of this action, such as `iam.role.assigned`. */
+                action?: components["parameters"]["AuditAction"];
+                /** @description Only entries about this type of resource, such as `user`. */
+                resource_type?: components["parameters"]["AuditResourceType"];
+                /** @description Only actions of this account. */
+                actor_id?: components["parameters"]["AuditActorId"];
+                /** @description Text to find in the summary, the name or email of the actor, the resource ID, the IP address or the request ID. */
+                q?: components["parameters"]["AuditSearch"];
+                /** @description Start of the period: a time (RFC 3339), or a date (`YYYY-MM-DD`) from its start in UTC. */
+                from?: components["parameters"]["AuditFrom"];
+                /** @description End of the period: a time (RFC 3339), exclusive, or a date (`YYYY-MM-DD`) up to its end in UTC. */
+                to?: components["parameters"]["AuditTo"];
+                /** @description Entries per page, 50 by default. */
+                limit?: number;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the audit log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["UnexpectedError"];
+        };
+    };
+    exportAuditLogs: {
+        parameters: {
+            query?: {
+                /** @description Only entries of this action, such as `iam.role.assigned`. */
+                action?: components["parameters"]["AuditAction"];
+                /** @description Only entries about this type of resource, such as `user`. */
+                resource_type?: components["parameters"]["AuditResourceType"];
+                /** @description Only actions of this account. */
+                actor_id?: components["parameters"]["AuditActorId"];
+                /** @description Text to find in the summary, the name or email of the actor, the resource ID, the IP address or the request ID. */
+                q?: components["parameters"]["AuditSearch"];
+                /** @description Start of the period: a time (RFC 3339), or a date (`YYYY-MM-DD`) from its start in UTC. */
+                from?: components["parameters"]["AuditFrom"];
+                /** @description End of the period: a time (RFC 3339), exclusive, or a date (`YYYY-MM-DD`) up to its end in UTC. */
+                to?: components["parameters"]["AuditTo"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matching entries */
+            200: {
+                headers: {
+                    "Content-Disposition"?: string;
+                    "X-Content-Type-Options"?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv; charset=utf-8": string;
                 };
             };
             400: components["responses"]["BadRequest"];

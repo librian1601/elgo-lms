@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -103,12 +104,13 @@ func (s *Service) UpdateAuthSettings(ctx context.Context, actorID uuid.UUID, cha
 		return AuthConfig{}, fmt.Errorf("iam.UpdateAuthSettings: %w", err)
 	}
 
-	var saved AuthSettings
+	var before, saved AuthSettings
 	err = s.store.InTx(ctx, func(q Querier) error {
 		next, txErr := q.LockAuthSettings(ctx)
 		if txErr != nil {
 			return txErr
 		}
+		before = next
 		applyAuthSettingsChanges(&next, changes, googleSealed, oidcSealed, ldapSealed)
 		if txErr = next.validateProviders(); txErr != nil {
 			return txErr
@@ -126,7 +128,69 @@ func (s *Service) UpdateAuthSettings(ctx context.Context, actorID uuid.UUID, cha
 		slog.Bool("oidc_enabled", saved.OIDCEnabled),
 		slog.Bool("ldap_enabled", saved.LDAPEnabled),
 		slog.Bool("cas_enabled", saved.CASEnabled))
+	s.publish(ctx, AuthSettingsUpdated{
+		RegistrationMode: saved.RegistrationMode, Changes: changedAuthAreas(before, saved),
+		ActorID: actorID, OccurredAt: s.now().UTC(),
+	})
 	return s.authConfigOf(ctx, saved)
+}
+
+// changedAuthAreas names the fields that differ, area by area. A secret that
+// was entered again counts as changed: its sealed form is different every time.
+func changedAuthAreas(before, after AuthSettings) []AuthAreaChange {
+	areas := []AuthAreaChange{
+		{Area: AreaRegistration, Enabled: after.RegistrationMode != RegistrationClosed, ChangedFields: changedFields([]fieldChange{
+			{"registration_mode", before.RegistrationMode != after.RegistrationMode},
+			{"allowed_email_domains", !slices.Equal(before.AllowedEmailDomains, after.AllowedEmailDomains)},
+		})},
+		{Area: AreaGoogle, Enabled: after.GoogleOAuthEnabled, ChangedFields: changedFields([]fieldChange{
+			{"enabled", before.GoogleOAuthEnabled != after.GoogleOAuthEnabled},
+			{"client_id", before.GoogleClientID != after.GoogleClientID},
+			{"client_secret", !bytes.Equal(before.GoogleSecretSealed, after.GoogleSecretSealed)},
+		})},
+		{Area: AreaOIDC, Enabled: after.OIDCEnabled, Host: hostOf(after.OIDCIssuerURL), ChangedFields: changedFields([]fieldChange{
+			{"enabled", before.OIDCEnabled != after.OIDCEnabled},
+			{"display_name", before.OIDCDisplayName != after.OIDCDisplayName},
+			{"issuer_url", before.OIDCIssuerURL != after.OIDCIssuerURL},
+			{"client_id", before.OIDCClientID != after.OIDCClientID},
+			{"client_secret", !bytes.Equal(before.OIDCSecretSealed, after.OIDCSecretSealed)},
+			{"scopes", before.OIDCScopes != after.OIDCScopes},
+		})},
+		{Area: AreaLDAP, Enabled: after.LDAPEnabled, Host: after.LDAPHost, ChangedFields: changedFields([]fieldChange{
+			{"enabled", before.LDAPEnabled != after.LDAPEnabled},
+			{"display_name", before.LDAPDisplayName != after.LDAPDisplayName},
+			{"host", before.LDAPHost != after.LDAPHost},
+			{"port", before.LDAPPort != after.LDAPPort},
+			{"encryption", before.LDAPEncryption != after.LDAPEncryption},
+			{"bind_dn", before.LDAPBindDN != after.LDAPBindDN},
+			{"bind_password", !bytes.Equal(before.LDAPBindPasswordSealed, after.LDAPBindPasswordSealed)},
+			{"base_dn", before.LDAPBaseDN != after.LDAPBaseDN},
+			{"user_filter", before.LDAPUserFilter != after.LDAPUserFilter},
+			{"attributes", before.LDAPAttrID != after.LDAPAttrID || before.LDAPAttrUsername != after.LDAPAttrUsername ||
+				before.LDAPAttrEmail != after.LDAPAttrEmail || before.LDAPAttrFirstName != after.LDAPAttrFirstName ||
+				before.LDAPAttrLastName != after.LDAPAttrLastName},
+			{"tls_skip_verify", before.LDAPTLSSkipVerify != after.LDAPTLSSkipVerify},
+		})},
+		{Area: AreaCAS, Enabled: after.CASEnabled, Host: hostOf(after.CASBaseURL), ChangedFields: changedFields([]fieldChange{
+			{"enabled", before.CASEnabled != after.CASEnabled},
+			{"display_name", before.CASDisplayName != after.CASDisplayName},
+			{"base_url", before.CASBaseURL != after.CASBaseURL},
+			{"version", before.CASVersion != after.CASVersion},
+			{"attributes", before.CASAttrEmail != after.CASAttrEmail || before.CASAttrFirstName != after.CASAttrFirstName ||
+				before.CASAttrLastName != after.CASAttrLastName},
+			{"email_domain_fallback", before.CASEmailDomainFallback != after.CASEmailDomainFallback},
+		})},
+	}
+	return slices.DeleteFunc(areas, func(area AuthAreaChange) bool { return len(area.ChangedFields) == 0 })
+}
+
+// hostOf returns the host of an address, without the credentials it may carry.
+func hostOf(address string) string {
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return parsed.Host
 }
 
 func applyAuthSettingsChanges(next *AuthSettings, c AuthSettingsChanges, googleSealed, oidcSealed, ldapSealed []byte) {

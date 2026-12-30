@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
@@ -66,6 +67,9 @@ type Querier interface {
 	// highest percentage on the scale of itemMaxScore. It creates the entry with
 	// entryID if needed and never touches the override or the feedback.
 	RefreshRawScore(ctx context.Context, entryID, itemID, userID uuid.UUID, itemMaxScore float64) (Entry, error)
+	// GetEntry returns the entry of a user for an item, apperr.ErrNotFound when
+	// there is none.
+	GetEntry(ctx context.Context, itemID, userID uuid.UUID) (Entry, error)
 	// SetOverride creates the entry with entry.ID if needed and replaces its
 	// override and feedback only.
 	SetOverride(ctx context.Context, entry Entry) (Entry, error)
@@ -120,6 +124,11 @@ type Authorizer interface {
 	Can(ctx context.Context, userID uuid.UUID, capability string, contextType rbac.ContextType, contextID *uuid.UUID) (bool, error)
 }
 
+// Publisher announces committed changes; *eventbus.Bus satisfies it.
+type Publisher interface {
+	PublishAsync(ctx context.Context, event eventbus.Event) error
+}
+
 // Dependencies are what a Service works with. All are required.
 type Dependencies struct {
 	Store      Store
@@ -129,6 +138,7 @@ type Dependencies struct {
 	Directory  Directory
 	Activities Activities
 	Authorizer Authorizer
+	Publisher  Publisher
 	Logger     *slog.Logger
 }
 
@@ -141,6 +151,7 @@ type Service struct {
 	directory  Directory
 	activities Activities
 	authorizer Authorizer
+	publisher  Publisher
 	logger     *slog.Logger
 	now        func() time.Time
 }
@@ -149,7 +160,7 @@ type Service struct {
 func NewService(deps Dependencies) *Service {
 	return &Service{
 		store: deps.Store, courses: deps.Courses, roster: deps.Roster, groups: deps.Groups, directory: deps.Directory,
-		activities: deps.Activities, authorizer: deps.Authorizer, logger: deps.Logger, now: time.Now,
+		activities: deps.Activities, authorizer: deps.Authorizer, publisher: deps.Publisher, logger: deps.Logger, now: time.Now,
 	}
 }
 
@@ -582,9 +593,16 @@ func (s *Service) SetEntry(ctx context.Context, actorID, itemID, userID uuid.UUI
 	// The precision of the database, so that the response shows what is stored.
 	now := s.now().UTC().Truncate(time.Microsecond)
 
-	var saved Entry
+	var previous, saved Entry
 	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
 		if item, txErr = q.LockItemForShare(ctx, itemID); txErr != nil {
+			return txErr
+		}
+		// Keeps the previous override still, also while there is no row to lock.
+		if txErr = q.LockEntrySlot(ctx, itemID, userID); txErr != nil {
+			return txErr
+		}
+		if previous, txErr = q.GetEntry(ctx, itemID, userID); txErr != nil && !errors.Is(txErr, apperr.ErrNotFound) {
 			return txErr
 		}
 		entry := Entry{ID: id, GradeItemID: itemID, UserID: userID, Feedback: override.Feedback}
@@ -600,7 +618,30 @@ func (s *Service) SetEntry(ctx context.Context, actorID, itemID, userID uuid.UUI
 	if err != nil {
 		return Entry{}, Item{}, fmt.Errorf("gradebook.SetEntry: %w", err)
 	}
+	if !sameScore(previous.OverrideScore, saved.OverrideScore) {
+		s.publish(ctx, GradeOverridden{
+			CourseID: item.CourseID, ItemID: item.ID, ItemTitle: item.Title, MaxScore: item.MaxScore, UserID: userID,
+			RawScore: saved.RawScore, PreviousOverride: previous.OverrideScore, OverrideScore: saved.OverrideScore,
+			ActorID: actorID, OccurredAt: now,
+		})
+	}
 	return saved, item, nil
+}
+
+func sameScore(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// publish is called only after a successful commit. Failures are logged because
+// the change itself already happened.
+func (s *Service) publish(ctx context.Context, event eventbus.Event) {
+	if err := s.publisher.PublishAsync(ctx, event); err != nil {
+		s.logger.ErrorContext(ctx, "publish event",
+			slog.String("event", event.EventName()), slog.Any("error", err))
+	}
 }
 
 // ---- events ----

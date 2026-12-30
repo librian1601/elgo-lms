@@ -107,6 +107,7 @@ func requestLogger(logger *slog.Logger, trustedProxies []netip.Prefix) func(http
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			fields := &logFields{}
 			ctx := WithClientIP(context.WithValue(r.Context(), logFieldsKey{}, fields), clientIP)
+			ctx = WithRequestMeta(ctx, RequestMeta{ClientIP: clientIP, UserAgent: r.UserAgent(), RequestID: requestID})
 
 			defer func() { //nolint:contextcheck // false positive: the context comes from r
 				status := ww.Status()

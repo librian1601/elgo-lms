@@ -54,6 +54,7 @@ describe('the registry', () => {
       '/admin/categories': ['category:manage'],
       '/admin/system': ADMIN_HUB_CAPABILITIES,
       '/admin/trash': ['system:manage'],
+      '/admin/audit-logs': ['system:manage'],
     })
   })
 
@@ -81,7 +82,7 @@ describe('filterAdminNav', () => {
       'appearance: theme',
       'users: users, cohorts, auth',
       'courses: categories',
-      'system: status, trash',
+      'system: status, trash, audit',
     ])
   })
 

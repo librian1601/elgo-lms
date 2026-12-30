@@ -1,6 +1,7 @@
 package iam
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -92,10 +93,9 @@ func (s *Service) UpdateSMTPSettings(ctx context.Context, actorID uuid.UUID, cha
 		}
 	}
 
-	var saved SMTPSettings
-	err = s.store.InTx(ctx, func(q Querier) error {
-		current, txErr := q.LockSMTPSettings(ctx)
-		if txErr != nil {
+	var current, saved SMTPSettings
+	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
+		if current, txErr = q.LockSMTPSettings(ctx); txErr != nil {
 			return txErr
 		}
 		if changes.Password == "" && !changes.ClearPassword {
@@ -109,7 +109,41 @@ func (s *Service) UpdateSMTPSettings(ctx context.Context, actorID uuid.UUID, cha
 	}
 	s.logger.InfoContext(ctx, "smtp settings changed", slog.String("actor_id", actorID.String()),
 		slog.Bool("enabled", saved.Enabled), slog.String("host", saved.Host))
+	s.publish(ctx, SMTPSettingsUpdated{
+		Enabled: saved.Enabled, Host: saved.Host, Port: saved.Port, Encryption: string(saved.Encryption),
+		ChangedFields: changedSMTPFields(current, saved), ActorID: actorID, OccurredAt: s.now().UTC(),
+	})
 	return saved, nil
+}
+
+// changedSMTPFields names the settings that differ. A password that was entered
+// again counts as changed: its sealed form is different every time.
+func changedSMTPFields(before, after SMTPSettings) []string {
+	return changedFields([]fieldChange{
+		{"enabled", before.Enabled != after.Enabled},
+		{"host", before.Host != after.Host},
+		{"port", before.Port != after.Port},
+		{"encryption", before.Encryption != after.Encryption},
+		{"username", before.Username != after.Username},
+		{"password", !bytes.Equal(before.PasswordSealed, after.PasswordSealed)},
+		{"from_name", before.FromName != after.FromName},
+		{"from_address", before.FromAddress != after.FromAddress},
+	})
+}
+
+type fieldChange struct {
+	name    string
+	changed bool
+}
+
+func changedFields(fields []fieldChange) []string {
+	var names []string
+	for _, field := range fields {
+		if field.changed {
+			names = append(names, field.name)
+		}
+	}
+	return names
 }
 
 // normalize returns the settings without a password.

@@ -88,6 +88,40 @@ func TestRecordGradeIgnoresOutdatedGrades(t *testing.T) {
 	}
 }
 
+func TestSetEntryAnnouncesChangedOverrides(t *testing.T) {
+	t.Parallel()
+	f := newFixture()
+	activityID := f.newActivity()
+	f.record(t, f.grade(SourceAssignment, activityID, uuid.New(), f.student, 60, 100, at(1)))
+	item := f.itemOf(t, SourceAssignment, activityID)
+
+	for _, override := range []Override{
+		{Score: ptr(95.0)},
+		{Score: ptr(95.0), Feedback: "Bagus"}, // only the feedback changes
+		{Score: ptr(80.0)},
+		{},
+		{Feedback: "Tanpa nilai pengganti"},
+	} {
+		if _, _, err := f.service.SetEntry(t.Context(), f.teacher, item.ID, f.student, override); err != nil {
+			t.Fatalf("SetEntry(%+v): %v", override, err)
+		}
+	}
+
+	want := []struct{ previous, override *float64 }{{nil, ptr(95.0)}, {ptr(95.0), ptr(80.0)}, {ptr(80.0), nil}}
+	if len(f.publisher.events) != len(want) {
+		t.Fatalf("events = %+v, want %d", f.publisher.events, len(want))
+	}
+	for i, published := range f.publisher.events {
+		event, ok := published.(GradeOverridden)
+		if !ok || event.EventName() != EventGradeOverridden || event.CourseID != f.course || event.ItemID != item.ID ||
+			event.UserID != f.student || event.ActorID != f.teacher || event.MaxScore != 100 || event.OccurredAt.IsZero() ||
+			!sameScore(event.RawScore, ptr(60.0)) ||
+			!sameScore(event.PreviousOverride, want[i].previous) || !sameScore(event.OverrideScore, want[i].override) {
+			t.Errorf("event %d = %+v, want %+v", i, published, want[i])
+		}
+	}
+}
+
 func TestRecordGradeKeepsOverride(t *testing.T) {
 	t.Parallel()
 	f := newFixture()

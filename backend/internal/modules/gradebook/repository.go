@@ -274,6 +274,11 @@ func (s queries) RefreshRawScore(ctx context.Context, entryID, itemID, userID uu
 	return Entry(row), translate("RefreshRawScore", err)
 }
 
+func (s queries) GetEntry(ctx context.Context, itemID, userID uuid.UUID) (Entry, error) {
+	row, err := s.q.GetGradeEntry(ctx, sqlcdb.GetGradeEntryParams{GradeItemID: itemID, UserID: userID})
+	return Entry(row), translate("GetEntry", err)
+}
+
 func (s queries) SetOverride(ctx context.Context, entry Entry) (Entry, error) {
 	row, err := s.q.SetGradeEntryOverride(ctx, sqlcdb.SetGradeEntryOverrideParams{
 		ID: entry.ID, GradeItemID: entry.GradeItemID, UserID: entry.UserID,
