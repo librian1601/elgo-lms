@@ -1,6 +1,7 @@
 package opsbackup
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,10 +18,11 @@ import (
 )
 
 const (
-	dialect          = "postgres"
-	connectTimeout   = 10 * time.Second
-	migrationsTable  = "goose_db_version"
-	maxToolErrorText = 4 << 10
+	dialect              = "postgres"
+	connectTimeout       = 10 * time.Second
+	migrationsTable      = "goose_db_version"
+	maxToolErrorText     = 4 << 10
+	pgTransactionTimeout = 170000
 )
 
 // snapshot is a view of the database that does not change while it is read, so
@@ -142,10 +145,90 @@ func checkEmpty(ctx context.Context, databaseURL string) (err error) {
 	return nil
 }
 
+// serverVersionNum reads PostgreSQL's integer server_version_num (e.g. 160004
+// for 16.4, 170002 for 17.2) from the target database.
+func serverVersionNum(ctx context.Context, databaseURL string) (version int, err error) {
+	conn, err := connect(ctx, databaseURL)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { err = errors.Join(err, conn.Close(context.WithoutCancel(ctx))) }()
+	var raw string
+	if err = conn.QueryRow(ctx, "SHOW server_version_num").Scan(&raw); err != nil {
+		return 0, fmt.Errorf("read the database version: %w", err)
+	}
+	version, err = strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("parse server_version_num %q: %w", raw, err)
+	}
+	return version, nil
+}
+
+// filterDumpForServer strips pg_dump 17+ header statements that older target
+// PostgreSQL servers (< 170000) reject, leaving the rest of the SQL stream
+// untouched. For servers >= 170000 it returns dump directly.
+func filterDumpForServer(dump io.Reader, serverVersion int) io.Reader {
+	if serverVersion >= pgTransactionTimeout {
+		return dump
+	}
+	return &compatDumpReader{br: bufio.NewReader(dump)}
+}
+
+type compatDumpReader struct {
+	br         *bufio.Reader
+	buf        []byte
+	pastHeader bool
+	eof        bool
+}
+
+func (r *compatDumpReader) Read(p []byte) (int, error) {
+	for len(r.buf) == 0 {
+		if r.eof {
+			return 0, io.EOF
+		}
+		if r.pastHeader {
+			return r.br.Read(p)
+		}
+		line, err := r.br.ReadBytes('\n')
+		if err != nil && !errors.Is(err, io.EOF) {
+			return 0, err
+		}
+		if errors.Is(err, io.EOF) {
+			r.eof = true
+			if len(line) == 0 {
+				return 0, io.EOF
+			}
+		}
+		trimmed := strings.TrimRight(string(line), "\r\n")
+		if trimmed == "SET transaction_timeout = 0;" {
+			continue
+		}
+		if !isDumpHeaderLine(trimmed) {
+			r.pastHeader = true
+		}
+		r.buf = line
+	}
+	n := copy(p, r.buf)
+	r.buf = r.buf[n:]
+	return n, nil
+}
+
+func isDumpHeaderLine(line string) bool {
+	return line == "" ||
+		strings.HasPrefix(line, "--") ||
+		strings.HasPrefix(line, "SET ") ||
+		strings.HasPrefix(line, "SELECT pg_catalog.set_config(") ||
+		strings.HasPrefix(line, `\restrict `)
+}
+
 // loadDump runs the dump with psql. A failure leaves the database empty.
 func loadDump(ctx context.Context, databaseURL string, dump io.Reader) error {
+	version, err := serverVersionNum(ctx, databaseURL)
+	if err != nil {
+		return err
+	}
 	args := []string{"--no-psqlrc", "--quiet", "--set=ON_ERROR_STOP=1", "--single-transaction", "--output=" + os.DevNull, "--file=-"}
-	return runTool(ctx, "psql", databaseURL, args, dump, io.Discard)
+	return runTool(ctx, "psql", databaseURL, args, filterDumpForServer(dump, version), io.Discard)
 }
 
 // findTool explains what to do when a client program of PostgreSQL is missing.
