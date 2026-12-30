@@ -8,8 +8,8 @@ Security fixes are released for the latest minor version. Upgrade to the newest 
 
 | Version | Supported |
 | :--- | :--- |
-| 1.8.x | Yes |
-| < 1.8 | No |
+| 2.x | Yes |
+| < 2.0 | No |
 
 ## Reporting a vulnerability
 
@@ -19,7 +19,7 @@ Report it privately through GitHub: open the repository's **Security** tab and c
 
 Please include:
 
-- the affected version (`elgo-lms --version`) and deployment profile (Standalone, Load Balancer or Kubernetes);
+- the affected version (`elgo-lms --version`), how it was installed (Windows setup, `.deb`, `.rpm`, install script, Docker), and the deployment profile (Standalone, Load Balancer or Kubernetes);
 - the component or endpoint involved, for example `POST /api/v1/...`, the exam WebSocket, or the web installer;
 - steps to reproduce or a minimal proof of concept, and the impact you observed;
 - whether the issue is already public or known to others.
@@ -54,6 +54,9 @@ We will not pursue legal action against good-faith research that:
 ### Authentication and sessions
 - Passwords hashed with **Argon2id** (19 MiB memory, 2 passes) with per-password random salts.
 - Short-lived JWT access tokens kept in memory only; refresh tokens rotate on every use, live in an `HttpOnly` cookie, and a reused token revokes its whole token family.
+- **Cross-site requests (CSRF):** the API accepts only the access token in the `Authorization` header, which another site cannot send. The refresh cookie is `HttpOnly`, `Secure` in production, limited to the authentication paths and `SameSite=Lax`, so browsers leave it out of cross-site `POST` requests. CORS allows a single origin. There is therefore no separate CSRF token.
+- Sign-in with Google, OIDC and CAS uses single-use `state` values that are bound to the browser by a cookie; OIDC and Google also use PKCE.
+- Secrets of SMTP, Google, OIDC and LDAP are stored encrypted (AES-256-GCM) and are never shown again.
 - Rate limits in Redis on login, password change, enrolment keys, attendance PINs, forum posting and user search.
 - Optional forced password change, enforced by both the API and the interface.
 
@@ -67,7 +70,12 @@ We will not pursue legal action against good-faith research that:
 - Uploaded images are checked by their magic bytes (PNG, JPEG and WebP only; SVG refused) and **EXIF/GPS metadata is stripped** before storage.
 - Downloads use short-lived HMAC-signed URLs (local storage) or SigV4 presigned URLs (S3).
 - **Question imports**: XML with `DOCTYPE` or `ENTITY` declarations is rejected (XXE and entity-expansion protection); ZIP archives are checked for path traversal, symlinks and compression ratio (ZIP bomb protection); size and item limits apply.
+- **SCORM, H5P and IMS packages** are untrusted code. Their pages run in an `iframe` whose `Content-Security-Policy: sandbox` gives them an origin of their own, so they cannot read the session or the page around them. `connect-src` stops them from calling other addresses, with a narrow exception for the package's own files. The ZIP checks above apply to packages as well.
+- **Content Security Policy of the web interface:** `frame-src` limits frames to the portal itself and the two video players of the Homepage Builder. Other directives are not set yet; protection against injected scripts rests on the sanitizing described above. Operators can add a stricter policy in their reverse proxy after testing it.
 - CSV exports neutralize spreadsheet formula injection.
+
+### Audit
+- Changes to roles, accounts, grades, exams, settings and certificates are recorded in `audit_logs`, without passwords or secrets. A database trigger refuses to change or delete entries. This protects against the application and its users, not against somebody who controls the database server.
 
 ### Network and deployment
 - **`TRUSTED_PROXIES`**: `X-Forwarded-For` and `X-Real-IP` are ignored unless the request comes from a listed proxy, so clients cannot spoof their IP to rate limits or logs.

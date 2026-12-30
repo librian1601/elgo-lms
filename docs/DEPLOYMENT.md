@@ -1,12 +1,144 @@
-# Deploying elgo-lms in Production (Single Binary)
+# Deploying elgo-lms in Production
 
-This guide covers deploying `elgo-lms` with the standalone binary, without Docker: with an install script on Linux, macOS or Windows, or step by step on an Ubuntu 24.04 / Debian 12 VPS with `systemd` and Caddy or Nginx.
+This guide covers installing `elgo-lms` with a setup program, a Linux package, an install script or Docker Compose, or step by step on an Ubuntu 24.04 / Debian 12 VPS with `systemd` and Caddy or Nginx. After the installation, the [Quickstart](QUICKSTART.md) leads through the first day.
 
 ## Quick Install
 
+| Way | Good for | Section |
+| :--- | :--- | :--- |
+| Setup wizard (`.exe`) | Windows, with a few clicks | [Windows setup wizard](#windows-setup-wizard) |
+| `.deb`, `.rpm` | Linux servers that are managed with packages | [Linux packages](#linux-packages-deb-and-rpm) |
+| `install.sh`, `install.ps1` | Everything on one new server with one command | [Install scripts](#install-scripts) |
+| Docker Compose | Servers that run containers | [Docker Compose](#docker-compose) |
+
+All files of a release are listed with their SHA-256 checksums in `SHA256SUMS.txt`. Compare them before you install:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS.txt
+```
+
+On Windows, `Get-FileHash .\elgo-lms_v2.0.0_windows_amd64_setup.exe` shows the checksum of a file.
+
+**Stay with one way per server.** A package and the install script use different folders for the program, and a service that both have set up is hard to update.
+
+### Windows Setup Wizard
+
+For 64-bit Windows 10, Windows 11 and Windows Server 2019 or newer.
+
+1. Download `elgo-lms_v2.0.0_windows_amd64_setup.exe` from [Releases](https://github.com/librian1601/elgo-lms/releases) and start it. The program is not signed yet, so Windows SmartScreen may warn about an unknown publisher. If the checksum is right, choose *More info → Run anyway*.
+2. Accept the license, and choose the folders for the program (`C:\Program Files\elgo-lms`) and for the data (`C:\ProgramData\elgo-lms`).
+3. Choose the tasks:
+
+   | Task | Default | What it does |
+   | :--- | :--- | :--- |
+   | Windows service | on | Registers and starts the service `elgo-lms`, which runs as its own account and starts with Windows |
+   | Firewall rule | on | Opens TCP port 8080 on domain and private networks, not on public ones |
+   | Add to `PATH` | on | `elgo-lms backup`, `restore` and `migrate` work in every new terminal |
+   | Open the web installer | on | Opens `http://localhost:8080/install` at the end |
+   | PostgreSQL 16 | off | Installs PostgreSQL with `winget` and creates a role and an empty database |
+   | Memurai Developer | off | Installs a Redis for Windows with `winget`. **Its license allows development and testing only, not production** |
+
+4. The last pages show the setup token and, if the wizard installed PostgreSQL, where the password of the database is. Go on with [section 4](#4-complete-the-web-installer-install).
+
+Without `winget`, for example on Windows Server 2019, install PostgreSQL and Redis yourself. For production, use a licensed Memurai, or Redis on a Linux server.
+
+**Updates:** run the setup of the new version. It keeps the folders, the settings of the service and all data, and applies the migrations before it replaces the program. If they fail, nothing is changed.
+
+**Uninstalling** removes the service, the firewall rule, the `PATH` entry and the program. The data folder with `elgo.yaml` and the uploads stays, as do PostgreSQL and Memurai.
+
+**Without questions**, for example with a management tool:
+
+```powershell
+.\elgo-lms_v2.0.0_windows_amd64_setup.exe /VERYSILENT /SUPPRESSMSGBOXES /TASKS="service,firewall,path" /DATADIR="D:\elgo-lms-data" /LOG="setup.log"
+```
+
+Exit code `0` means success, and `10` that the program was installed but a task failed: the log names it.
+
+### Linux Packages (`.deb` and `.rpm`)
+
+The packages exist for `amd64` and `arm64`. They install the program, a `systemd` service and an example configuration, but no database.
+
+```bash
+# Ubuntu 24.04+, Debian
+sudo apt install ./elgo-lms_v2.0.0_linux_amd64.deb
+
+# RHEL, Rocky Linux, AlmaLinux
+sudo dnf install ./elgo-lms_v2.0.0_linux_amd64.rpm
+```
+
+PostgreSQL 16+ and Redis 7+ are *recommended* packages: `apt` and `dnf` install them as well if the distribution offers versions that are new enough, and otherwise go on without them. [Section 1](#1-install-postgresql-16-and-redis-7) shows how to install them and create the database. Then start the service and read the setup token:
+
+```bash
+sudo systemctl enable --now elgo-lms
+sudo journalctl -u elgo-lms -n 50 --no-pager
+```
+
+| Path | Contents |
+| :--- | :--- |
+| `/usr/bin/elgo-lms` | The program |
+| `/lib/systemd/system/elgo-lms.service` | The service. Change it with `sudo systemctl edit elgo-lms`, not in this file |
+| `/var/lib/elgo-lms` | `elgo.yaml` and uploads, owned by the system user `elgo` |
+| `/etc/elgo-lms/elgo.yaml.example` | Every common setting, explained |
+| `/etc/elgo-lms/env` | Optional: environment variables for the service. They win over `elgo.yaml` |
+
+**Updates:** install the package of the new version in the same way. It applies the migrations and then restarts the service. If the migrations fail, for example because the database is not running, the service keeps running the old version, and the package says how to go on.
+
+**Removing** the package stops the service. `/var/lib/elgo-lms`, the user `elgo` and the database stay, even with `apt purge`. Delete them by hand if you no longer need the data.
+
+**Coming from `install.sh`:** its service file in `/etc/systemd/system` wins over the one of the package. Install the package, then remove the old files:
+
+```bash
+sudo rm /etc/systemd/system/elgo-lms.service /usr/local/bin/elgo-lms
+sudo systemctl daemon-reload && sudo systemctl restart elgo-lms
+```
+
+### Docker Compose
+
+[`deploy/docker/docker-compose.yml`](../deploy/docker/docker-compose.yml) starts PostgreSQL, Redis and `elgo-lms`. No prebuilt image is published, so Compose builds it from the repository, which takes some minutes.
+
+```bash
+git clone https://github.com/librian1601/elgo-lms.git
+cd elgo-lms && git checkout v2.0.0
+cd deploy/docker
+cp .env.example .env            # then set POSTGRES_PASSWORD
+docker compose up -d --build
+docker compose logs app         # shows the setup token
+```
+
+Open `http://localhost:8080/install` and enter:
+
+| Field | Value |
+| :--- | :--- |
+| Host, port | `postgres`, `5432` |
+| Database, user | `elgo_lms`, `elgo` |
+| Password | `POSTGRES_PASSWORD` from `.env` |
+| SSL mode | `disable`: the connection stays inside the Compose network |
+| Redis | `redis:6379`, no password |
+
+The port is only open on the machine itself. Put a [reverse proxy](#3-configure-a-reverse-proxy-caddy-or-nginx) with HTTPS in front of it, and set `trusted_proxies` as in [section 5](#5-configure-trusted_proxies-required-behind-reverse-proxies). The proxy reaches the container through the gateway of the Compose network, so its address is that of the gateway (`docker network inspect elgo-lms_default`), not `127.0.0.1`.
+
+**Updates:** back up, check out the new tag, set `ELGO_VERSION` in `.env`, and run:
+
+```bash
+docker compose build app
+docker compose run --rm app migrate up
+docker compose up -d
+```
+
+**Backup:** the volumes `elgo-lms_postgres` and `elgo-lms_elgo` hold everything. The image has no `pg_dump`, so dump the database from its own container:
+
+```bash
+docker compose exec -T postgres pg_dump -U elgo -Fc elgo_lms > "elgo_lms_$(date +%F).dump"
+docker compose cp app:/var/lib/elgo-lms "./elgo-lms-data-$(date +%F)"
+```
+
+**Without the web installer**, pass `DATABASE_URL`, `REDIS_URL` and `JWT_SECRET` (32 characters or more) as environment variables, together with `APP_URL` and `FRONTEND_ORIGIN`, which are both the public address. Live exams and notifications refuse connections from any other origin than `FRONTEND_ORIGIN`. Run `elgo-lms migrate up` once before the first start.
+
+### Install Scripts
+
 The install scripts download the program of a release, compare it with `SHA256SUMS.txt` and stop before they change anything if the checksum differs. No Go toolchain is needed. Run a script again to upgrade.
 
-### Linux and macOS (`install.sh`)
+#### Linux and macOS (`install.sh`)
 
 A server with everything on one machine, including PostgreSQL 16+, Redis 7+ and Caddy with automatic HTTPS:
 
@@ -40,7 +172,7 @@ Without `--yes` the script asks, and `--dry-run` only prints what it would do.
 
 `--from-source` builds the checkout that the script is in instead of downloading a release. It needs Go, Node.js and `make`, and is meant for development: `./deploy/install.sh --from-source --skip-db --skip-redis`.
 
-### Windows (`install.ps1`)
+#### Windows (`install.ps1`)
 
 In a PowerShell window started **as administrator** (Windows PowerShell 5.1 or PowerShell 7, 64-bit Windows):
 
@@ -93,6 +225,21 @@ sudo apt install -y postgresql postgresql-client redis-server curl tar
 sudo systemctl enable --now postgresql redis-server
 ```
 
+### RHEL 9, Rocky Linux 9 and AlmaLinux 9
+
+```bash
+sudo dnf module enable -y postgresql:16 redis:7
+sudo dnf install -y postgresql-server postgresql redis tar
+sudo postgresql-setup --initdb
+# Let elgo-lms sign in with a password instead of the name of its system user.
+sudo sed -i -E 's/^(host.*)[[:space:]]ident$/\1 scram-sha-256/' /var/lib/pgsql/data/pg_hba.conf
+sudo systemctl enable --now postgresql redis
+```
+
+Version 10 has no modules: leave out the first command. It offers Valkey instead of Redis, which speaks the same protocol (`sudo dnf install valkey`, service `valkey`).
+
+### Check and Create the Database
+
 Verify PostgreSQL is version **16 or newer** and Redis responds:
 
 ```bash
@@ -127,7 +274,7 @@ SQL
 2. Download the release archive (`linux_amd64` or `linux_arm64`) and verify its SHA-256 checksum:
 
    ```bash
-   VERSION="v1.8.1"
+   VERSION="v2.0.0"
    ARCH="amd64" # or arm64
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
@@ -399,6 +546,8 @@ sudo -u elgo --preserve-env=ELGO_BACKUP_PASSPHRASE env ELGO_CONFIG_PATH=/var/lib
   --config-mode encrypted --include-db-dump --include-local-storage
 ```
 
+A daily backup with a `systemd` timer is in the [Quickstart](QUICKSTART.md#4-turn-on-backups).
+
 On Windows, as administrator:
 
 ```powershell
@@ -473,7 +622,9 @@ The three parts can also be backed up separately:
 
 ## 8. Upgrading `elgo-lms`
 
-Make a backup, then run the install script again. It finds the existing `elgo.yaml`, keeps the configuration, the database server and the service, applies the migrations with the new program, and only then replaces the old one and restarts the service. If the migrations fail, the old program stays. Use the same `--bin-dir` and `--data-dir` as for the installation.
+Make a backup first, then use the way you installed with: the new [setup program](#windows-setup-wizard), the new [package](#linux-packages-deb-and-rpm), [Docker Compose](#docker-compose), or the install script.
+
+Run the **install script** again to update. It finds the existing `elgo.yaml`, keeps the configuration, the database server and the service, applies the migrations with the new program, and only then replaces the old one and restarts the service. If the migrations fail, the old program stays. Use the same `--bin-dir` and `--data-dir` as for the installation.
 
 By hand:
 
@@ -488,7 +639,7 @@ By hand:
 3. Download and verify the new release archive:
 
    ```bash
-   VERSION="v1.8.1" # the release you are upgrading to
+   VERSION="v2.0.0" # the release you are upgrading to
    ARCH="amd64"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/elgo-lms_${VERSION}_linux_${ARCH}.tar.gz"
    curl -fsSLO "https://github.com/librian1601/elgo-lms/releases/download/${VERSION}/SHA256SUMS.txt"
@@ -579,13 +730,13 @@ You can either customize [`deploy/k8s/configmap.example.yaml`](../deploy/k8s/con
 # 1. Build the image from a checkout of the release tag and push it to your
 #    registry (no prebuilt image is published). Then set the same image in
 #    deploy/k8s/deployment.yaml and deploy/k8s/migration-job.yaml.
-git checkout v1.8.1
+git checkout v2.0.0
 docker build \
-  --build-arg VERSION=v1.8.1 \
+  --build-arg VERSION=v2.0.0 \
   --build-arg COMMIT="$(git rev-parse --short HEAD)" \
   --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-  -t registry.example.edu/elgo-lms:v1.8.1 .
-docker push registry.example.edu/elgo-lms:v1.8.1
+  -t registry.example.edu/elgo-lms:v2.0.0 .
+docker push registry.example.edu/elgo-lms:v2.0.0
 
 # 2. Create namespace, ConfigMap, and Secret (customize from *.example.yaml first)
 cp deploy/k8s/configmap.example.yaml deploy/k8s/configmap.yaml   # then edit

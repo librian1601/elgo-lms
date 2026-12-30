@@ -31,4 +31,6 @@ backend/internal/webui/dist/*
 # Not needed to build the image.
 docs
 deploy
+scripts
+dist
 *.md

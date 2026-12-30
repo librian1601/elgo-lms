@@ -1,0 +1,4 @@
+# Only these two files go into the image; .env must not.
+*
+!reset-demo.sh
+!seed-demo.mjs

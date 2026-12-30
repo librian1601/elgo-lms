@@ -30,7 +30,7 @@ spec:
       containers:
         - name: migrate
           # Use the same image and tag as deployment.yaml.
-          image: registry.example.edu/elgo-lms:v1.8.1
+          image: registry.example.edu/elgo-lms:v2.0.0
           imagePullPolicy: IfNotPresent
           args:
             - migrate
