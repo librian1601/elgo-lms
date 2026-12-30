@@ -35,6 +35,9 @@ type fakeStore struct {
 	courseMedia map[string]CourseMedia
 	stars       map[uuid.UUID]map[string]bool
 
+	// locks records what LockPlacement and LockSection were called with.
+	locks []uuid.UUID
+
 	createErr error // returned by CreateResource
 	commitErr error // returned by InTx after fn succeeded
 	// commitApplies keeps the rows despite commitErr, like a lost acknowledgement.
@@ -142,7 +145,15 @@ func (f *fakeStore) GetResource(_ context.Context, id uuid.UUID) (Resource, erro
 
 func (f *fakeStore) GetPage(_ context.Context, id uuid.UUID) (Page, error) { return get(f.pages, id) }
 
-func (f *fakeStore) LockSection(context.Context, uuid.UUID) error { return nil }
+func (f *fakeStore) LockPlacement(_ context.Context, id uuid.UUID) error {
+	f.locks = append(f.locks, id)
+	return nil
+}
+
+func (f *fakeStore) LockSection(_ context.Context, id uuid.UUID) error {
+	f.locks = append(f.locks, id)
+	return nil
+}
 
 func (f *fakeStore) LockLiveSection(context.Context, uuid.UUID, uuid.UUID) error {
 	return f.liveSectionErr
@@ -231,6 +242,16 @@ func (f *fakeStore) ReorderActivities(_ context.Context, _ uuid.UUID, ids []uuid
 		activity.Position = int32(position) // #nosec G115 -- tiny fixtures
 		f.activities[id] = activity
 	}
+	return nil
+}
+
+func (f *fakeStore) PlaceActivity(_ context.Context, id, sectionID uuid.UUID, position int32) error {
+	activity, err := get(f.activities, id)
+	if err != nil {
+		return err
+	}
+	activity.SectionID, activity.Position = sectionID, position
+	f.activities[id] = activity
 	return nil
 }
 

@@ -221,6 +221,22 @@ func (h *Handler) ReorderActivities(ctx context.Context, request generated.Reord
 	return generated.ReorderActivities200JSONResponse{Items: itemResponses(items)}, nil
 }
 
+// MoveActivity implements generated.StrictServerInterface.
+func (h *Handler) MoveActivity(ctx context.Context, request generated.MoveActivityRequestObject) (generated.MoveActivityResponseObject, error) {
+	actorID, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, apperr.ErrValidation
+	}
+	item, err := h.service.MoveActivity(ctx, actorID, request.Id, request.Body.TargetSectionId, request.Body.TargetPosition)
+	if err != nil {
+		return nil, err
+	}
+	return generated.MoveActivity200JSONResponse(itemResponse(item)), nil
+}
+
 // GetActivity implements generated.StrictServerInterface.
 func (h *Handler) GetActivity(ctx context.Context, request generated.GetActivityRequestObject) (generated.GetActivityResponseObject, error) {
 	userID, err := caller(ctx)
@@ -630,15 +646,19 @@ func bookChapterResponses(chapters []BookChapter) []generated.BookChapter {
 func itemResponses(items []Item) []generated.Activity {
 	responses := make([]generated.Activity, len(items))
 	for i, item := range items {
-		responses[i] = generated.Activity{
-			Id: item.ID, CourseId: item.CourseID, SectionId: item.SectionID,
-			Kind: generated.ActivityKind(item.Kind), Title: item.Title, Summary: item.Summary,
-			Position: int(item.Position), IsVisible: item.IsVisible, Resource: resourceResponse(item.Resource),
-			TextMedia: textMediaResponse(item.TextMedia),
-			CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
-		}
+		responses[i] = itemResponse(item)
 	}
 	return responses
+}
+
+func itemResponse(item Item) generated.Activity {
+	return generated.Activity{
+		Id: item.ID, CourseId: item.CourseID, SectionId: item.SectionID,
+		Kind: generated.ActivityKind(item.Kind), Title: item.Title, Summary: item.Summary,
+		Position: int(item.Position), IsVisible: item.IsVisible, Resource: resourceResponse(item.Resource),
+		TextMedia: textMediaResponse(item.TextMedia),
+		CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt,
+	}
 }
 
 func detailResponse(detail Detail) generated.ActivityDetail {

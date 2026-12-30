@@ -7,6 +7,7 @@ import { certificatesIdMessages } from './certificates.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
 import { completionIdMessages } from './completion.id.ts'
 import { coursesIdMessages } from './courses.id.ts'
+import { dndIdMessages } from './dnd.id.ts'
 import { gradebookIdMessages } from './gradebook.id.ts'
 import { groupsIdMessages } from './groups.id.ts'
 import { installerIdMessages } from './installer.id.ts'
@@ -36,6 +37,7 @@ export const idMessages = {
   ...legalIdMessages,
   ...calendarNotificationsIdMessages,
   ...certificatesIdMessages,
+  ...dndIdMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Format teks',
   'editor.loading': 'Memuat editor…',

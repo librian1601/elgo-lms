@@ -1545,11 +1545,35 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 // Soft-deleted activities are invisible to every query. Whether the course and
 // section of an activity still exist is asked of the course module.
 //
-// Lock order inside a transaction: section (advisory) before activity rows.
+// Lock order inside a transaction: placement of one activity (advisory), then
+// sections (advisory, in ascending order of their id when there are two), then
+// the course row, then activity rows.
 // Serializes the ordering of the activities of one section until commit.
 func (q *Queries) LockSectionActivities(ctx context.Context, lockName string) error {
 	_, err := q.db.Exec(ctx, lockSectionActivities, lockName)
 	return err
+}
+
+const placeActivityInSection = `-- name: PlaceActivityInSection :execrows
+UPDATE activities
+SET section_id = $1, position = $2, updated_at = NOW()
+WHERE id = $3 AND deleted_at IS NULL
+`
+
+type PlaceActivityInSectionParams struct {
+	SectionID uuid.UUID `json:"section_id"`
+	Position  int32     `json:"position"`
+	ID        uuid.UUID `json:"id"`
+}
+
+// Takes the activity out of its section and into another one. The caller holds
+// LockSectionActivities on both and renumbers them in the same transaction.
+func (q *Queries) PlaceActivityInSection(ctx context.Context, arg PlaceActivityInSectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, placeActivityInSection, arg.SectionID, arg.Position, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const purgeActivity = `-- name: PurgeActivity :execrows

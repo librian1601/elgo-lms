@@ -4,7 +4,9 @@
 -- Soft-deleted activities are invisible to every query. Whether the course and
 -- section of an activity still exist is asked of the course module.
 --
--- Lock order inside a transaction: section (advisory) before activity rows.
+-- Lock order inside a transaction: placement of one activity (advisory), then
+-- sections (advisory, in ascending order of their id when there are two), then
+-- the course row, then activity rows.
 
 -- name: LockSectionActivities :exec
 -- Serializes the ordering of the activities of one section until commit.
@@ -118,6 +120,13 @@ WHERE section_id = @section_id AND deleted_at IS NULL AND position > @removed_po
 UPDATE activities
 SET position = array_position(@activity_ids::uuid[], id) - 1, updated_at = NOW()
 WHERE section_id = @section_id AND deleted_at IS NULL AND id = ANY(@activity_ids::uuid[]);
+
+-- name: PlaceActivityInSection :execrows
+-- Takes the activity out of its section and into another one. The caller holds
+-- LockSectionActivities on both and renumbers them in the same transaction.
+UPDATE activities
+SET section_id = @section_id, position = @position, updated_at = NOW()
+WHERE id = @id AND deleted_at IS NULL;
 
 -- name: ListStarredActivityModules :many
 SELECT module_type

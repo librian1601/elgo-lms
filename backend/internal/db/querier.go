@@ -991,7 +991,9 @@ type Querier interface {
 	// Soft-deleted activities are invisible to every query. Whether the course and
 	// section of an activity still exist is asked of the course module.
 	//
-	// Lock order inside a transaction: section (advisory) before activity rows.
+	// Lock order inside a transaction: placement of one activity (advisory), then
+	// sections (advisory, in ascending order of their id when there are two), then
+	// the course row, then activity rows.
 	// Serializes the ordering of the activities of one section until commit.
 	LockSectionActivities(ctx context.Context, lockName string) error
 	LockStickyNote(ctx context.Context, arg LockStickyNoteParams) (StickyNote, error)
@@ -1027,6 +1029,9 @@ type Querier interface {
 	// Moves a note to the end of target column_id. The caller holds LockStickyNotesSettings.
 	MoveStickyNote(ctx context.Context, arg MoveStickyNoteParams) (StickyNote, error)
 	NextDatabaseFieldPosition(ctx context.Context, activityID uuid.UUID) (int32, error)
+	// Takes the activity out of its section and into another one. The caller holds
+	// LockSectionActivities on both and renumbers them in the same transaction.
+	PlaceActivityInSection(ctx context.Context, arg PlaceActivityInSectionParams) (int64, error)
 	// After a replacement: forgets the pages that the new package does not have.
 	PruneImscpProgress(ctx context.Context, arg PruneImscpProgressParams) error
 	// After a replacement: forgets what attempts under way hold for SCOs that the
