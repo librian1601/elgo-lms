@@ -46,8 +46,6 @@ import { createScorm, updateScorm } from '../scorm/api.ts'
 import type { NewScorm, ScormChange } from '../scorm/types.ts'
 import { scormKeys } from '../scorm/useScormQueries.ts'
 import type {
-  Activity,
-  ActivityList,
   ActivityModuleList,
   BookChapter,
   BookChapterList,
@@ -318,28 +316,6 @@ export function useActivityMutations(courseId: string) {
           refreshList(),
           client.invalidateQueries({ queryKey: gradebookKeys.course(courseId) }),
         ]),
-    }),
-    reorder: useMutation({
-      mutationFn: ({ sectionId, ordered }: { sectionId: string; ordered: readonly Activity[] }) =>
-        api.reorderActivities(courseId, sectionId, {
-          activity_ids: ordered.map((activity) => activity.id),
-        }),
-      // Show the new order at once; the refetch below restores it on failure.
-      onMutate: async ({ ordered }) => {
-        await client.cancelQueries({ queryKey: listKey })
-        const positions = new Map(ordered.map((activity, position) => [activity.id, position]))
-        client.setQueriesData<ActivityList>({ queryKey: listKey }, (list) =>
-          list === undefined
-            ? list
-            : {
-                items: list.items.map((activity) => ({
-                  ...activity,
-                  position: positions.get(activity.id) ?? activity.position,
-                })),
-              },
-        )
-      },
-      onSettled: refreshList,
     }),
   }
 }

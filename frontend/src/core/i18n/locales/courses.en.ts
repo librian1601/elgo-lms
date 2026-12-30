@@ -285,8 +285,6 @@ export const coursesEnMessages: CoursesTranslationDictionary = {
     'The syllabus is empty. Turn on Edit mode in the top bar to add your first section.',
   'course.sections.emptyStudent': 'The instructor has not added materials yet.',
   'course.sections.hiddenBadge': 'Hidden from students',
-  'course.sections.moveUp': 'Move {title} up',
-  'course.sections.moveDown': 'Move {title} down',
   'course.sections.addSection': 'Add section',
   'course.sections.deleteTitle': 'Delete section',
   'course.sections.deleteConfirm': 'Delete section',

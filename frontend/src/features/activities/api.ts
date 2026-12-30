@@ -2,6 +2,7 @@ import { apiDownload, apiRequest } from '../../api/client.ts'
 import type { ApiRequestOptions, DownloadedFile } from '../../api/client.ts'
 import { API_BASE_URL, ApiError, isEmptyPayload } from '../../api/types.ts'
 import {
+  isActivity,
   isActivityDetail,
   isActivityList,
   isActivityModuleList,
@@ -14,6 +15,7 @@ import {
   isSubmissionList,
 } from './guards.ts'
 import type {
+  Activity,
   ActivityDetail,
   ActivityList,
   ActivityModuleList,
@@ -26,9 +28,9 @@ import type {
   CreateBookChapterRequest,
   FolderFileList,
   GradeSubmissionRequest,
+  MoveActivityRequest,
   NewFileActivity,
   NewSubmission,
-  ReorderActivitiesRequest,
   ReorderBookChaptersRequest,
   ReorderFolderFilesRequest,
   Submission,
@@ -149,14 +151,9 @@ export async function deleteActivity(activityId: string): Promise<void> {
   })
 }
 
-export function reorderActivities(
-  courseId: string,
-  sectionId: string,
-  body: ReorderActivitiesRequest,
-): Promise<ActivityList> {
-  return send('PUT', `${sectionPath(courseId, sectionId)}/activities/reorder`, isActivityList, {
-    json: body,
-  })
+/** Moves an activity within its section or to another one of its course. */
+export function moveActivity(activityId: string, body: MoveActivityRequest): Promise<Activity> {
+  return send('POST', `${activityPath(activityId)}/move`, isActivity, { json: body })
 }
 
 // Assignments

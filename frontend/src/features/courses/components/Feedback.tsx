@@ -4,9 +4,10 @@ import { useI18n } from '../../../core/i18n/index.ts'
 export interface ErrorNoticeProps {
   readonly message: string
   readonly onRetry?: () => void
+  readonly onDismiss?: () => void
 }
 
-export function ErrorNotice({ message, onRetry }: ErrorNoticeProps) {
+export function ErrorNotice({ message, onRetry, onDismiss }: ErrorNoticeProps) {
   const { t } = useI18n()
   return (
     <div
@@ -17,6 +18,11 @@ export function ErrorNotice({ message, onRetry }: ErrorNoticeProps) {
       {onRetry !== undefined && (
         <Button size="sm" onClick={onRetry}>
           {t('common.retry')}
+        </Button>
+      )}
+      {onDismiss !== undefined && (
+        <Button size="sm" onClick={onDismiss}>
+          {t('common.close')}
         </Button>
       )}
     </div>

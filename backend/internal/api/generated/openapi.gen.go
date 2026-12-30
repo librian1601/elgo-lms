@@ -5883,6 +5883,15 @@ type MeResponse struct {
 	Username        string           `json:"username"`
 }
 
+// MoveActivityRequest defines model for MoveActivityRequest.
+type MoveActivityRequest struct {
+	// TargetPosition Zero-based position the activity has after the move. Values past the end put it last.
+	TargetPosition int `json:"target_position"`
+
+	// TargetSectionId A section of the same course, which may be the current one.
+	TargetSectionId openapi_types.UUID `json:"target_section_id"`
+}
+
 // MoveQuestionsRequest defines model for MoveQuestionsRequest.
 type MoveQuestionsRequest struct {
 	QuestionIds      []openapi_types.UUID `json:"question_ids"`
@@ -9499,6 +9508,9 @@ type UploadFolderFilesMultipartRequestBody UploadFolderFilesMultipartBody
 // ReorderFolderFilesJSONRequestBody defines body for ReorderFolderFiles for application/json ContentType.
 type ReorderFolderFilesJSONRequestBody = ReorderFolderFilesRequest
 
+// MoveActivityJSONRequestBody defines body for MoveActivity for application/json ContentType.
+type MoveActivityJSONRequestBody = MoveActivityRequest
+
 // UpdateAuthSettingsJSONRequestBody defines body for UpdateAuthSettings for application/json ContentType.
 type UpdateAuthSettingsJSONRequestBody = UpdateAuthSettingsRequest
 
@@ -10134,6 +10146,9 @@ type ServerInterface interface {
 	// DeleteFolderFile Delete a file from a folder activity
 	// (DELETE /api/v1/activities/{id}/folder/files/{fileId})
 	DeleteFolderFile(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, fileId openapi_types.UUID)
+	// MoveActivity Move an activity within its section or to another one
+	// (POST /api/v1/activities/{id}/move)
+	MoveActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListActivityModules List available activity and resource modules
 	// (GET /api/v1/activity-modules)
 	ListActivityModules(w http.ResponseWriter, r *http.Request)
@@ -11381,6 +11396,12 @@ func (_ Unimplemented) ReorderFolderFiles(w http.ResponseWriter, r *http.Request
 // DeleteFolderFile Delete a file from a folder activity
 // (DELETE /api/v1/activities/{id}/folder/files/{fileId})
 func (_ Unimplemented) DeleteFolderFile(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, fileId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MoveActivity Move an activity within its section or to another one
+// (POST /api/v1/activities/{id}/move)
+func (_ Unimplemented) MoveActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14149,6 +14170,32 @@ func (siw *ServerInterfaceWrapper) DeleteFolderFile(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteFolderFile(w, r, id, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MoveActivity operation middleware
+func (siw *ServerInterfaceWrapper) MoveActivity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MoveActivity(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26322,6 +26369,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Patch(options.BaseURL+"/api/v1/activities/{id}", wrapper.UpdateActivity)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/activities/{id}/move", wrapper.MoveActivity)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/courses/{courseId}/media", wrapper.UploadCourseMedia)
 	})
 	r.Group(func(r chi.Router) {
@@ -29420,6 +29470,110 @@ type DeleteFolderFiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteFolderFiledefaultApplicationProblemPlusJSONResponse) VisitDeleteFolderFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivityRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *MoveActivityJSONRequestBody
+}
+
+type MoveActivityResponseObject interface {
+	VisitMoveActivityResponse(w http.ResponseWriter) error
+}
+
+type MoveActivity200JSONResponse Activity
+
+func (response MoveActivity200JSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivity400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response MoveActivity400ApplicationProblemPlusJSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivity401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MoveActivity401ApplicationProblemPlusJSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivity403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response MoveActivity403ApplicationProblemPlusJSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivity404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MoveActivity404ApplicationProblemPlusJSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MoveActivitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       ProblemDetail
+	StatusCode int
+}
+
+func (response MoveActivitydefaultApplicationProblemPlusJSONResponse) VisitMoveActivityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -68661,6 +68815,9 @@ type StrictServerInterface interface {
 	// DeleteFolderFile Delete a file from a folder activity
 	// (DELETE /api/v1/activities/{id}/folder/files/{fileId})
 	DeleteFolderFile(ctx context.Context, request DeleteFolderFileRequestObject) (DeleteFolderFileResponseObject, error)
+	// MoveActivity Move an activity within its section or to another one
+	// (POST /api/v1/activities/{id}/move)
+	MoveActivity(ctx context.Context, request MoveActivityRequestObject) (MoveActivityResponseObject, error)
 	// ListActivityModules List available activity and resource modules
 	// (GET /api/v1/activity-modules)
 	ListActivityModules(ctx context.Context, request ListActivityModulesRequestObject) (ListActivityModulesResponseObject, error)
@@ -70460,6 +70617,39 @@ func (sh *strictHandler) DeleteFolderFile(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteFolderFileResponseObject); ok {
 		if err := validResponse.VisitDeleteFolderFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MoveActivity operation middleware
+func (sh *strictHandler) MoveActivity(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request MoveActivityRequestObject
+
+	request.Id = id
+
+	var body MoveActivityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MoveActivity(ctx, request.(MoveActivityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MoveActivity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MoveActivityResponseObject); ok {
+		if err := validResponse.VisitMoveActivityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
