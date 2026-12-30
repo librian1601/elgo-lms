@@ -15,6 +15,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/audit"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
@@ -70,7 +71,7 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 		glossary.NewHandler(nil), stickynotes.NewHandler(nil), wiki.NewHandler(nil), lesson.NewHandler(nil),
 		workshop.NewHandler(nil, logger), database.NewHandler(nil, logger),
 		imscp.NewHandler(nil, logger), scorm.NewHandler(nil, logger), h5p.NewHandler(nil, logger),
-		completion.NewHandler(nil), calendar.NewHandler(nil), notification.NewHandler(nil), certificate.NewHandler(nil),
+		completion.NewHandler(nil), calendar.NewHandler(nil), notification.NewHandler(nil), certificate.NewHandler(nil), audit.NewHandler(nil, logger),
 		worker.NewHandler(nil, nil), trash.NewHandler(nil), nil),
 		rejectAll{}, RateLimits{}, logger)
 
@@ -177,8 +178,10 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// certificate template, read, upload and delete its background, list and issue
 	// the certificates of a course, revoke, reinstate and download one, and the
 	// caller's own certificates in all courses and in one (verifying a code is public).
-	if protected != 358 {
-		t.Errorf("protected routes = %d, want 358", protected)
+	// 358 before the 2 protected operations of M7-09: list the audit log and
+	// export it as CSV.
+	if protected != 360 {
+		t.Errorf("protected routes = %d, want 360", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

@@ -37,6 +37,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/audit"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
@@ -442,6 +443,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Directory:  NewGradebookDirectory(service),
 		Activities: NewGradebookActivities(activityService),
 		Authorizer: checker,
+		Publisher:  bus,
 		Logger:     logger,
 	})
 	t.Cleanup(gradebookService.Subscribe(bus))
@@ -588,6 +590,15 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		Logger:         logger,
 	}))
 	t.Cleanup(certificateService.Subscribe(bus))
+	auditService := audit.NewService(NewAuditDeps(AuditModules{
+		Store:      audit.NewRepository(pool),
+		Authorizer: checker,
+		Accounts:   repo,
+		Courses:    courseRepo,
+		Site:       siteService,
+		Logger:     logger,
+	}))
+	t.Cleanup(auditService.Subscribe(bus))
 	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
 	reporters := []worker.KeyReporter{repo, courseRepo, activityRepo, assignmentRepo, workshopRepo, databaseRepo, imscpRepo, scormRepo, h5pRepo, certificateRepo, themeService}
 	workerEngine.Register(worker.JobTypeStorageOrphanCleanup,
@@ -732,6 +743,7 @@ func newIntegration(t *testing.T, resolver rbac.ContextResolver) *integration {
 		calendar.NewHandler(calendarService),
 		notification.NewHandler(notificationService),
 		certificate.NewHandler(certificateService),
+		audit.NewHandler(auditService, logger),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		files,

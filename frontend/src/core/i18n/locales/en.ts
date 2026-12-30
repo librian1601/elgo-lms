@@ -1,6 +1,7 @@
 import { accountsEnMessages } from './accounts.en.ts'
 import { activitiesEnMessages } from './activities.en.ts'
 import { adminNavEnMessages } from './adminNav.en.ts'
+import { auditEnMessages } from './audit.en.ts'
 import { calendarNotificationsEnMessages } from './calendarNotifications.en.ts'
 import { certificatesEnMessages } from './certificates.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
@@ -31,6 +32,7 @@ export const enMessages: TranslationDictionary = {
   ...groupsEnMessages,
   ...registrationEnMessages,
   ...trashEnMessages,
+  ...auditEnMessages,
   ...adminNavEnMessages,
   ...legalEnMessages,
   ...calendarNotificationsEnMessages,

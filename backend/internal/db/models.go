@@ -186,6 +186,24 @@ type AttendanceSession struct {
 	DeletedAt     *time.Time `json:"deleted_at"`
 }
 
+type AuditLog struct {
+	ID           uuid.UUID  `json:"id"`
+	ActorID      *uuid.UUID `json:"actor_id"`
+	ActorEmail   string     `json:"actor_email"`
+	ActorName    string     `json:"actor_name"`
+	Action       string     `json:"action"`
+	ResourceType string     `json:"resource_type"`
+	ResourceID   string     `json:"resource_id"`
+	ContextType  string     `json:"context_type"`
+	ContextID    *uuid.UUID `json:"context_id"`
+	IpAddress    string     `json:"ip_address"`
+	UserAgent    string     `json:"user_agent"`
+	RequestID    string     `json:"request_id"`
+	Summary      string     `json:"summary"`
+	Details      []byte     `json:"details"`
+	CreatedAt    time.Time  `json:"created_at"`
+}
+
 type AuthSetting struct {
 	ID                          int16     `json:"id"`
 	RegistrationMode            string    `json:"registration_mode"`

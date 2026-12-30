@@ -95,6 +95,8 @@ tags:
     description: >-
       Certificate template of a course, the certificates issued from it as PDF,
       and their public verification by code or QR.
+  - name: Audit
+    description: The append-only log of high-impact administrative actions
   - name: Trash
     description: >-
       Recycle bin of deleted courses, sections, activities, categories and
@@ -7438,6 +7440,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SiteSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags:
+        - Audit
+      operationId: listAuditLogs
+      summary: List recorded administrative actions
+      description: >-
+        Requires `system:manage` in the system context. Returns the entries that
+        match every given filter, newest first, one page at a time. Entries can
+        be neither changed nor deleted. They never contain a password, a client
+        secret or a token: a changed secret only shows up as the name of its
+        field.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuditAction"
+        - $ref: "#/components/parameters/AuditResourceType"
+        - $ref: "#/components/parameters/AuditActorId"
+        - $ref: "#/components/parameters/AuditSearch"
+        - $ref: "#/components/parameters/AuditFrom"
+        - $ref: "#/components/parameters/AuditTo"
+        - name: limit
+          in: query
+          required: false
+          description: Entries per page, 50 by default.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One page of the audit log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
+  /api/v1/admin/audit-logs/export:
+    get:
+      tags:
+        - Audit
+      operationId: exportAuditLogs
+      summary: Export recorded administrative actions as CSV
+      description: >-
+        Requires `system:manage` in the system context. Exports every entry that
+        matches the filters, newest first, as a formula-safe CSV.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/AuditAction"
+        - $ref: "#/components/parameters/AuditResourceType"
+        - $ref: "#/components/parameters/AuditActorId"
+        - $ref: "#/components/parameters/AuditSearch"
+        - $ref: "#/components/parameters/AuditFrom"
+        - $ref: "#/components/parameters/AuditTo"
+      responses:
+        "200":
+          description: The matching entries
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            X-Content-Type-Options:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            text/csv; charset=utf-8:
+              schema:
+                type: string
+                format: binary
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -15368,6 +15466,55 @@ components:
         15 minutes, that address is answered 429 until the window ends.
 
   parameters:
+    AuditAction:
+      name: action
+      in: query
+      required: false
+      description: Only entries of this action, such as `iam.role.assigned`.
+      schema:
+        type: string
+    AuditResourceType:
+      name: resource_type
+      in: query
+      required: false
+      description: Only entries about this type of resource, such as `user`.
+      schema:
+        type: string
+    AuditActorId:
+      name: actor_id
+      in: query
+      required: false
+      description: Only actions of this account.
+      schema:
+        type: string
+        format: uuid
+    AuditSearch:
+      name: q
+      in: query
+      required: false
+      description: >-
+        Text to find in the summary, the name or email of the actor, the
+        resource ID, the IP address or the request ID.
+      schema:
+        type: string
+    AuditFrom:
+      name: from
+      in: query
+      required: false
+      description: >-
+        Start of the period: a time (RFC 3339), or a date (`YYYY-MM-DD`) from its
+        start in UTC.
+      schema:
+        type: string
+    AuditTo:
+      name: to
+      in: query
+      required: false
+      description: >-
+        End of the period: a time (RFC 3339), exclusive, or a date
+        (`YYYY-MM-DD`) up to its end in UTC.
+      schema:
+        type: string
     CertificateCourseId:
       name: courseId
       in: path
@@ -30583,3 +30730,91 @@ components:
           format: date-time
         revoke_reason:
           type: string
+
+    AuditLogEntry:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - actor_email
+        - actor_name
+        - action
+        - resource_type
+        - resource_id
+        - context_type
+        - ip_address
+        - user_agent
+        - request_id
+        - summary
+        - details
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_id:
+          type: string
+          format: uuid
+          description: Who acted. The account may have been deleted since.
+        actor_email:
+          type: string
+          description: The email of the actor at the time.
+        actor_name:
+          type: string
+          description: The name of the actor at the time.
+        action:
+          type: string
+          description: What was done, such as `iam.role.assigned`.
+        resource_type:
+          type: string
+          description: What it was done to, such as `role_assignment`.
+        resource_id:
+          type: string
+        context_type:
+          type: string
+          description: Where it applies, `system`, `category`, `course` or `activity`.
+        context_id:
+          type: string
+          format: uuid
+        ip_address:
+          type: string
+        user_agent:
+          type: string
+        request_id:
+          type: string
+        summary:
+          type: string
+          description: One sentence, in the default language of the portal at the time.
+        details:
+          type: object
+          additionalProperties: true
+          description: Structured facts of the action, without any secret.
+        created_at:
+          type: string
+          format: date-time
+
+    AuditLogList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - available_actions
+        - available_resource_types
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        next_cursor:
+          type: string
+          description: Absent on the last page.
+        available_actions:
+          type: array
+          description: Every action that the server records.
+          items:
+            type: string
+        available_resource_types:
+          type: array
+          description: Every type of resource that the server records actions on.
+          items:
+            type: string

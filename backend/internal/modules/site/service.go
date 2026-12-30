@@ -195,6 +195,11 @@ func (s *Service) Patch(ctx context.Context, actorID uuid.UUID, in PatchInput) (
 		}
 	}
 
+	previousLocale, previousTerm, err := s.stored(ctx, supported)
+	if err != nil {
+		return Settings{}, fmt.Errorf("site.Patch: %w", err)
+	}
+
 	var (
 		savedRecord    Record
 		hasSavedRecord bool
@@ -263,6 +268,7 @@ func (s *Service) Patch(ctx context.Context, actorID uuid.UUID, in PatchInput) (
 		event := SettingsUpdated{
 			ActorID:       actorID,
 			DefaultLocale: settings.DefaultLocale,
+			ChangedFields: changedSettings(previousLocale, settings.DefaultLocale, previousTerm, settings.AcademicTerm),
 			OccurredAt:    occurredAt,
 		}
 		if publishErr := s.publisher.PublishAsync(ctx, event); publishErr != nil {
@@ -270,6 +276,47 @@ func (s *Service) Patch(ctx context.Context, actorID uuid.UUID, in PatchInput) (
 		}
 	}
 	return settings, nil
+}
+
+// stored returns the saved settings, or their defaults, without the cache.
+func (s *Service) stored(ctx context.Context, supported []SupportedLocale) (Locale, AcademicTerm, error) {
+	term, err := s.loadAcademicTerm(ctx)
+	if err != nil {
+		return "", AcademicTerm{}, err
+	}
+	record, err := s.store.Get(ctx)
+	if errors.Is(err, apperr.ErrNotFound) {
+		return LocaleID, term.Term, nil
+	}
+	if err != nil {
+		return "", AcademicTerm{}, err
+	}
+	settings, err := decodeRecord(record, supported, term)
+	if err != nil {
+		return "", AcademicTerm{}, err
+	}
+	return settings.DefaultLocale, settings.AcademicTerm, nil
+}
+
+// changedSettings names the settings that differ.
+func changedSettings(localeBefore, localeAfter Locale, termBefore, termAfter AcademicTerm) []string {
+	var fields []string
+	if localeBefore != localeAfter {
+		fields = append(fields, "default_locale")
+	}
+	if termBefore.Name != termAfter.Name || termBefore.IsActive != termAfter.IsActive ||
+		termBefore.IsVisible != termAfter.IsVisible ||
+		!sameDate(termBefore.StartDate, termAfter.StartDate) || !sameDate(termBefore.EndDate, termAfter.EndDate) {
+		fields = append(fields, "academic_term")
+	}
+	return fields
+}
+
+func sameDate(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func (s *Service) loadAcademicTerm(ctx context.Context) (TermRecord, error) {

@@ -636,8 +636,8 @@ func (s *Service) create(ctx context.Context, draft Certificate, prefix string) 
 			return existing, false, getErr
 		}
 		s.publish(ctx, CertificateIssued{
-			CertificateID: c.ID, CourseID: c.CourseID, UserID: c.UserID, Code: c.Code, CourseTitle: c.CourseTitle,
-			ActorID: c.IssuedBy, OccurredAt: c.IssuedAt,
+			CertificateID: c.ID, CourseID: c.CourseID, UserID: c.UserID, RecipientName: c.RecipientName,
+			Code: c.Code, CourseTitle: c.CourseTitle, ActorID: c.IssuedBy, OccurredAt: c.IssuedAt,
 		})
 		return c, true, nil
 	}
@@ -659,7 +659,8 @@ func (s *Service) reinstate(ctx context.Context, actorID uuid.UUID, c Certificat
 		return c, false, err
 	}
 	s.publish(ctx, CertificateReinstated{
-		CertificateID: valid.ID, CourseID: valid.CourseID, UserID: valid.UserID, ActorID: actorID, OccurredAt: s.now().UTC(),
+		CertificateID: valid.ID, CourseID: valid.CourseID, UserID: valid.UserID, RecipientName: valid.RecipientName,
+		Code: valid.Code, CourseTitle: valid.CourseTitle, ActorID: actorID, OccurredAt: s.now().UTC(),
 	})
 	return valid, true, nil
 }
@@ -697,8 +698,8 @@ func (s *Service) Revoke(ctx context.Context, actorID, id uuid.UUID, reason stri
 		return Certificate{}, apperr.Conflict(CodeAlreadyRevoked, "this certificate is revoked already")
 	}
 	s.publish(ctx, CertificateRevoked{
-		CertificateID: revoked.ID, CourseID: revoked.CourseID, UserID: revoked.UserID, ActorID: actorID,
-		Reason: reason, OccurredAt: now,
+		CertificateID: revoked.ID, CourseID: revoked.CourseID, UserID: revoked.UserID, RecipientName: revoked.RecipientName,
+		Code: revoked.Code, CourseTitle: revoked.CourseTitle, ActorID: actorID, Reason: reason, OccurredAt: now,
 	})
 	return revoked, nil
 }

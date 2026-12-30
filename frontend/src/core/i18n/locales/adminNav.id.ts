@@ -11,7 +11,7 @@ export const adminNavIdMessages = {
   'admin.section.courses.description': 'Struktur kategori yang menaungi seluruh kelas.',
   'admin.section.system.title': 'Sistem',
   'admin.section.system.description':
-    'Kondisi layanan, item yang dihapus, dan ruang penyimpanan.',
+    'Kondisi layanan, item yang dihapus, ruang penyimpanan, dan riwayat aktivitas admin.',
 
   'admin.page.language.description':
     'Tentukan bahasa bawaan institusi dan kelola paket bahasa antarmuka.',
@@ -32,6 +32,8 @@ export const adminNavIdMessages = {
     'Pantau layanan inti, node yang aktif, dan antrean pekerjaan latar belakang.',
   'admin.page.trash.description':
     'Pulihkan atau hapus permanen item yang dihapus, dan bersihkan file yatim.',
+  'admin.page.audit.description':
+    'Telusuri siapa yang mengubah peran, akun, nilai, ujian, dan pengaturan sistem.',
 
   'admin.navSmtp': 'Email (SMTP)',
   'admin.navLegal': 'Halaman Legal',

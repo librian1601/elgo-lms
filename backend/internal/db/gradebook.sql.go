@@ -373,6 +373,51 @@ func (q *Queries) GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeC
 	return i, err
 }
 
+const getGradeEntry = `-- name: GetGradeEntry :one
+SELECT id, grade_item_id, user_id, raw_score, override_score, feedback, source_graded_at,
+       overridden_by, overridden_at, created_at, updated_at
+FROM grade_entries
+WHERE grade_item_id = $1 AND user_id = $2
+`
+
+type GetGradeEntryParams struct {
+	GradeItemID uuid.UUID `json:"grade_item_id"`
+	UserID      uuid.UUID `json:"user_id"`
+}
+
+type GetGradeEntryRow struct {
+	ID             uuid.UUID  `json:"id"`
+	GradeItemID    uuid.UUID  `json:"grade_item_id"`
+	UserID         uuid.UUID  `json:"user_id"`
+	RawScore       *float64   `json:"raw_score"`
+	OverrideScore  *float64   `json:"override_score"`
+	Feedback       string     `json:"feedback"`
+	SourceGradedAt *time.Time `json:"source_graded_at"`
+	OverriddenBy   *uuid.UUID `json:"overridden_by"`
+	OverriddenAt   *time.Time `json:"overridden_at"`
+	CreatedAt      time.Time  `json:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
+}
+
+func (q *Queries) GetGradeEntry(ctx context.Context, arg GetGradeEntryParams) (GetGradeEntryRow, error) {
+	row := q.db.QueryRow(ctx, getGradeEntry, arg.GradeItemID, arg.UserID)
+	var i GetGradeEntryRow
+	err := row.Scan(
+		&i.ID,
+		&i.GradeItemID,
+		&i.UserID,
+		&i.RawScore,
+		&i.OverrideScore,
+		&i.Feedback,
+		&i.SourceGradedAt,
+		&i.OverriddenBy,
+		&i.OverriddenAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const getGradeItem = `-- name: GetGradeItem :one
 SELECT id, course_id, category_id, source_type, source_id, title, max_score, weight,
        is_hidden, position, created_at, updated_at

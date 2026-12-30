@@ -57,9 +57,11 @@ jobs:
 
           mkdir -p dist
 
+          # deploy/install.sh and deploy/install.ps1 download by these names.
           targets=(
             "linux amd64"
             "linux arm64"
+            "darwin amd64"
             "darwin arm64"
           )
 
@@ -87,9 +89,18 @@ jobs:
             rm -rf "${STAGE}"
           done
 
+          echo "Building elgo-lms-windows-amd64.exe..."
+          (
+            cd backend
+            CGO_ENABLED=0 GOOS=windows GOARCH=amd64 \
+              go build -tags embed_ui -trimpath -ldflags "${LDFLAGS}" \
+              -o ../dist/elgo-lms-windows-amd64.exe ./cmd/server
+          )
+          cp deploy/install.sh deploy/install.ps1 dist/
+
           (
             cd dist
-            sha256sum *.tar.gz > SHA256SUMS.txt
+            sha256sum *.tar.gz *.exe install.sh install.ps1 > SHA256SUMS.txt
           )
           cat dist/SHA256SUMS.txt
 
@@ -99,4 +110,7 @@ jobs:
           generate_release_notes: true
           files: |
             dist/*.tar.gz
+            dist/*.exe
+            dist/install.sh
+            dist/install.ps1
             dist/SHA256SUMS.txt

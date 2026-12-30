@@ -211,7 +211,8 @@ func (s *Service) ProctorForceSubmit(ctx context.Context, proctorID, quizID, att
 	if err != nil {
 		return ProctorActionOutcome{}, err
 	}
-	if _, err = s.privileged(ctx, proctorID, quizID, CapProctor); err != nil {
+	found, err := s.privileged(ctx, proctorID, quizID, CapProctor)
+	if err != nil {
 		return ProctorActionOutcome{}, fmt.Errorf("quiz.ProctorForceSubmit: %w", err)
 	}
 	actionID, err := uuid.NewV7()
@@ -262,8 +263,11 @@ func (s *Service) ProctorForceSubmit(ctx context.Context, proctorID, quizID, att
 	s.announce(ctx, ended, nil)
 	s.publish(ctx, ProctorActionRecorded{
 		ActionID:     recorded.ID,
+		CourseID:     found.Activity.CourseID,
 		QuizID:       quizID,
+		QuizTitle:    found.Activity.Title,
 		AttemptID:    attemptID,
+		UserID:       ended.Attempt.UserID,
 		ActorID:      proctorID,
 		Action:       recorded.Action,
 		Reason:       recorded.Reason,
@@ -292,7 +296,8 @@ func (s *Service) ProctorExtendTime(ctx context.Context, proctorID, quizID, atte
 	if err != nil {
 		return ProctorActionOutcome{}, err
 	}
-	if _, err = s.privileged(ctx, proctorID, quizID, CapProctor); err != nil {
+	found, err := s.privileged(ctx, proctorID, quizID, CapProctor)
+	if err != nil {
 		return ProctorActionOutcome{}, fmt.Errorf("quiz.ProctorExtendTime: %w", err)
 	}
 	actionID, err := uuid.NewV7()
@@ -354,8 +359,11 @@ func (s *Service) ProctorExtendTime(ctx context.Context, proctorID, quizID, atte
 	}
 	s.publish(ctx, ProctorActionRecorded{
 		ActionID:     recorded.ID,
+		CourseID:     found.Activity.CourseID,
 		QuizID:       quizID,
+		QuizTitle:    found.Activity.Title,
 		AttemptID:    attemptID,
+		UserID:       updated.UserID,
 		ActorID:      proctorID,
 		Action:       recorded.Action,
 		Reason:       recorded.Reason,

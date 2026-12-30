@@ -1,6 +1,7 @@
 import { accountsIdMessages } from './accounts.id.ts'
 import { activitiesIdMessages } from './activities.id.ts'
 import { adminNavIdMessages } from './adminNav.id.ts'
+import { auditIdMessages } from './audit.id.ts'
 import { calendarNotificationsIdMessages } from './calendarNotifications.id.ts'
 import { certificatesIdMessages } from './certificates.id.ts'
 import { cohortsIdMessages } from './cohorts.id.ts'
@@ -30,6 +31,7 @@ export const idMessages = {
   ...groupsIdMessages,
   ...registrationIdMessages,
   ...trashIdMessages,
+  ...auditIdMessages,
   ...adminNavIdMessages,
   ...legalIdMessages,
   ...calendarNotificationsIdMessages,

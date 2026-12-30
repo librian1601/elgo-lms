@@ -13,6 +13,8 @@ const EventSettingsUpdated = "site.settings_updated"
 type SettingsUpdated struct {
 	ActorID       uuid.UUID
 	DefaultLocale Locale
+	// ChangedFields names what differs from the previous settings.
+	ChangedFields []string
 	OccurredAt    time.Time
 }
 
