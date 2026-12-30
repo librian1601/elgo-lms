@@ -5,6 +5,12 @@ All notable changes to `elgo-lms` are listed here. The format follows [Keep a Ch
 ## [Unreleased]
 
 ### Added
+- **Operations & Governance (`M7-09`):**
+  - **Install scripts:** `install.sh` for Linux (`systemd`) and macOS and `install.ps1` for Windows download a release, verify its SHA-256 checksum and set it up. They install PostgreSQL and Redis with a random database password, or use yours (`--skip-db`, `--skip-redis`). On Linux, `--domain` and `--caddy` add automatic HTTPS. Run again, they upgrade an installation and apply its migrations first. `--dry-run` shows the steps without doing them.
+  - **Windows:** releases include `elgo-lms-windows-amd64.exe`, which runs as a native Windows service with a log file in its data directory. Releases now also include macOS on Intel and both install scripts.
+  - **`elgo-lms backup` and `elgo-lms restore`:** one archive with `elgo.yaml` (redacted by default, or encrypted with a passphrase), a description of the database, the list of stored files on local disk or S3, and optionally a database dump and the local files. `restore` verifies the whole archive first, shows a plan by default, and never replaces files without `--force` or a database that is not empty.
+  - **Admin audit log** at `/admin/audit-logs` for administrators with `system:manage`: changes to roles, accounts, grades, quiz attempts, exams, settings and certificates, with actor, address and details, filters by text, action, resource type and date, and a formula-safe CSV export. PostgreSQL refuses to change or delete entries, and they hold no passwords or secrets.
+  - `--data-dir` starts the server in another directory.
 - **Dynamic E-Certificates & Public QR Verification (`M7-08`):**
   - **Template editor** in the new *Certificates* tab of a course: place the student name, course title, completion date, final grade, certificate code, QR code and free text on an A4 page by dragging, with the arrow keys or by exact values; set font, size, color and alignment; upload a PNG or JPG background; and download a sample PDF before anything is issued. A ready-made layout is included for landscape and portrait.
   - **Issuing:** automatically when a student completes the course, or by hand for one or many enrolled students. Name, course title, institution, completion date and grade are fixed when the certificate is issued. Certificates can be revoked with a reason and reinstated with the same code.

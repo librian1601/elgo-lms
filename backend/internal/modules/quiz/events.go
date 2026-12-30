@@ -17,6 +17,7 @@ const (
 	EventQuestionsMoved          = "quiz.questions_moved"
 	EventQuestionsDeleted        = "quiz.questions_deleted"
 	EventQuestionsImported       = "quiz.questions_imported"
+	EventAttemptsDeleted         = "quiz.attempts_deleted"
 	EventProctorAction           = "quiz.proctor_action"
 )
 
@@ -152,8 +153,11 @@ func (QuestionsImported) EventName() string { return EventQuestionsImported }
 // extension commits to PostgreSQL.
 type ProctorActionRecorded struct {
 	ActionID     uuid.UUID
+	CourseID     uuid.UUID
 	QuizID       uuid.UUID
+	QuizTitle    string
 	AttemptID    uuid.UUID
+	UserID       uuid.UUID // whose attempt it is
 	ActorID      uuid.UUID
 	Action       string
 	Reason       string
@@ -163,3 +167,19 @@ type ProctorActionRecorded struct {
 
 // EventName implements eventbus.Event.
 func (ProctorActionRecorded) EventName() string { return EventProctorAction }
+
+// AttemptsDeleted is published after staff deleted attempts of a quiz.
+type AttemptsDeleted struct {
+	CourseID   uuid.UUID
+	QuizID     uuid.UUID
+	QuizTitle  string
+	AttemptIDs []uuid.UUID
+	UserIDs    []uuid.UUID // whose attempts they were
+	// ActiveCount is how many of them were still in progress.
+	ActiveCount int
+	ActorID     uuid.UUID
+	OccurredAt  time.Time
+}
+
+// EventName implements eventbus.Event.
+func (AttemptsDeleted) EventName() string { return EventAttemptsDeleted }

@@ -375,6 +375,11 @@ const TrashStoragePage = lazy(async () => {
   return { default: module.TrashStoragePage }
 })
 
+const AuditLogsPage = lazy(async () => {
+  const module = await import('../../features/admin/audit/AuditLogsPage.tsx')
+  return { default: module.AuditLogsPage }
+})
+
 const ThemeCustomizerPage = lazy(async () => {
   const module = await import('../../features/theme/pages/ThemeCustomizerPage.tsx')
   return { default: module.ThemeCustomizerPage }
@@ -1382,6 +1387,16 @@ const router = createBrowserRouter(
                 <RequireCapability capability="system:manage">
                   <Suspense fallback={<WorkspaceFallback labelKey="admin.trash.loading" />}>
                     <TrashStoragePage />
+                  </Suspense>
+                </RequireCapability>
+              }
+            />
+            <Route
+              path="audit-logs"
+              element={
+                <RequireCapability capability="system:manage">
+                  <Suspense fallback={<WorkspaceFallback labelKey="admin.audit.loading" />}>
+                    <AuditLogsPage />
                   </Suspense>
                 </RequireCapability>
               }

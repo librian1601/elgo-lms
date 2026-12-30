@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/librian1601/elgo-lms/backend/internal/platform/apperr"
+	"github.com/librian1601/elgo-lms/backend/internal/platform/eventbus"
 	"github.com/librian1601/elgo-lms/backend/internal/platform/rbac"
 )
 
@@ -363,6 +364,16 @@ func (f *fakeStore) RefreshRawScore(_ context.Context, entryID, itemID, userID u
 	return entry, nil
 }
 
+func (f *fakeStore) GetEntry(_ context.Context, itemID, userID uuid.UUID) (Entry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	entry, ok := f.entries[[2]uuid.UUID{itemID, userID}]
+	if !ok {
+		return Entry{}, notFound("entry")
+	}
+	return entry, nil
+}
+
 func (f *fakeStore) SetOverride(_ context.Context, e Entry) (Entry, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -469,7 +480,20 @@ func (a fakeAuthorizer) Can(_ context.Context, userID uuid.UUID, capability stri
 
 // ---- fixture ----
 
+type fakePublisher struct {
+	mu     sync.Mutex
+	events []eventbus.Event
+}
+
+func (f *fakePublisher) PublishAsync(_ context.Context, event eventbus.Event) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.events = append(f.events, event)
+	return nil
+}
+
 type fixture struct {
+	publisher  *fakePublisher
 	service    *Service
 	store      *fakeStore
 	activities *fakeActivities
@@ -482,7 +506,8 @@ type fixture struct {
 
 func newFixture() fixture {
 	f := fixture{
-		store: newFakeStore(), activities: &fakeActivities{live: map[uuid.UUID]bool{}},
+		publisher: &fakePublisher{},
+		store:     newFakeStore(), activities: &fakeActivities{live: map[uuid.UUID]bool{}},
 		course: uuid.New(), teacher: uuid.New(), student: uuid.New(), other: uuid.New(), outsider: uuid.New(),
 	}
 	f.service = NewService(Dependencies{
@@ -502,7 +527,8 @@ func newFixture() fixture {
 			f.other:    {CapViewOwn},
 			f.outsider: {CapViewOwn},
 		},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Publisher: f.publisher,
+		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	return f
 }

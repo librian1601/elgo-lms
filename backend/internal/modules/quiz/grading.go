@@ -198,8 +198,10 @@ func (s *Service) ForceSubmit(ctx context.Context, actorID, quizID uuid.UUID, at
 	if len(attemptIDs) > maxForceSubmit {
 		return nil, apperr.Invalid("attempt_ids", "at most 1000 attempts")
 	}
-	if _, err := s.privileged(ctx, actorID, quizID, CapProctor); err != nil {
-		if _, gradeErr := s.privileged(ctx, actorID, quizID, CapGrade); gradeErr != nil {
+	found, err := s.privileged(ctx, actorID, quizID, CapProctor)
+	if err != nil {
+		var gradeErr error
+		if found, gradeErr = s.privileged(ctx, actorID, quizID, CapGrade); gradeErr != nil {
 			return nil, fmt.Errorf("quiz.ForceSubmit: %w", err)
 		}
 	}
@@ -259,8 +261,11 @@ func (s *Service) ForceSubmit(ctx context.Context, actorID, quizID uuid.UUID, at
 				s.enrichActionActor(ctx, recorded)
 				s.publish(ctx, ProctorActionRecorded{
 					ActionID:     recorded.ID,
+					CourseID:     found.Activity.CourseID,
 					QuizID:       quizID,
+					QuizTitle:    found.Activity.Title,
 					AttemptID:    attemptID,
+					UserID:       ended.Attempt.UserID,
 					ActorID:      actorID,
 					Action:       recorded.Action,
 					Reason:       recorded.Reason,

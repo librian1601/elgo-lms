@@ -7,6 +7,7 @@ import {
   Megaphone,
   Palette,
   Scale,
+  ScrollText,
   Server,
   SlidersHorizontal,
   SwatchBook,
@@ -24,6 +25,7 @@ import { CATEGORIES_ROUTE } from '../../courses/utils/routes.ts'
 import { USERS_ROUTE } from '../../iam/utils/routes.ts'
 import { ADMIN_PORTAL_ROUTE } from '../../portal/utils/routes.ts'
 import {
+  AUDIT_LOGS_ROUTE,
   AUTH_SETTINGS_ROUTE,
   GENERAL_LANGUAGE_ROUTE,
   LANGUAGES_ROUTE,
@@ -210,6 +212,14 @@ export const ADMIN_NAV: readonly AdminNavSection[] = [
         labelKey: 'admin.navTrash',
         descriptionKey: 'admin.page.trash.description',
         icon: Trash2,
+        anyOf: ['system:manage'],
+      },
+      {
+        id: 'audit',
+        path: AUDIT_LOGS_ROUTE,
+        labelKey: 'admin.navAudit',
+        descriptionKey: 'admin.page.audit.description',
+        icon: ScrollText,
         anyOf: ['system:manage'],
       },
     ],

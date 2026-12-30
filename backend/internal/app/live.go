@@ -19,6 +19,7 @@ import (
 	"github.com/librian1601/elgo-lms/backend/internal/modules/activity"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/assignment"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/attendance"
+	"github.com/librian1601/elgo-lms/backend/internal/modules/audit"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/calendar"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/certificate"
 	"github.com/librian1601/elgo-lms/backend/internal/modules/choice"
@@ -198,18 +199,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		logger.Warn("redis is unreachable", slog.Any("error", pingErr))
 	}
 
-	files, err := storage.New(storage.Options{
-		Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir, SigningSecret: cfg.StorageSigningSecret,
-		S3: storage.S3Options{
-			Endpoint:        cfg.StorageS3Endpoint,
-			Region:          cfg.StorageS3Region,
-			Bucket:          cfg.StorageS3Bucket,
-			AccessKeyID:     cfg.StorageS3AccessKeyID,
-			SecretAccessKey: cfg.StorageS3SecretAccessKey,
-			Prefix:          cfg.StorageS3Prefix,
-			ForcePathStyle:  cfg.StorageS3ForcePathStyle,
-		},
-	})
+	files, err := storage.New(StorageOptions(cfg))
 	if err != nil {
 		return nil, err
 	}
@@ -445,6 +435,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Directory:  api.NewGradebookDirectory(iamService),
 		Activities: api.NewGradebookActivities(activityService),
 		Authorizer: checker,
+		Publisher:  bus,
 		Logger:     logger,
 	})
 	// The gradebook follows the grades of assignments, quizzes and lessons. The bus
@@ -602,6 +593,15 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		Logger:         logger,
 	}))
 	certificateService.Subscribe(bus)
+	auditService := audit.NewService(api.NewAuditDeps(api.AuditModules{
+		Store:      audit.NewRepository(pool),
+		Authorizer: checker,
+		Accounts:   iamRepository,
+		Courses:    courseRepository,
+		Site:       siteService,
+		Logger:     logger,
+	}))
+	auditService.Subscribe(bus)
 	workerEngine.Register(worker.JobTypeIAMUserImport, iamService.HandleAsyncUserImportJob)
 	workerEngine.Register(worker.JobTypeCohortSync, cohortService.HandleCohortSyncJob)
 	workerEngine.Register(notification.JobTypeSendEmail, notificationService.HandleSendEmailJob)
@@ -774,6 +774,7 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 		calendar.NewHandler(calendarService),
 		notification.NewHandler(notificationService),
 		certificate.NewHandler(certificateService),
+		audit.NewHandler(auditService, logger),
 		worker.NewHandler(workerEngine, checker),
 		trash.NewHandler(trashService),
 		downloads,
@@ -822,4 +823,20 @@ func BuildLiveWithOptions(ctx context.Context, cfg config.Config, logger *slog.L
 	})
 
 	return live, nil
+}
+
+// StorageOptions selects the file storage that cfg describes.
+func StorageOptions(cfg config.Config) storage.Options {
+	return storage.Options{
+		Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir, SigningSecret: cfg.StorageSigningSecret,
+		S3: storage.S3Options{
+			Endpoint:        cfg.StorageS3Endpoint,
+			Region:          cfg.StorageS3Region,
+			Bucket:          cfg.StorageS3Bucket,
+			AccessKeyID:     cfg.StorageS3AccessKeyID,
+			SecretAccessKey: cfg.StorageS3SecretAccessKey,
+			Prefix:          cfg.StorageS3Prefix,
+			ForcePathStyle:  cfg.StorageS3ForcePathStyle,
+		},
+	}
 }

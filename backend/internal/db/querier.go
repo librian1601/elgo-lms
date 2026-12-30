@@ -126,6 +126,10 @@ type Querier interface {
 	CreateAssignment(ctx context.Context, arg CreateAssignmentParams) (CreateAssignmentRow, error)
 	CreateAttempt(ctx context.Context, arg CreateAttemptParams) (CreateAttemptRow, error)
 	CreateAttendanceSession(ctx context.Context, arg CreateAttendanceSessionParams) (AttendanceSession, error)
+	// Queries owned by modules/audit: audit_logs. The table is append-only, so
+	// there is nothing but an INSERT and reads. Names of actors are copied into the
+	// row when it is written; no query joins another module's tables.
+	CreateAuditLog(ctx context.Context, arg CreateAuditLogParams) error
 	// Queries owned by platform/worker: durable ledger of background jobs paired
 	// with Redis Streams.
 	CreateBackgroundJob(ctx context.Context, arg CreateBackgroundJobParams) (BackgroundJob, error)
@@ -396,6 +400,7 @@ type Querier interface {
 	GetGlossaryEntry(ctx context.Context, arg GetGlossaryEntryParams) (GlossaryEntry, error)
 	GetGlossarySettings(ctx context.Context, activityID uuid.UUID) (GlossarySetting, error)
 	GetGradeCategory(ctx context.Context, id uuid.UUID) (GetGradeCategoryRow, error)
+	GetGradeEntry(ctx context.Context, arg GetGradeEntryParams) (GetGradeEntryRow, error)
 	GetGradeItem(ctx context.Context, id uuid.UUID) (GetGradeItemRow, error)
 	GetH5pPackage(ctx context.Context, activityID uuid.UUID) (GetH5pPackageRow, error)
 	// One file of a revision, only while that revision is the current one.
@@ -560,6 +565,9 @@ type Querier interface {
 	ListAttemptResponseStats(ctx context.Context, attemptIds []uuid.UUID) ([]ListAttemptResponseStatsRow, error)
 	ListAttendanceSessions(ctx context.Context, activityID uuid.UUID) ([]AttendanceSession, error)
 	ListAttendanceSessionsForCalendar(ctx context.Context, arg ListAttendanceSessionsForCalendarParams) ([]ListAttendanceSessionsForCalendarRow, error)
+	// Keyset-paginated, newest first. An empty text filter and a NULL one match
+	// everything. search_pattern is an escaped ILIKE pattern.
+	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]AuditLog, error)
 	ListBackgroundJobs(ctx context.Context, arg ListBackgroundJobsParams) ([]BackgroundJob, error)
 	ListBookChapters(ctx context.Context, activityID uuid.UUID) ([]ListBookChaptersRow, error)
 	// Calendar & Notifications ----------------------------------------------------

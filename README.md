@@ -74,9 +74,9 @@ The backend is split into **21 domain modules** (`iam`, `cohort`, `course`, `act
 
 ### Option 1: Release binary and web installer (recommended)
 
-Prerequisites: an **empty PostgreSQL 16+ database** and **Redis 7+**.
+The install scripts [`deploy/install.sh`](deploy/install.sh) (Linux, macOS) and [`deploy/install.ps1`](deploy/install.ps1) (Windows) set up everything, including PostgreSQL, Redis and a service: see [Quick Install](docs/DEPLOYMENT.md#quick-install). To try it by hand, you need an **empty PostgreSQL 16+ database** and **Redis 7+**.
 
-1. Download the archive for your platform (`linux_amd64`, `linux_arm64` or `darwin_arm64`) and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/librian1601/elgo-lms/releases), then verify and unpack it:
+1. Download the archive for your platform (`linux_amd64`, `linux_arm64`, `darwin_amd64` or `darwin_arm64`; on Windows `elgo-lms-windows-amd64.exe`) and `SHA256SUMS.txt` from [GitHub Releases](https://github.com/librian1601/elgo-lms/releases), then verify and unpack it:
 
    ```bash
    VERSION=v1.8.1

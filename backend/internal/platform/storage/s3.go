@@ -257,6 +257,7 @@ func (s *S3Store) ListObjects(ctx context.Context) ([]ListedObject, error) {
 				Key:        key,
 				Size:       size,
 				ModifiedAt: mod,
+				ETag:       strings.Trim(aws.ToString(obj.ETag), `"`),
 			})
 		}
 	}

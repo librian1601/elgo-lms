@@ -505,46 +505,84 @@ func (s *Service) UpdateUser(ctx context.Context, actorID, userID uuid.UUID, cha
 			}
 		}
 	}
-	profile, err := s.updateUser(ctx, userID, changes)
+	before, updated, err := s.updateUser(ctx, userID, changes)
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
+	}
+	s.announceAccountChanges(ctx, actorID, before, updated, changes.Password != nil)
+	profile, err := s.withDetails(ctx, updated)
 	if err != nil {
 		return Profile{}, fmt.Errorf("iam.UpdateUser: %w", err)
 	}
 	return profile, nil
 }
 
-// updateUser performs no permission checks; callers must.
-func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes UserChanges) (Profile, error) {
+// announceAccountChanges publishes what an administrator changed about the
+// access of an account.
+func (s *Service) announceAccountChanges(ctx context.Context, actorID uuid.UUID, before, after User, newPassword bool) {
+	change := s.accountChange(after, actorID)
+	switch {
+	case after.Suspended && !before.Suspended:
+		s.publish(ctx, UserSuspended{change})
+	case before.Suspended && !after.Suspended:
+		s.publish(ctx, UserActivated{change})
+	}
+	if newPassword {
+		s.publish(ctx, UserPasswordChanged{change})
+	}
+	var fields []string
+	if before.Email != after.Email {
+		fields = append(fields, "email")
+	}
+	if before.AuthMethod != after.AuthMethod {
+		fields = append(fields, "auth_method")
+	}
+	if before.ForcePasswordChange != after.ForcePasswordChange {
+		fields = append(fields, "force_password_change")
+	}
+	if len(fields) > 0 {
+		s.publish(ctx, UserSignInChanged{AccountChange: change, ChangedFields: fields})
+	}
+}
+
+func (s *Service) accountChange(user User, actorID uuid.UUID) AccountChange {
+	return AccountChange{
+		UserID: user.ID, Name: user.FullName, Email: user.Email, ActorID: actorID, OccurredAt: s.now().UTC(),
+	}
+}
+
+// updateUser returns the account as it was and as it is now. It performs no
+// permission checks; callers must.
+func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes UserChanges) (before, updated User, err error) {
 	changes, f := changes.normalize()
 	if changes.Profile.PreferredLanguage != nil {
-		if err := s.checkPreferredLanguage(ctx, f, *changes.Profile.PreferredLanguage); err != nil {
-			return Profile{}, err
+		if err = s.checkPreferredLanguage(ctx, f, *changes.Profile.PreferredLanguage); err != nil {
+			return User{}, User{}, err
 		}
 	}
-	if err := f.err(); err != nil {
-		return Profile{}, err
+	if err = f.err(); err != nil {
+		return User{}, User{}, err
 	}
-	var err error
 	var hash string
 	toExternal := changes.AuthMethod != nil && isExternalAuth(*changes.AuthMethod)
 	switch {
 	case changes.Password != nil:
 		if hash, err = s.hash(ctx, *changes.Password); err != nil {
-			return Profile{}, err
+			return User{}, User{}, err
 		}
 	case toExternal:
 		if hash, err = s.unusableHash(ctx); err != nil {
-			return Profile{}, err
+			return User{}, User{}, err
 		}
 	}
 
-	var updated User
 	var permissionsChanged bool
 	err = s.store.InTx(ctx, func(q Querier) error {
 		user, lockErr := q.LockUser(ctx, userID)
 		if lockErr != nil {
 			return lockErr
 		}
-		before := user
+		before = user
 		applyUserChanges(&user, changes, hash)
 		dropsPassword := toExternal && before.AuthMethod != *changes.AuthMethod && changes.Password == nil
 		if dropsPassword {
@@ -578,12 +616,12 @@ func (s *Service) updateUser(ctx context.Context, userID uuid.UUID, changes User
 		return nil
 	})
 	if err != nil {
-		return Profile{}, err
+		return User{}, User{}, err
 	}
 	if permissionsChanged {
 		s.invalidate(ctx, userID)
 	}
-	return s.withDetails(ctx, updated)
+	return before, updated, nil
 }
 
 func applyUserChanges(user *User, changes UserChanges, hash string) {
@@ -633,12 +671,13 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 	if actorID == userID {
 		return fmt.Errorf("iam.DeleteUser: cannot delete yourself: %w", apperr.ErrConflict)
 	}
-	err := s.store.InTx(ctx, func(q Querier) error {
-		if _, err := q.LockUser(ctx, userID); err != nil {
-			return err
+	var deleted User
+	err := s.store.InTx(ctx, func(q Querier) (txErr error) {
+		if deleted, txErr = q.LockUser(ctx, userID); txErr != nil {
+			return txErr
 		}
-		if err := q.SoftDeleteUser(ctx, userID); err != nil {
-			return err
+		if txErr = q.SoftDeleteUser(ctx, userID); txErr != nil {
+			return txErr
 		}
 		return q.RevokeUserTokens(ctx, userID)
 	})
@@ -646,6 +685,7 @@ func (s *Service) DeleteUser(ctx context.Context, actorID, userID uuid.UUID) err
 		return fmt.Errorf("iam.DeleteUser: %w", err)
 	}
 	s.invalidate(ctx, userID)
+	s.publish(ctx, UserDeleted{s.accountChange(deleted, actorID)})
 	// The picture stays stored, unserved (OpenAvatar asks AvatarInUse), so that
 	// restoring the account from the recycle bin brings it back. Purging the
 	// account deletes it.

@@ -40,11 +40,15 @@ func (s *Service) Account(ctx context.Context, userID uuid.UUID) (Profile, error
 // UpdateAccount changes the caller's own account.
 func (s *Service) UpdateAccount(ctx context.Context, userID uuid.UUID, changes AccountChanges) (Profile, error) {
 	changes.Profile.IDNumber = nil
-	profile, err := s.updateUser(ctx, userID, UserChanges{
+	_, updated, err := s.updateUser(ctx, userID, UserChanges{
 		FirstName: changes.FirstName, LastName: changes.LastName,
 		EmailVisibility: changes.EmailVisibility, AvatarDescription: changes.AvatarDescription,
 		Profile: changes.Profile, Interests: changes.Interests,
 	})
+	if err != nil {
+		return Profile{}, fmt.Errorf("iam.UpdateAccount: %w", err)
+	}
+	profile, err := s.withDetails(ctx, updated)
 	if err != nil {
 		return Profile{}, fmt.Errorf("iam.UpdateAccount: %w", err)
 	}

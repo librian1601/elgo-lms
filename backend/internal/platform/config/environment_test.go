@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -402,5 +403,76 @@ jwt:
 	}
 	if len(cfg.TrustedProxies) != 3 {
 		t.Fatalf("TrustedProxies = %v, want 3 entries", cfg.TrustedProxies)
+	}
+}
+
+func TestEnvironmentAsFile(t *testing.T) {
+	t.Parallel()
+	values := map[string]string{
+		"APP_ENV": "production", "APP_PORT": "9000", "FRONTEND_ORIGIN": "https://lms.example.edu", "API_ORIGIN": "https://api.example.edu",
+		"TRUSTED_PROXIES": "10.0.0.0/8, 192.0.2.1", "DRAIN_DELAY": "5s", "DATABASE_URL": "postgres://u:p@db/elgo",
+		"REDIS_URL": "redis://:redispass@cache:6380/3", "JWT_SECRET": testSecret, "JWT_ACCESS_TTL": "10m",
+		"STORAGE_DRIVER": "s3", "S3_BUCKET": "media", "S3_ACCESS_KEY_ID": "id", "S3_SECRET_ACCESS_KEY": "key", "S3_FORCE_PATH_STYLE": "true",
+	}
+	lookup := func(values map[string]string) func(string) (string, bool) {
+		return func(key string) (string, bool) { v, ok := values[key]; return v, ok }
+	}
+	env, err := ReadEnvironment(Source{ConfigPath: t.TempDir() + "/none.yaml", LookupEnv: lookup(values)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := env.Config()
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := env.File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A server that has only the file runs with the same settings.
+	got, err := env.WithFile(file).withoutEnvironment().Config()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("from the file:        %+v\nfrom the environment: %+v", got, want)
+	}
+	if file.Storage.SigningSecret != "" {
+		t.Error("the signing secret is written although it only follows the JWT secret")
+	}
+	overridden := env.Overridden()
+	if len(overridden) != len(values) || !slices.Contains(overridden, "JWT_SECRET") || !slices.Contains(overridden, "REDIS_URL") {
+		t.Errorf("Overridden = %v", overridden)
+	}
+	if names := env.withoutEnvironment().Overridden(); len(names) != 0 {
+		t.Errorf("Overridden without an environment = %v", names)
+	}
+}
+
+func (e Environment) withoutEnvironment() Environment {
+	e.env = func(string) (string, bool) { return "", false }
+	return e
+}
+
+// TestFileKeysAreComplete keeps the names in step with the fields of File.
+func TestFileKeysAreComplete(t *testing.T) {
+	t.Parallel()
+	yes, number := true, 1
+	full := File{
+		App:      AppFile{Env: "x", Port: 1, URL: "x", FrontendOrigin: "x", APIOrigin: "x", DeploymentProfile: "x", TrustedProxies: "x", DrainDelay: "x", AutoMigrate: &yes},
+		Database: DatabaseFile{URL: "x"},
+		Redis:    RedisFile{Addr: "x", Password: "x", DB: &number},
+		JWT:      JWTFile{Secret: "x", AccessTTL: "x", RefreshTTL: "x"},
+		Storage: StorageFile{Driver: "x", LocalDir: "x", SigningSecret: "x", S3: S3File{
+			Endpoint: "x", Region: "x", Bucket: "x", AccessKeyID: "x", SecretAccessKey: "x", Prefix: "x", ForcePathStyle: &yes,
+		}},
+	}
+	for key := range full.values() {
+		if !slices.Contains(fileKeys, key) {
+			t.Errorf("fileKeys lacks %s", key)
+		}
+	}
+	if len(fileKeys) != len(full.values())+1 { // REDIS_URL
+		t.Errorf("fileKeys has %d names, the file %d", len(fileKeys), len(full.values()))
 	}
 }

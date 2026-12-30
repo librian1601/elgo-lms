@@ -12,7 +12,8 @@ export const adminNavEnMessages: AdminNavTranslationDictionary = {
   'admin.section.courses.title': 'Courses',
   'admin.section.courses.description': 'The category structure that holds every course.',
   'admin.section.system.title': 'System',
-  'admin.section.system.description': 'Service health, deleted items, and storage space.',
+  'admin.section.system.description':
+    'Service health, deleted items, storage space, and the history of admin activity.',
 
   'admin.page.language.description':
     'Set the default institution language and manage interface language packs.',
@@ -33,6 +34,8 @@ export const adminNavEnMessages: AdminNavTranslationDictionary = {
     'Monitor core services, active nodes, and the background job queue.',
   'admin.page.trash.description':
     'Restore or permanently delete removed items, and clean up orphaned files.',
+  'admin.page.audit.description':
+    'See who changed roles, accounts, grades, exams, and system settings.',
 
   'admin.navSmtp': 'Email (SMTP)',
   'admin.navLegal': 'Legal Pages',

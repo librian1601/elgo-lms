@@ -59,6 +59,9 @@ type ListedObject struct {
 	Key        string
 	Size       int64
 	ModifiedAt time.Time
+	// ETag is the version an object store reports for the content, without
+	// quotes. The local driver has none.
+	ETag string
 }
 
 // Lister is implemented by stores that support enumerating stored object keys

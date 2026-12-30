@@ -29,6 +29,7 @@ type CertificateIssued struct {
 	CertificateID uuid.UUID
 	CourseID      uuid.UUID
 	UserID        uuid.UUID
+	RecipientName string
 	Code          string
 	CourseTitle   string
 	// ActorID is nil when completing the course issued the certificate.
@@ -44,6 +45,9 @@ type CertificateRevoked struct {
 	CertificateID uuid.UUID
 	CourseID      uuid.UUID
 	UserID        uuid.UUID
+	RecipientName string
+	Code          string
+	CourseTitle   string
 	ActorID       uuid.UUID
 	Reason        string
 	OccurredAt    time.Time
@@ -57,6 +61,9 @@ type CertificateReinstated struct {
 	CertificateID uuid.UUID
 	CourseID      uuid.UUID
 	UserID        uuid.UUID
+	RecipientName string
+	Code          string
+	CourseTitle   string
 	ActorID       uuid.UUID
 	OccurredAt    time.Time
 }
