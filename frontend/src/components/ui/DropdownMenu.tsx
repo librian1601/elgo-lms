@@ -17,6 +17,8 @@ export interface DropdownMenuItem {
 export interface DropdownMenuProps {
   /** The trigger's content; a chevron follows it. */
   readonly label: ReactNode
+  /** Names a trigger that is only an icon: no chevron, and a narrower menu. */
+  readonly iconLabel?: string
   readonly items: readonly DropdownMenuItem[]
   readonly variant?: ButtonVariant
   readonly size?: ButtonSize
@@ -32,6 +34,7 @@ export interface DropdownMenuProps {
  */
 export function DropdownMenu({
   label,
+  iconLabel,
   items,
   variant = 'secondary',
   size = 'md',
@@ -43,6 +46,7 @@ export function DropdownMenu({
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const enabled = items.flatMap((item, index) => (item.disabled === true ? [] : [index]))
@@ -73,10 +77,13 @@ export function DropdownMenu({
     return () => window.removeEventListener('mousedown', onPointerDown)
   }, [open])
 
-  // The first action takes focus once the menu is drawn.
+  // The first action takes focus once the menu is drawn, or the menu itself if
+  // none can be chosen, so that Escape and Tab still close it.
   const openMenu = () => {
     setOpen(true)
-    window.requestAnimationFrame(() => focusItem(enabled[0]))
+    window.requestAnimationFrame(() =>
+      enabled.length === 0 ? menuRef.current?.focus() : focusItem(enabled[0]),
+    )
   }
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -116,6 +123,7 @@ export function DropdownMenu({
         ref={triggerRef}
         type="button"
         disabled={disabled}
+        aria-label={iconLabel}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -129,22 +137,26 @@ export function DropdownMenu({
         className={buttonClassName(variant, size)}
       >
         {label}
-        <ChevronDown
-          className={cn(
-            'h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none',
-            open && 'rotate-180',
-          )}
-          aria-hidden="true"
-        />
+        {iconLabel === undefined && (
+          <ChevronDown
+            className={cn(
+              'h-3.5 w-3.5 transition-transform duration-150 motion-reduce:transition-none',
+              open && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
+        )}
       </button>
       {open && (
         <div
+          ref={menuRef}
           id={menuId}
           role="menu"
           tabIndex={-1}
           onKeyDown={onMenuKeyDown}
           className={cn(
-            'absolute top-full z-40 mt-1.5 w-72 rounded-md border border-border bg-surface p-1.5 text-start shadow-popover',
+            'absolute top-full z-40 mt-1.5 rounded-md border border-border bg-surface p-1.5 text-start shadow-popover outline-none',
+            iconLabel === undefined ? 'w-72' : 'w-60',
             align === 'end' ? 'end-0' : 'start-0',
           )}
         >

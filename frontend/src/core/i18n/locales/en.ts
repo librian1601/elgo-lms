@@ -7,6 +7,7 @@ import { certificatesEnMessages } from './certificates.en.ts'
 import { cohortsEnMessages } from './cohorts.en.ts'
 import { completionEnMessages } from './completion.en.ts'
 import { coursesEnMessages } from './courses.en.ts'
+import { dndEnMessages } from './dnd.en.ts'
 import { gradebookEnMessages } from './gradebook.en.ts'
 import { groupsEnMessages } from './groups.en.ts'
 import { installerEnMessages } from './installer.en.ts'
@@ -37,6 +38,7 @@ export const enMessages: TranslationDictionary = {
   ...legalEnMessages,
   ...calendarNotificationsEnMessages,
   ...certificatesEnMessages,
+  ...dndEnMessages,
   // Rich text editor (components/editor)
   'editor.toolbar': 'Text formatting',
   'editor.loading': 'Loading editor…',

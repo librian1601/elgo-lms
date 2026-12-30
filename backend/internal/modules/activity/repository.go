@@ -229,6 +229,10 @@ func (s queries) GetPage(ctx context.Context, activityID uuid.UUID) (Page, error
 	return pageFrom(row), translate("GetPage", err)
 }
 
+func (s queries) LockPlacement(ctx context.Context, activityID uuid.UUID) error {
+	return translate("LockPlacement", s.q.LockSectionActivities(ctx, "activity.placement:"+activityID.String()))
+}
+
 func (s queries) LockSection(ctx context.Context, sectionID uuid.UUID) error {
 	return translate("LockSection", s.q.LockSectionActivities(ctx, "activity.section:"+sectionID.String()))
 }
@@ -311,6 +315,15 @@ func (s queries) ReorderActivities(ctx context.Context, sectionID uuid.UUID, act
 		err = apperr.ErrConflict
 	}
 	return translate("ReorderActivities", err)
+}
+
+func (s queries) PlaceActivity(ctx context.Context, id, sectionID uuid.UUID, position int32) error {
+	affected, err := s.q.PlaceActivityInSection(ctx,
+		sqlcdb.PlaceActivityInSectionParams{ID: id, SectionID: sectionID, Position: position})
+	if err == nil && affected == 0 {
+		err = pgx.ErrNoRows
+	}
+	return translate("PlaceActivity", err)
 }
 
 func (s queries) ListStarredActivityModules(ctx context.Context, userID uuid.UUID) ([]string, error) {

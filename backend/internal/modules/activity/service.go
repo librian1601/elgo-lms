@@ -34,6 +34,9 @@ type Querier interface {
 	GetResource(ctx context.Context, activityID uuid.UUID) (Resource, error)
 	GetPage(ctx context.Context, activityID uuid.UUID) (Page, error)
 
+	// LockPlacement keeps an activity in its section until commit. Take it
+	// before LockSection; lockPlaced takes both in the right order.
+	LockPlacement(ctx context.Context, activityID uuid.UUID) error
 	// LockSection serializes the ordering of a section's activities until commit.
 	LockSection(ctx context.Context, sectionID uuid.UUID) error
 	// LockLiveSection returns apperr.ErrNotFound unless the section of the
@@ -50,6 +53,9 @@ type Querier interface {
 	SoftDeleteActivity(ctx context.Context, id uuid.UUID) error
 	CloseActivityGap(ctx context.Context, sectionID uuid.UUID, removedPosition int32) error
 	ReorderActivities(ctx context.Context, sectionID uuid.UUID, activityIDs []uuid.UUID) error
+	// PlaceActivity puts the activity into a section. The caller holds
+	// LockSection on the old and the new one, and renumbers both.
+	PlaceActivity(ctx context.Context, id, sectionID uuid.UUID, position int32) error
 
 	// GetDeletedActivity and LockDeletedActivity return apperr.ErrNotFound
 	// unless the activity exists and is deleted.
@@ -832,18 +838,18 @@ func (s *Service) DeleteActivity(ctx context.Context, actorID, activityID uuid.U
 	if err != nil {
 		return fmt.Errorf("activity.DeleteActivity: %w", err)
 	}
-	err = s.store.InTx(ctx, func(q Querier) error {
-		if txErr := q.LockSection(ctx, activity.SectionID); txErr != nil {
+	err = s.store.InTx(ctx, func(q Querier) (txErr error) {
+		// It may have been moved to another section since it was loaded.
+		if _, txErr = lockPlaced(ctx, q, activityID); txErr != nil {
 			return txErr
 		}
-		locked, txErr := q.LockActivity(ctx, activityID)
-		if txErr != nil {
+		if activity, txErr = q.LockActivity(ctx, activityID); txErr != nil {
 			return txErr
 		}
 		if txErr = q.SoftDeleteActivity(ctx, activityID); txErr != nil {
 			return txErr
 		}
-		return q.CloseActivityGap(ctx, locked.SectionID, locked.Position)
+		return q.CloseActivityGap(ctx, activity.SectionID, activity.Position)
 	})
 	if err != nil {
 		return fmt.Errorf("activity.DeleteActivity: %w", err)

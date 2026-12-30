@@ -523,7 +523,10 @@ func (s queries) CloseSectionGap(ctx context.Context, courseID uuid.UUID, remove
 }
 
 func (s queries) ReorderSections(ctx context.Context, courseID uuid.UUID, sectionIDs []uuid.UUID) error {
-	_, err := s.q.ReorderSections(ctx, sqlcdb.ReorderSectionsParams{CourseID: courseID, SectionIds: sectionIDs})
+	affected, err := s.q.ReorderSections(ctx, sqlcdb.ReorderSectionsParams{CourseID: courseID, SectionIds: sectionIDs})
+	if err == nil && affected != int64(len(sectionIDs)) {
+		err = apperr.ErrConflict
+	}
 	return translate("ReorderSections", err)
 }
 

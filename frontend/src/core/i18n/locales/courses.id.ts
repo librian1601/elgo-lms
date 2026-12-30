@@ -284,8 +284,6 @@ export const coursesIdMessages = {
     'Silabus masih kosong. Aktifkan Mode edit di bilah atas untuk menambahkan bagian pertama.',
   'course.sections.emptyStudent': 'Pengajar belum menambahkan materi.',
   'course.sections.hiddenBadge': 'Tersembunyi dari peserta didik',
-  'course.sections.moveUp': 'Naikkan {title}',
-  'course.sections.moveDown': 'Turunkan {title}',
   'course.sections.addSection': 'Tambah bagian',
   'course.sections.deleteTitle': 'Hapus bagian',
   'course.sections.deleteConfirm': 'Hapus bagian',

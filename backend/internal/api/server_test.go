@@ -180,8 +180,9 @@ func TestRoutesRequireAuthentication(t *testing.T) {
 	// caller's own certificates in all courses and in one (verifying a code is public).
 	// 358 before the 2 protected operations of M7-09: list the audit log and
 	// export it as CSV.
-	if protected != 360 {
-		t.Errorf("protected routes = %d, want 360", protected)
+	// 360 before the 1 protected operation of M7-10: move an activity.
+	if protected != 361 {
+		t.Errorf("protected routes = %d, want 361", protected)
 	}
 	for route := range routeAccess {
 		if !registered[route] {

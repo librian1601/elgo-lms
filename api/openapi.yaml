@@ -3949,6 +3949,51 @@ paths:
         default:
           $ref: "#/components/responses/UnexpectedError"
 
+  /api/v1/activities/{id}/move:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags:
+        - Activities
+      operationId: moveActivity
+      summary: Move an activity within its section or to another one
+      description: >-
+        Requires `activity:manage` on the activity or `course:edit` on its
+        course. The target must be a section of the same course, otherwise it is
+        reported as missing. In one transaction the activity takes the target
+        position and both sections are renumbered from 0 without gaps. A target
+        position past the end puts the activity last.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MoveActivityRequest"
+      responses:
+        "200":
+          description: The activity in its new place
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Activity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+
   /api/v1/courses/{courseId}/media:
     parameters:
       - name: courseId
@@ -22442,6 +22487,24 @@ components:
           items:
             type: string
             format: uuid
+
+    MoveActivityRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target_section_id
+        - target_position
+      properties:
+        target_section_id:
+          type: string
+          format: uuid
+          description: A section of the same course, which may be the current one.
+        target_position:
+          type: integer
+          minimum: 0
+          description: >-
+            Zero-based position the activity has after the move. Values past the
+            end put it last.
 
     SubmissionType:
       type: string

@@ -33,8 +33,6 @@ export const activitiesEnMessages: ActivitiesTranslationDictionary = {
   'activity.editAria': 'Edit {title}',
   'activity.deleteAria': 'Delete {title}',
   'activity.hiddenFromStudents': 'Hidden',
-  'activity.moveUp': 'Move {title} up',
-  'activity.moveDown': 'Move {title} down',
   'activity.reorderError':
     'The activity order has changed. The latest list has been loaded—please try again.',
   'activity.reorderForbidden': 'You do not have permission to reorder activities.',

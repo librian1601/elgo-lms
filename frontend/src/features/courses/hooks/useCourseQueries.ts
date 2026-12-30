@@ -3,7 +3,7 @@ import { useAuthStore } from '../../../core/auth/index.ts'
 import { getMeApi } from '../../iam/api.ts'
 import * as api from '../api.ts'
 import type { ListCoursesParams, PageParams, RestoreCourseBackupInput } from '../api.ts'
-import type { CloneCourseRequest, CourseDetail, Section } from '../types.ts'
+import type { CloneCourseRequest } from '../types.ts'
 
 /** Who is asking decides what the catalog returns, so it is part of every key. */
 function useViewerKey(): string {
@@ -199,23 +199,6 @@ export function useSectionMutations(courseId: string) {
     remove: useMutation({
       mutationFn: (sectionId: string) => api.deleteSection(courseId, sectionId),
       onSuccess: refresh,
-    }),
-    reorder: useMutation({
-      mutationFn: (ordered: readonly Section[]) =>
-        api.reorderSections(courseId, { section_ids: ordered.map((section) => section.id) }),
-      // Show the new order at once; the refetch below restores it on failure.
-      onMutate: async (ordered) => {
-        await client.cancelQueries({ queryKey: detailKey })
-        client.setQueriesData<CourseDetail>({ queryKey: detailKey }, (course) =>
-          course === undefined
-            ? course
-            : {
-                ...course,
-                sections: ordered.map((section, position) => ({ ...section, position })),
-              },
-        )
-      },
-      onSettled: refresh,
     }),
   }
 }

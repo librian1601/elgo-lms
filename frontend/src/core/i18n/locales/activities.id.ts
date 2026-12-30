@@ -31,8 +31,6 @@ export const activitiesIdMessages = {
   'activity.editAria': 'Edit {title}',
   'activity.deleteAria': 'Hapus {title}',
   'activity.hiddenFromStudents': 'Tersembunyi',
-  'activity.moveUp': 'Naikkan {title}',
-  'activity.moveDown': 'Turunkan {title}',
   'activity.reorderError':
     'Urutan materi sudah berubah. Daftar terbaru telah dimuat, silakan coba lagi.',
   'activity.reorderForbidden': 'Anda tidak berwenang mengubah urutan materi.',
