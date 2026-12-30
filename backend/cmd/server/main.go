@@ -31,6 +31,9 @@ var (
 	buildDate = "unknown"
 )
 
+// envFiles are looked for from the repository root and from backend/.
+var envFiles = []string{".env", "../.env"}
+
 const (
 	shutdownTimeout = 15 * time.Second
 
@@ -46,11 +49,19 @@ func main() {
 		os.Exit(exitCode)
 	}
 
+	if isService, err := runService(); isService || err != nil {
+		if err != nil {
+			slog.Error("server stopped", slog.Any("error", err))
+			os.Exit(1)
+		}
+		return
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// After the first signal, restore the default so a second one kills at once.
 	context.AfterFunc(ctx, stop)
 
-	err := run(ctx)
+	err := run(ctx, os.Stdout)
 	stop()
 	if err != nil {
 		slog.Error("server stopped", slog.Any("error", err))
@@ -63,13 +74,21 @@ func versionLine() string {
 }
 
 func handleCLI(args []string, stdout, stderr io.Writer) (exitCode int, handled bool) {
-	if len(args) > 0 && args[0] == "migrate" {
-		return handleMigrateCLI(args[1:], stdout, stderr), true
+	if len(args) > 0 {
+		switch args[0] {
+		case "migrate":
+			return handleMigrateCLI(args[1:], stdout, stderr), true
+		case "backup":
+			return handleBackupCLI(args[1:], stdout, stderr), true
+		case "restore":
+			return handleRestoreCLI(args[1:], stdout, stderr), true
+		}
 	}
 
 	flags := flag.NewFlagSet("elgo-lms", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	showVersion := flags.Bool("version", false, "print build version and exit")
+	dataDir := flags.String("data-dir", "", "directory to run in, where elgo.yaml, .env and ./data are (default: the current one)")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return 0, true
@@ -81,6 +100,11 @@ func handleCLI(args []string, stdout, stderr io.Writer) (exitCode int, handled b
 			return 1, true
 		}
 		return 0, true
+	}
+	if *dataDir != "" {
+		if err := os.Chdir(*dataDir); err != nil {
+			return commandError(stderr, "elgo-lms", err), true
+		}
 	}
 	return 0, false
 }
@@ -100,7 +124,7 @@ func handleMigrateCLI(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	env, err := config.ReadEnvironment(config.Source{EnvFiles: []string{".env", "../.env"}})
+	env, err := config.ReadEnvironment(config.Source{EnvFiles: envFiles})
 	if err != nil {
 		if wErr := writef(stderr, "migrate: read config: %v\n", err); wErr != nil {
 			return 1
@@ -161,10 +185,11 @@ func handleMigrateCLI(args []string, stdout, stderr io.Writer) int {
 }
 
 // run serves until ctx is cancelled, then shuts down: the HTTP server first,
-// then the application of whichever mode is running at that moment.
-func run(ctx context.Context) error {
+// then the application of whichever mode is running at that moment. The log and
+// the setup token go to out.
+func run(ctx context.Context, out io.Writer) error {
 	// The server is started from the repository root or from backend/.
-	env, err := config.ReadEnvironment(config.Source{EnvFiles: []string{".env", "../.env"}})
+	env, err := config.ReadEnvironment(config.Source{EnvFiles: envFiles})
 	if err != nil {
 		return err
 	}
@@ -173,12 +198,12 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	logger := newLogger(srv.AppEnv)
+	logger := newLogger(srv.AppEnv, out)
 	slog.SetDefault(logger)
 	redis.SetLogger(logger)
 
 	application, err := app.Boot(ctx, app.Options{
-		Env: env, Server: srv, Logger: logger, Version: version, Commit: commit,
+		Env: env, Server: srv, Logger: logger, Version: version, Commit: commit, Banner: out,
 	})
 	if err != nil {
 		return err
@@ -251,9 +276,9 @@ func closeApplication(ctx context.Context, application *app.App) error {
 }
 
 // newLogger writes JSON in production and text otherwise.
-func newLogger(env string) *slog.Logger {
+func newLogger(env string, out io.Writer) *slog.Logger {
 	if env == config.EnvProduction {
-		return slog.New(slog.NewJSONHandler(os.Stdout, nil))
+		return slog.New(slog.NewJSONHandler(out, nil))
 	}
-	return slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	return slog.New(slog.NewTextHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug}))
 }

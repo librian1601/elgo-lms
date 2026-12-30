@@ -170,6 +170,12 @@ func (s *Service) deleteAttempts(
 		slog.Int("terminated_active_count", len(activeIDs)),
 	)
 
+	s.publish(ctx, AttemptsDeleted{
+		CourseID: found.Activity.CourseID, QuizID: quizID, QuizTitle: found.Activity.Title,
+		AttemptIDs: deletedIDs, UserIDs: affectedUserIDs, ActiveCount: len(activeIDs),
+		ActorID: actorID, OccurredAt: s.clock(),
+	})
+
 	// Recompute or clear gradebook & completion state per affected participant.
 	s.resyncUsersAfterAttemptDelete(ctx, found.Activity, settings, actorID, affectedUserIDs)
 

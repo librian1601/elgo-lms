@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/joho/godotenv"
+
+	"github.com/librian1601/elgo-lms/backend/internal/platform/storage"
 )
 
 const (
@@ -181,6 +183,62 @@ func (e Environment) WithFile(f File) Environment {
 	e.hasFile = true
 	e.fileValues = f.values()
 	return e
+}
+
+// File returns the settings in force in the shape of elgo.yaml, for servers that
+// are configured by their environment only.
+func (e Environment) File() (File, error) {
+	cfg, err := e.Config()
+	if err != nil {
+		return File{}, err
+	}
+	proxies := make([]string, len(cfg.TrustedProxies))
+	for i, prefix := range cfg.TrustedProxies {
+		proxies[i] = prefix.String()
+	}
+	file := File{
+		App: AppFile{
+			Env: cfg.AppEnv, Port: cfg.AppPort, URL: cfg.AppURL, FrontendOrigin: cfg.FrontendOrigin,
+			DeploymentProfile: cfg.DeploymentProfile, TrustedProxies: StringList(strings.Join(proxies, ",")),
+			AutoMigrate: &cfg.AutoMigrate,
+		},
+		Database: DatabaseFile{URL: cfg.DatabaseURL},
+		Redis:    RedisFile{Addr: cfg.RedisAddr, Password: cfg.RedisPassword, DB: &cfg.RedisDB},
+		JWT: JWTFile{
+			Secret: cfg.JWTSecret, AccessTTL: cfg.JWTAccessTTL.String(), RefreshTTL: cfg.JWTRefreshTTL.String(),
+		},
+		Storage: StorageFile{Driver: cfg.StorageDriver, LocalDir: cfg.StorageLocalDir},
+	}
+	if cfg.APIOrigin != cfg.FrontendOrigin {
+		file.App.APIOrigin = cfg.APIOrigin
+	}
+	if cfg.DrainDelay > 0 {
+		file.App.DrainDelay = cfg.DrainDelay.String()
+	}
+	// It follows the JWT secret unless it is set.
+	if cfg.StorageSigningSecret != cfg.JWTSecret {
+		file.Storage.SigningSecret = cfg.StorageSigningSecret
+	}
+	if cfg.StorageDriver == storage.DriverS3 {
+		file.Storage.S3 = S3File{
+			Endpoint: cfg.StorageS3Endpoint, Region: cfg.StorageS3Region, Bucket: cfg.StorageS3Bucket,
+			AccessKeyID: cfg.StorageS3AccessKeyID, SecretAccessKey: cfg.StorageS3SecretAccessKey,
+			Prefix: cfg.StorageS3Prefix, ForcePathStyle: &cfg.StorageS3ForcePathStyle,
+		}
+	}
+	return file, nil
+}
+
+// Overridden names the variables that replace a value of elgo.yaml, or stand in
+// for one it lacks.
+func (e Environment) Overridden() []string {
+	var names []string
+	for _, key := range fileKeys {
+		if e.EnvSet(key) {
+			names = append(names, key)
+		}
+	}
+	return names
 }
 
 func (e Environment) lookup(key string) (string, bool) {

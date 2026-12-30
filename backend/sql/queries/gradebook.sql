@@ -214,6 +214,12 @@ SET raw_score = EXCLUDED.raw_score, source_graded_at = EXCLUDED.source_graded_at
 RETURNING id, grade_item_id, user_id, raw_score, override_score, feedback, source_graded_at,
           overridden_by, overridden_at, created_at, updated_at;
 
+-- name: GetGradeEntry :one
+SELECT id, grade_item_id, user_id, raw_score, override_score, feedback, source_graded_at,
+       overridden_by, overridden_at, created_at, updated_at
+FROM grade_entries
+WHERE grade_item_id = @grade_item_id AND user_id = @user_id;
+
 -- name: SetGradeEntryOverride :one
 -- Sets or clears the teacher's override and feedback. Leaves raw_score alone.
 INSERT INTO grade_entries (

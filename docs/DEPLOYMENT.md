@@ -1,6 +1,66 @@
-# Deploying elgo-lms in Production (Linux Single Binary)
+# Deploying elgo-lms in Production (Single Binary)
 
-This guide covers deploying `elgo-lms` on an Ubuntu 24.04 / Debian 12 VPS using the standalone binary, `systemd`, and Caddy or Nginx—without Docker.
+This guide covers deploying `elgo-lms` with the standalone binary, without Docker: with an install script on Linux, macOS or Windows, or step by step on an Ubuntu 24.04 / Debian 12 VPS with `systemd` and Caddy or Nginx.
+
+## Quick Install
+
+The install scripts download the program of a release, compare it with `SHA256SUMS.txt` and stop before they change anything if the checksum differs. No Go toolchain is needed. Run a script again to upgrade.
+
+### Linux and macOS (`install.sh`)
+
+A server with everything on one machine, including PostgreSQL 16+, Redis 7+ and Caddy with automatic HTTPS:
+
+```bash
+curl -fsSL https://github.com/librian1601/elgo-lms/releases/latest/download/install.sh |
+  sudo bash -s -- --yes --domain lms.example.edu --caddy
+```
+
+With your own PostgreSQL and Redis (external, managed or in Docker):
+
+```bash
+curl -fsSL https://github.com/librian1601/elgo-lms/releases/latest/download/install.sh |
+  sudo bash -s -- --yes --skip-db --skip-redis
+```
+
+Without `--yes` the script asks, and `--dry-run` only prints what it would do.
+
+| Option | Meaning |
+| :--- | :--- |
+| `--yes`, `--dry-run`, `--help` | Do not ask; change nothing; show the options |
+| `--version <tag>`, `--repo <owner/repo>` | Release to install (default `latest`), and its repository |
+| `--bin-dir <dir>`, `--data-dir <dir>`, `--port <port>` | Default `/usr/local/bin`, `/var/lib/elgo-lms` (macOS: `~/.elgo-lms`) and `8080` |
+| `--skip-db`, `--skip-redis` | Use your own PostgreSQL or Redis |
+| `--domain <host> --caddy` | Set up Caddy with automatic HTTPS (Linux). The name has to point to the server, with ports 80 and 443 open |
+| `--from-source` | For developers, see below |
+
+- **Linux** needs `systemd`, and `apt` or `dnf` unless you use `--skip-db --skip-redis`. The script creates the system user `elgo`, `/var/lib/elgo-lms` (`0750`) and the `elgo-lms` service of [`deploy/systemd/`](../deploy/systemd/). If the distribution only offers older versions, PostgreSQL and Redis come from the package repositories of the two projects.
+- **macOS** needs Homebrew for PostgreSQL and Redis, and is run without `sudo`. No service is set up; the script prints the command that starts the server.
+- The password of the new database is random and shown once, at the end. Enter it in the web installer.
+- Read the setup token with `sudo journalctl -u elgo-lms -n 50 --no-pager`, open the printed address, and go on with [section 4](#4-complete-the-web-installer-install).
+
+`--from-source` builds the checkout that the script is in instead of downloading a release. It needs Go, Node.js and `make`, and is meant for development: `./deploy/install.sh --from-source --skip-db --skip-redis`.
+
+### Windows (`install.ps1`)
+
+In a PowerShell window started **as administrator** (Windows PowerShell 5.1 or PowerShell 7, 64-bit Windows):
+
+```powershell
+irm https://github.com/librian1601/elgo-lms/releases/latest/download/install.ps1 | iex
+```
+
+With options, such as your own PostgreSQL and Redis:
+
+```powershell
+& ([scriptblock]::Create((irm https://github.com/librian1601/elgo-lms/releases/latest/download/install.ps1))) -SkipDb -SkipRedis
+```
+
+The options are `-Version`, `-Repo`, `-InstallDir` (default `C:\Program Files\elgo-lms`), `-DataDir` (default `C:\ProgramData\elgo-lms`), `-Port`, `-SkipDb`, `-SkipRedis`, `-DryRun`, `-NonInteractive` and `-Help`.
+
+- PostgreSQL 17 and Memurai Developer, a Redis for Windows, are installed with `winget`. Without `winget`, for example on Windows Server 2019, install both yourself and use `-SkipDb -SkipRedis`. **Memurai Developer is not licensed for production**: use a licensed Memurai or a Redis server on another machine there.
+- The Windows service `elgo-lms` runs as its own account (`NT SERVICE\elgo-lms`) and starts again after a failure. Only that account and administrators can open the data directory. Manage it with `Restart-Service elgo-lms`.
+- A firewall rule opens the port on domain and private networks. On a network that Windows treats as public, the port stays closed.
+- The log is `C:\ProgramData\elgo-lms\logs\elgo-lms.log`; at 20 MiB it becomes `elgo-lms.log.1`. It also holds the setup token: `Get-Content C:\ProgramData\elgo-lms\logs\elgo-lms.log -Tail 30`.
+- Open `http://localhost:8080/install` on the machine itself. From other computers, browsers only keep users signed in over HTTPS, so put a reverse proxy in front. With [Caddy](https://caddyserver.com/docs/install), that is `caddy reverse-proxy --from lms.example.edu --to 127.0.0.1:8080`. Then set [`trusted_proxies`](#5-configure-trusted_proxies-required-behind-reverse-proxies).
 
 ## Architecture on a Single Server
 
@@ -20,6 +80,8 @@ Internet (HTTPS :443)
 ```
 
 ---
+
+Sections 1 to 3 are the steps of `install.sh` done by hand.
 
 ## 1. Install PostgreSQL 16+ and Redis 7+
 
@@ -321,7 +383,73 @@ storage:
 
 ## 7. Backup & Recovery
 
-Back up these three assets regularly (store encrypted copies off-server):
+An installation consists of the PostgreSQL database, `elgo.yaml` with its secret keys, and the uploaded files. Back them up regularly, keep the copies on another machine, and try a restore from time to time. Redis holds nothing that needs a backup.
+
+### `elgo-lms backup`
+
+Run the commands as the user of the service, in the data directory:
+
+```bash
+sudo install -d -o elgo -g elgo -m 0700 /var/lib/elgo-lms/backups
+read -rs ELGO_BACKUP_PASSPHRASE && export ELGO_BACKUP_PASSPHRASE   # at least 12 characters
+
+cd /var/lib/elgo-lms
+sudo -u elgo --preserve-env=ELGO_BACKUP_PASSPHRASE env ELGO_CONFIG_PATH=/var/lib/elgo-lms/elgo.yaml \
+  elgo-lms backup --output "backups/elgo-$(date +%F).zip" \
+  --config-mode encrypted --include-db-dump --include-local-storage
+```
+
+On Windows, as administrator:
+
+```powershell
+cd C:\ProgramData\elgo-lms
+$env:ELGO_CONFIG_PATH = 'C:\ProgramData\elgo-lms\elgo.yaml'
+& 'C:\Program Files\elgo-lms\elgo-lms.exe' backup --output D:\backups\elgo.zip --include-db-dump --include-local-storage
+```
+
+| Option | Meaning |
+| :--- | :--- |
+| `--output <file.zip>` | Archive to create (required). An existing file is never overwritten |
+| `--config <path>` | `elgo.yaml` to back up (default `ELGO_CONFIG_PATH`, then `elgo.yaml`) |
+| `--config-mode redacted` | Default. Passwords and keys are replaced by `***REDACTED***` |
+| `--config-mode encrypted` | AES-256-GCM with a key derived from the passphrase (Argon2id). Without the passphrase it cannot be read again |
+| `--config-mode plain` | With all secrets in clear text |
+| `--include-db-dump` | The content of the database. Needs a `pg_dump` at least as new as the server |
+| `--include-local-storage` | The uploaded files, for local storage only |
+
+**Without `--include-db-dump` and `--include-local-storage` the archive only describes the database (migration version and rows per table) and lists the stored files with their checksums. It is then no replacement for a backup of the data.** Files on S3 are only ever listed: use bucket versioning or replication there. Even a redacted archive with a dump holds personal data and password hashes, so protect every archive.
+
+### `elgo-lms restore`
+
+`restore` checks the whole archive first: every file has to be in the manifest with the right size and SHA-256 checksum. Without a target, or with `--dry-run`, it prints the plan and changes nothing.
+
+```bash
+elgo-lms restore --input elgo-2026-12-30.zip                  # check and show the content
+```
+
+To move an installation to a new server, install `elgo-lms` there without completing the web installer, stop the service, create an **empty** database, and restore. The database is the one of the configuration, or of `DATABASE_URL`:
+
+```bash
+sudo systemctl stop elgo-lms
+cd /var/lib/elgo-lms
+# 1. The configuration. Check the addresses and passwords in it afterwards.
+sudo -u elgo --preserve-env=ELGO_BACKUP_PASSPHRASE elgo-lms restore --input /path/to/elgo.zip \
+  --config-out /var/lib/elgo-lms/elgo.yaml
+# 2. The database and the files.
+sudo -u elgo env ELGO_CONFIG_PATH=/var/lib/elgo-lms/elgo.yaml elgo-lms restore --input /path/to/elgo.zip \
+  --restore-db --restore-storage-dir /var/lib/elgo-lms/data/uploads
+# 3. Migrations, if the program is newer than the backup.
+sudo -u elgo env ELGO_CONFIG_PATH=/var/lib/elgo-lms/elgo.yaml elgo-lms migrate up
+sudo systemctl start elgo-lms
+```
+
+- Existing files are only replaced with `--force`. A database that is not empty is always refused.
+- After a **redacted** backup, enter the missing secrets in `elgo.yaml` before you start the server. With another `jwt.secret`, users have to sign in again, and the stored secrets of SMTP, Google, OIDC and LDAP have to be entered again.
+- The checksums find damage, not forgery, and a dump is SQL that runs with the rights of the database user. **Only restore archives that you trust.**
+
+### Backups With Other Tools
+
+The three parts can also be backed up separately:
 
 1. **PostgreSQL database:**
 
@@ -344,6 +472,10 @@ Back up these three assets regularly (store encrypted copies off-server):
 ---
 
 ## 8. Upgrading `elgo-lms`
+
+Make a backup, then run the install script again. It finds the existing `elgo.yaml`, keeps the configuration, the database server and the service, applies the migrations with the new program, and only then replaces the old one and restarts the service. If the migrations fail, the old program stays. Use the same `--bin-dir` and `--data-dir` as for the installation.
+
+By hand:
 
 1. Check your running version and read the release notes for the target version:
 

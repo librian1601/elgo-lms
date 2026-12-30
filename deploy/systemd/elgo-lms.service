@@ -1,6 +1,7 @@
 # systemd unit for running elgo-lms as a hardened single-binary service.
 #
-# Installation summary (see docs/DEPLOYMENT.md for full instructions):
+# deploy/install.sh installs this unit. By hand (see docs/DEPLOYMENT.md for full
+# instructions):
 #   1. Create system user/group:
 #        sudo useradd --system --home-dir /var/lib/elgo-lms --shell /usr/sbin/nologin elgo
 #   2. Create state directory owned by elgo:elgo (0750) so the Web Installer
@@ -17,7 +18,7 @@
 [Unit]
 Description=elgo-lms — Realtime-First Learning Management System
 Documentation=https://github.com/librian1601/elgo-lms
-After=network-online.target postgresql.service redis-server.service
+After=network-online.target postgresql.service redis-server.service redis.service valkey.service
 Wants=network-online.target
 
 [Service]

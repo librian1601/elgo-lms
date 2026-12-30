@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -341,7 +342,8 @@ func TestUpdate(t *testing.T) {
 	}
 	event, ok := events[0].(SettingsUpdated)
 	if !ok || event.EventName() != "site.settings_updated" || event.ActorID != f.admin ||
-		event.DefaultLocale != LocaleEN || !event.OccurredAt.Equal(f.store.now) {
+		event.DefaultLocale != LocaleEN || !event.OccurredAt.Equal(f.store.now) ||
+		!slices.Equal(event.ChangedFields, []string{"default_locale"}) {
 		t.Errorf("event = %#v", events[0])
 	}
 }

@@ -585,10 +585,14 @@ func (f *fakeAuthorizer) InvalidateUser(_ context.Context, userID uuid.UUID) err
 	return nil
 }
 
-type fakePublisher struct{ events []string }
+type fakePublisher struct {
+	events    []string
+	published []eventbus.Event
+}
 
 func (f *fakePublisher) PublishAsync(_ context.Context, event eventbus.Event) error {
 	f.events = append(f.events, event.EventName())
+	f.published = append(f.published, event)
 	return nil
 }
 
