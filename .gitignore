@@ -10,6 +10,8 @@ backend/tmp/
 backend/bin/
 # make build-release: the binary and the copy of frontend/dist it embeds.
 /bin/
+# Packages and setup programs built by hand, as in the release workflow.
+/dist/
 backend/internal/webui/dist/*
 !backend/internal/webui/dist/.gitkeep
 data/

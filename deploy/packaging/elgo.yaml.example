@@ -1,0 +1,50 @@
+# Example configuration of elgo-lms.
+#
+# You normally do not need this file: the web installer at
+# http://<host>:8080/install tests your settings and writes
+# /var/lib/elgo-lms/elgo.yaml with fresh secrets.
+#
+# To configure the server by hand instead, copy the file, replace every CHANGE_ME
+# (openssl rand -hex 32 makes a secret), and apply the migrations:
+#
+#   sudo install -o elgo -g elgo -m 0600 /etc/elgo-lms/elgo.yaml.example /var/lib/elgo-lms/elgo.yaml
+#   sudoedit /var/lib/elgo-lms/elgo.yaml
+#   sudo -u elgo env ELGO_CONFIG_PATH=/var/lib/elgo-lms/elgo.yaml elgo-lms migrate up
+#   sudo systemctl restart elgo-lms
+#
+# The web installer also creates the first administrator, so prefer it for a new
+# database. Variables of the environment, such as those in /etc/elgo-lms/env,
+# win over this file.
+
+app:
+  env: production
+  port: 8080
+  # Address at which browsers reach the portal.
+  url: https://lms.example.edu
+  frontend_origin: https://lms.example.edu
+  # Reverse proxies that may tell the address of the visitor.
+  trusted_proxies:
+    - 127.0.0.1/32
+    - "::1/128"
+
+database:
+  # PostgreSQL 16 or newer, on this server or on another one.
+  url: postgres://elgo:CHANGE_ME@127.0.0.1:5432/elgo_lms?sslmode=disable
+
+redis:
+  # Redis 7 or newer.
+  addr: 127.0.0.1:6379
+  password: ""
+  db: 0
+
+jwt:
+  # At least 32 characters.
+  secret: CHANGE_ME
+
+storage:
+  # local, or s3 with the settings of docs/DEPLOYMENT.md, section 6.
+  driver: local
+  # Relative to /var/lib/elgo-lms.
+  local_dir: ./data/uploads
+  # At least 32 characters, different from the one above.
+  signing_secret: CHANGE_ME

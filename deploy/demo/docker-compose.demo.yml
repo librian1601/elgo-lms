@@ -1,0 +1,152 @@
+# Public demo of elgo-lms that resets itself. See README.md in this directory.
+#
+#   cp .env.example .env     # then fill it in
+#   docker compose -f docker-compose.demo.yml up -d --build
+#
+# NOT for a real installation: everything is deleted every few hours, and the
+# passwords of all accounts are public. Needs Docker Compose 2.34 or newer.
+
+name: elgo-lms-demo
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+x-demo-environment: &demo-environment
+  DATABASE_URL: postgres://elgo:${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD in .env}@postgres:5432/elgo_demo?sslmode=disable
+  REDIS_ADDR: redis:6379
+  REDIS_DB: "0"
+  STORAGE_DRIVER: local
+  STORAGE_LOCAL_DIR: /var/lib/elgo-lms/data/uploads
+  DEMO_STATE_DIR: /var/lib/elgo-lms/state
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: elgo
+      POSTGRES_PASSWORD: ${DEMO_DB_PASSWORD:?set DEMO_DB_PASSWORD in .env}
+      POSTGRES_DB: postgres
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks: [inside]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elgo -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine
+    # Nothing in it has to survive: a reset empties it.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    networks: [inside]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The public server. run-app.sh stops it while the data is replaced.
+  app:
+    <<: *hardening
+    build:
+      context: ../..
+      args:
+        VERSION: ${DEMO_VERSION:-demo}
+    image: elgo-lms-demo-app
+    init: true
+    entrypoint: ["/bin/sh", "/opt/elgo-demo/run-app.sh"]
+    environment:
+      <<: *demo-environment
+      APP_ENV: production
+      APP_URL: https://${DEMO_DOMAIN:?set DEMO_DOMAIN in .env}
+      # Live exams and notifications only accept this origin.
+      FRONTEND_ORIGIN: https://${DEMO_DOMAIN:?set DEMO_DOMAIN in .env}
+      JWT_SECRET: ${DEMO_JWT_SECRET:?set DEMO_JWT_SECRET in .env}
+      # Only the containers of this file can reach the server.
+      TRUSTED_PROXIES: ${DEMO_SUBNET:-172.31.250.0/24}
+      RATE_LIMIT_LOGIN_PER_MINUTE: "10"
+      RATE_LIMIT_ENROL_PER_MINUTE: "5"
+    volumes:
+      - data:/var/lib/elgo-lms
+      - ./run-app.sh:/opt/elgo-demo/run-app.sh:ro
+    networks: [inside]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    pids_limit: 256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Fills the demo at the start and resets it every DEMO_RESET_INTERVAL seconds.
+  reset:
+    <<: *hardening
+    build:
+      context: .
+      additional_contexts:
+        elgo-lms: service:app
+    image: elgo-lms-demo-reset
+    init: true
+    environment:
+      <<: *demo-environment
+      ELGO_DEMO_RESET_CONFIRM: "yes"
+      DEMO_APP_URL: https://${DEMO_DOMAIN:?set DEMO_DOMAIN in .env}
+      DEMO_RESET_INTERVAL: ${DEMO_RESET_INTERVAL:-21600}
+    volumes:
+      - data:/var/lib/elgo-lms
+    networks: [inside]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    pids_limit: 256
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  proxy:
+    <<: *hardening
+    image: caddy:2-alpine
+    environment:
+      DEMO_DOMAIN: ${DEMO_DOMAIN:?set DEMO_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [inside, outside]
+    mem_limit: 256m
+    depends_on: [app]
+
+networks:
+  # No way out: the server cannot send mail or reach other hosts, whatever a
+  # visitor who is signed in as administrator enters in its settings.
+  inside:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DEMO_SUBNET:-172.31.250.0/24}
+  outside:
+
+volumes:
+  postgres:
+  data:
+  caddy:

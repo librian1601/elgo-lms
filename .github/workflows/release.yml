@@ -4,13 +4,25 @@ on:
   push:
     tags:
       - "v*"
+  # A rehearsal: builds and tests every file of a release, keeps them as an
+  # artifact of the run, and publishes nothing.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to build, such as v2.0.0-rc.1
+        required: true
+        default: v0.0.0-rehearsal
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+  NFPM_VERSION: v2.49.2
 
 jobs:
-  release:
-    name: Cross-Compile & Publish Release
+  build:
+    name: Cross-Compile & Package
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -45,12 +57,14 @@ jobs:
         working-directory: backend
         run: go test -tags embed_ui -race -count=1 ./internal/webui/...
 
-      - name: Cross-compile & package archives
+      - name: Install nfpm
+        run: go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@${NFPM_VERSION}"
+
+      - name: Cross-compile, archives & Linux packages
         shell: bash
         run: |
           set -euo pipefail
 
-          VERSION="${GITHUB_REF_NAME}"
           COMMIT="${GITHUB_SHA:0:7}"
           BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           LDFLAGS="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.buildDate=${BUILD_DATE}"
@@ -80,12 +94,14 @@ jobs:
                 -o "${BUNDLE}/elgo-lms" ./cmd/server
             )
 
-            cp LICENSE "${BUNDLE}/LICENSE"
-            cp README.md "${BUNDLE}/README.md"
+            cp LICENSE THIRD_PARTY_NOTICES.md README.md "${BUNDLE}/"
             cp docs/DEPLOYMENT.md "${BUNDLE}/docs/DEPLOYMENT.md"
             cp -R deploy "${BUNDLE}/deploy"
 
             tar -C "${STAGE}" -czf "dist/${PKG}.tar.gz" "${PKG}"
+            if [ "${GOOS}" = linux ]; then
+              deploy/packaging/build-packages.sh "${VERSION}" "${GOARCH}" "${BUNDLE}/elgo-lms" dist
+            fi
             rm -rf "${STAGE}"
           done
 
@@ -97,19 +113,202 @@ jobs:
               -o ../dist/elgo-lms-windows-amd64.exe ./cmd/server
           )
           cp deploy/install.sh deploy/install.ps1 dist/
+          ls -l dist
 
-          (
-            cd dist
-            sha256sum *.tar.gz *.exe install.sh install.ps1 > SHA256SUMS.txt
+      - name: Keep the files for the next jobs
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-build
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  linux-packages:
+    name: Try the .deb & .rpm
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: dist
+
+      - name: Install, run, upgrade and remove the .deb
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="./dist/elgo-lms_${VERSION}_linux_amd64.deb"
+          answers() {
+            for _ in $(seq 30); do
+              if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then return; fi
+              sleep 1
+            done
+            sudo journalctl -u elgo-lms -n 50 --no-pager
+            return 1
+          }
+
+          sudo apt-get install -y --no-install-recommends "${package}"
+          elgo-lms --version
+          test "$(stat -c '%U:%G %a' /var/lib/elgo-lms)" = "elgo:elgo 750"
+          sudo systemctl enable --now elgo-lms
+          answers
+          sudo journalctl -u elgo-lms --no-pager | grep "Setup token:" >/dev/null
+
+          echo "Upgrade: the running service gets the new program"
+          before="$(systemctl show -p MainPID --value elgo-lms)"
+          sudo apt-get install -y --no-install-recommends --reinstall "${package}"
+          answers
+          test "$(systemctl show -p MainPID --value elgo-lms)" != "${before}"
+
+          echo "Removal: the service goes, the data stays"
+          sudo touch /var/lib/elgo-lms/keep
+          sudo apt-get purge -y elgo-lms
+          if systemctl is-active --quiet elgo-lms; then exit 1; fi
+          sudo test -e /var/lib/elgo-lms/keep
+
+      - name: Install and remove the .rpm
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --env VERSION --volume "${PWD}/dist:/dist:ro" almalinux:9 bash -euc '
+            dnf install -y -q --setopt=install_weak_deps=False "/dist/elgo-lms_${VERSION}_linux_amd64.rpm"
+            elgo-lms --version
+            test "$(stat -c "%U:%G %a" /var/lib/elgo-lms)" = "elgo:elgo 750"
+            test -f /lib/systemd/system/elgo-lms.service
+            touch /var/lib/elgo-lms/keep
+            dnf remove -y -q elgo-lms
+            test ! -e /usr/bin/elgo-lms
+            test -e /var/lib/elgo-lms/keep
+          '
+
+  windows-setup:
+    name: Windows Setup Wizard
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download the build
+        uses: actions/download-artifact@v4
+        with:
+          name: release-build
+          path: dist
+
+      - name: Compile the setup with Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            # The image of the runner includes it; this is for the day it does not.
+            choco install innosetup --version=6.7.1 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup could not be installed.' }
+          }
+          & $iscc /Qp "/DAppVersion=$env:VERSION" deploy\windows\elgo-lms.iss
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC failed.' }
+          Get-Item "dist\elgo-lms_${env:VERSION}_windows_amd64_setup.exe"
+
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $data = "$env:ProgramData\elgo-lms"
+          $program = "$env:ProgramFiles\elgo-lms"
+
+          $setup = Start-Process -Wait -PassThru "dist\elgo-lms_${env:VERSION}_windows_amd64_setup.exe" `
+            -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/TASKS="service,firewall,path"', '/LOG="setup.log"'
+          Get-Content setup.log | Select-String 'ended with code|Failure'
+          if ($setup.ExitCode -ne 0) { Get-Content setup.log; throw "The setup ended with code $($setup.ExitCode)." }
+
+          $service = Get-CimInstance Win32_Service -Filter "Name='elgo-lms'"
+          if ($service.State -ne 'Running') { throw "The service is $($service.State)." }
+          if ($service.StartName -ne 'NT SERVICE\elgo-lms') { throw "The service runs as $($service.StartName)." }
+          Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8080/healthz | Out-Null
+          Get-NetFirewallRule -DisplayName elgo-lms | Out-Null
+          if (-not (Select-String -Quiet -Path "$data\logs\elgo-lms.log" -Pattern 'Setup token:')) { throw 'The log has no setup token.' }
+          if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -notlike "*$program*") { throw 'PATH lacks the program.' }
+
+          Start-Process -Wait "$program\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES'
+          if (Get-Service elgo-lms -ErrorAction SilentlyContinue) { throw 'The service is still registered.' }
+          if (Get-NetFirewallRule -DisplayName elgo-lms -ErrorAction SilentlyContinue) { throw 'The firewall rule is still there.' }
+          if ([Environment]::GetEnvironmentVariable('Path', 'Machine') -like "*$program*") { throw 'PATH still has the program.' }
+          if (-not (Test-Path "$data\logs\elgo-lms.log")) { throw 'The uninstaller deleted the data.' }
+
+      - name: Keep the setup for the next job
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-setup
+          path: dist/*_setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Checksums & GitHub Release
+    needs: [build, linux-packages, windows-setup]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download every file of the release
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Write SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          files=(
+            "elgo-lms_${VERSION}_linux_amd64.tar.gz"
+            "elgo-lms_${VERSION}_linux_arm64.tar.gz"
+            "elgo-lms_${VERSION}_darwin_amd64.tar.gz"
+            "elgo-lms_${VERSION}_darwin_arm64.tar.gz"
+            "elgo-lms_${VERSION}_linux_amd64.deb"
+            "elgo-lms_${VERSION}_linux_arm64.deb"
+            "elgo-lms_${VERSION}_linux_amd64.rpm"
+            "elgo-lms_${VERSION}_linux_arm64.rpm"
+            "elgo-lms_${VERSION}_windows_amd64_setup.exe"
+            "elgo-lms-windows-amd64.exe"
+            "install.sh"
+            "install.ps1"
           )
-          cat dist/SHA256SUMS.txt
+          # A missing file fails here, and so does one that is not in the list.
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum --check --strict SHA256SUMS.txt
+          test "$(find . -type f ! -name SHA256SUMS.txt | wc -l)" -eq "${#files[@]}"
+          cat SHA256SUMS.txt
+
+      - name: Keep the files of a rehearsal
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal
+          path: dist/
+          retention-days: 7
 
       - name: Create GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
+          # A tag such as v2.0.0-rc.1 must not become the latest release, which
+          # the install scripts download.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
           files: |
             dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
             dist/*.exe
             dist/install.sh
             dist/install.ps1

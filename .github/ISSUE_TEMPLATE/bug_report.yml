@@ -14,7 +14,7 @@ body:
     attributes:
       label: Version
       description: Output of `elgo-lms --version`, or the Git commit if you run from source.
-      placeholder: elgo-lms v1.8.1 (commit abc1234, built 2026-12-20T00:00:00Z)
+      placeholder: elgo-lms v2.0.0 (commit abc1234, built 2026-12-30T00:00:00Z)
     validations:
       required: true
 
@@ -23,8 +23,11 @@ body:
     attributes:
       label: Deployment
       options:
-        - Standalone (release binary)
-        - Standalone (Docker)
+        - Windows setup wizard (.exe)
+        - Linux package (.deb or .rpm)
+        - Install script (install.sh or install.ps1)
+        - Release archive, set up by hand
+        - Docker or Docker Compose
         - Load Balancer (multi-node)
         - Kubernetes
         - Local development (make dev-backend / dev-frontend)
@@ -42,8 +45,12 @@ body:
         - Activities and resources
         - Quiz, question bank and exam runner
         - Live proctoring
-        - Forum, choice or attendance
+        - SCORM, H5P or IMS packages
         - Gradebook and completion
+        - Certificates
+        - Calendar and notifications
+        - Home page and Homepage Builder
+        - Sign-in with Google, OIDC, LDAP or CAS
         - Languages and translations
         - Theme and appearance
         - Administration and cluster view (/admin/system)
@@ -77,14 +84,14 @@ body:
     id: logs
     attributes:
       label: Logs and error responses
-      description: Relevant server log lines (journalctl, kubectl logs) and the API problem response or browser console error.
+      description: Relevant server log lines (`journalctl -u elgo-lms`, `C:\ProgramData\elgo-lms\logs\elgo-lms.log`, `docker compose logs`, `kubectl logs`) and the API problem response or browser console error.
       render: shell
 
   - type: textarea
     id: environment
     attributes:
       label: Environment
-      description: Operating system or Kubernetes version, PostgreSQL and Redis versions, storage driver (local or S3), reverse proxy, browser.
+      description: Operating system (also of the server) or Kubernetes version, PostgreSQL and Redis versions, storage driver (local or S3), reverse proxy, browser.
       placeholder: |
         OS: Ubuntu 24.04
         PostgreSQL: 16.4, Redis: 7.4
